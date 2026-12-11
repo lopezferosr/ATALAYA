@@ -44,7 +44,7 @@ body {
 body {
   background: var(--bg);
   color: var(--text);
-  font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Ubuntu, sans-serif;
+  font-family: var(--font-inter), Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Ubuntu, sans-serif;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
 }
@@ -205,4 +205,55 @@ select,
 .legal-prose strong {
   color: #e6e8ee;
   font-weight: 600;
+}
+
+/* ── Pulido general ─────────────────────────────────────────────── */
+
+/* Foco visible sólo al navegar con teclado (no al tocar o hacer clic) */
+:where(button, a, input, select, textarea, [role='button'], [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-radius: 4px;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+/* Bloques de carga («esqueletos») con un brillo suave */
+.skeleton {
+  background: linear-gradient(90deg, var(--hover) 25%, color-mix(in srgb, var(--text) 9%, transparent) 50%, var(--hover) 75%);
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.4s ease-in-out infinite;
+}
+@keyframes skeleton-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+/* Quien pide menos movimiento en su sistema, lo tiene */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  /* los iconos de «cargando» siguen girando para que no parezca colgado */
+  .animate-spin {
+    animation-duration: 1s !important;
+    animation-iteration-count: infinite !important;
+  }
+}
+
+/* Cabecera de las páginas públicas: deja sitio a la franja superior de los móviles */
+.site-header-safe {
+  padding-top: env(safe-area-inset-top);
+}
+@media (pointer: coarse) {
+  .site-header-safe {
+    padding-top: max(env(safe-area-inset-top), 12px);
+  }
 }

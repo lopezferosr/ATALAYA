@@ -25,27 +25,35 @@ export default function LiveLobby() {
     const sb = supabase();
     if (!sb) return setError('Los directos no están configurados.');
     setLoading(true);
+    try {
+      await fetchRooms(sb);
+    } catch (e) {
+      // sin conexión o el servidor no contesta: mejor un aviso que una rueda girando para siempre
+      setError(liveError(e instanceof Error && e.name === 'AbortError' ? 'network' : e instanceof Error ? e.message : 'network'));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fetchRooms = async (sb: NonNullable<ReturnType<typeof supabase>>) => {
     const { data, error } = await sb
       .from('live_rooms')
       .select('id,title,embed_url,is_live,started_at,heartbeat_at,viewers,updated_at,state->symbol,state->timeframe')
       .eq('is_live', true)
       .gt('heartbeat_at', new Date(Date.now() - LIVE_FRESH_MS).toISOString())
       .order('viewers', { ascending: false })
-      .limit(50);
-    if (error) {
-      setLoading(false);
-      return setError(liveError(error.message));
-    }
+      .limit(50)
+      .abortSignal(AbortSignal.timeout(12_000));
+    if (error) return setError(liveError(error.message));
     const list = (data ?? []) as unknown as (Omit<LiveRoom, 'state'> & { symbol?: string; timeframe?: string })[];
     const ids = list.map((r) => r.id);
     const names = new Map<string, string>();
     if (ids.length) {
-      const { data: p } = await sb.from('live_profiles').select('user_id,name').in('user_id', ids);
+      const { data: p } = await sb.from('live_profiles').select('user_id,name').in('user_id', ids).abortSignal(AbortSignal.timeout(12_000));
       (p ?? []).forEach((x) => names.set(x.user_id as string, x.name as string));
     }
     setRows(list.map((r) => ({ ...r, state: { symbol: r.symbol, timeframe: r.timeframe as LiveRoom['state']['timeframe'] }, host: names.get(r.id) ?? `trader-${r.id.slice(0, 4)}` })));
     setError(null);
-    setLoading(false);
   };
 
   useEffect(() => {

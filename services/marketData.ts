@@ -419,7 +419,7 @@ class SyntheticAdapter implements MarketDataAdapter {
   subscribeTicker(sym: SymbolInfo, onTicker: (t: TickerData) => void): () => void {
     const sim = getSim(sym);
     const emit = (price: number) =>
-      onTicker({ symbol: sym.symbol, price, changePct: ((price - sim.open24h) / sim.open24h) * 100 });
+      onTicker({ symbol: sym.symbol, price, changePct: ((price - sim.open24h) / sim.open24h) * 100, synthetic: true });
     emit(sim.price);
     return subscribeSim(sym, (price) => emit(price));
   }

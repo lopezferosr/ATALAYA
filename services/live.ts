@@ -116,7 +116,7 @@ export function liveError(msg: string | undefined | null): string {
   if (/duplicate key.*name/i.test(m)) return 'Ese nombre ya lo usa otra persona.';
   if (/live_profiles_name_check|check constraint.*name/i.test(m)) return 'El nombre debe tener entre 2 y 24 letras o números.';
   if (/does not exist|could not find the table/i.test(m)) return 'Faltan las tablas de directos en Supabase (supabase/migrations/0002_live.sql).';
-  if (/failed to fetch|network/i.test(m)) return 'No hay conexión con el servidor.';
+  if (/failed to fetch|network|abort|timed? ?out|load failed/i.test(m)) return 'No hay conexión con el servidor. Comprueba tu internet y pulsa actualizar.';
   return m || 'Algo ha fallado.';
 }
 

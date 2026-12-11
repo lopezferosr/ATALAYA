@@ -1,5 +1,6 @@
 'use client';
 import { useEffect } from 'react';
+import { friendlyError } from '@/utils/friendlyError';
 import type { EconomicEvent, EventImpact, SymbolInfo } from '@/types';
 import { createStore } from '@/utils/store';
 import { createPersistentStore } from '@/utils/persistentStore';
@@ -34,7 +35,7 @@ async function refresh() {
     if (!res.ok || !j.events) throw new Error(j.error ?? String(res.status));
     calendarStore.set({ events: j.events, loading: false, error: null, fetchedAt: Date.now() });
   } catch (e) {
-    calendarStore.set((s) => ({ ...s, loading: false, error: e instanceof Error ? e.message : 'Calendario no disponible' }));
+    calendarStore.set((s) => ({ ...s, loading: false, error: friendlyError(e, 'El calendario no está disponible ahora mismo.') }));
   }
 }
 

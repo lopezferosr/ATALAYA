@@ -1,7 +1,11 @@
 import type { Metadata, Viewport } from 'next';
 import PwaManager from '@/components/pwa/PwaManager';
 import { BRAND, SITE_URL } from '@/config/brand';
+import { Inter } from 'next/font/google';
 import './globals.css';
+
+// Tipografía propia (descargada al compilar y servida desde la web: no depende de Google al abrirla)
+const inter = Inter({ subsets: ['latin'], display: 'swap', variable: '--font-inter' });
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -35,7 +39,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="es" data-theme="dark">
+    <html lang="es" data-theme="dark" className={inter.variable}>
       <body className="antialiased">
         {children}
         <div aria-hidden className="edge-tint edge-tint-top" />

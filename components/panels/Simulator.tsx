@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import EmptyState from '@/components/ui/EmptyState';
 import { RotateCcw, X, Crosshair, NotebookPen } from 'lucide-react';
 import { simulatorStore, layoutStore } from '@/hooks/stores';
 import { lastPriceStore, modalStore } from '@/hooks/ephemeral';
@@ -184,7 +185,7 @@ export default function Simulator() {
               </div>
             );
           })}
-          {sim.trades.length === 0 && <p className="py-4 text-center text-[var(--muted)]">Aún no hay operaciones simuladas.</p>}
+          {sim.trades.length === 0 && <EmptyState icon={NotebookPen} title="Sin operaciones todavía" hint="Prepara una entrada arriba y pulsa «Registrar operación simulada» para practicar sin dinero real." />}
         </div>
       </div>
     </div>

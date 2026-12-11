@@ -17,6 +17,7 @@ import Toasts from './alerts/Toasts';
 import dynamic from 'next/dynamic';
 import { modalStore } from '@/hooks/ephemeral';
 import LiveStudio from './live/LiveStudio';
+import OfflineBanner from './ui/OfflineBanner';
 import { onboardingStore } from '@/hooks/onboarding';
 
 // Ventanas pesadas: se descargan sólo al abrirlas
@@ -87,6 +88,7 @@ export default function AppShell() {
       <LiveStudio />
       <AlertEngine />
       <Toasts />
+      <OfflineBanner />
     </div>
   );
 }

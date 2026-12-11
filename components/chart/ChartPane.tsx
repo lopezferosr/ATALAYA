@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createChart } from 'lightweight-charts';
 import type { MouseEventParams, Time, UTCTimestamp } from 'lightweight-charts';
-import { Loader2, AlertTriangle } from 'lucide-react';
+import { Loader2, AlertTriangle, X } from 'lucide-react';
 import type { PaneState } from '@/types';
 import { settingsStore, layoutStore } from '@/hooks/stores';
 import { useSymbols, findSymbol } from '@/hooks/useSymbols';
@@ -43,13 +43,14 @@ export default function ChartPane({ pane, index, active, showBorder }: Props) {
   const syncCrosshair = layoutStore.use().syncCrosshair;
   const symbols = useSymbols();
   const sym = findSymbol(symbols, pane.symbol);
-  const { candles, loading, error, source } = useMarketData(sym, pane.timeframe, settings, pane.id);
+  const { candles, loading, error, source, retry } = useMarketData(sym, pane.timeframe, settings, pane.id);
   const replay = replayStore.use()[pane.id] ?? REPLAY_OFF;
 
   const containerRef = useRef<HTMLDivElement>(null);
   const refs = useRef(createRefs()).current;
   const [seriesVersion, setSeriesVersion] = useState(0);
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
+  const [hiddenError, setHiddenError] = useState<string | null>(null);
   const tfSec = tfSeconds(pane.timeframe);
 
   const display = useMemo(
@@ -391,10 +392,16 @@ export default function ChartPane({ pane, index, active, showBorder }: Props) {
           <Loader2 className="h-6 w-6 animate-spin text-[#3b82f6]" />
         </div>
       )}
-      {error && !loading && (
-        <div className="pointer-events-none absolute bottom-8 left-3 z-20 flex max-w-[70%] items-center gap-1.5 rounded bg-amber-500/15 px-2 py-1 text-[11px] text-amber-400">
+      {error && !loading && hiddenError !== error && (
+        <div role="status" className="absolute bottom-8 left-3 z-20 flex max-w-[calc(100%-5rem)] items-center gap-1.5 rounded-md border border-amber-500/30 bg-[var(--elev)] py-1 pl-2 pr-1 text-[11px] text-amber-500 shadow-lg">
           <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-          <span className="truncate">{error}</span>
+          <span className="truncate" title={error}>{error}</span>
+          <button onClick={retry} className="ml-1 shrink-0 rounded px-1.5 py-0.5 font-medium text-amber-500 underline-offset-2 hover:bg-amber-500/15 hover:underline">
+            Reintentar
+          </button>
+          <button onClick={() => setHiddenError(error)} aria-label="Ocultar aviso" className="shrink-0 rounded p-0.5 text-amber-500/70 hover:bg-amber-500/15 hover:text-amber-500">
+            <X className="h-3.5 w-3.5" />
+          </button>
         </div>
       )}
       {replay.mode !== 'off' && <ReplayBar paneId={pane.id} total={candles.length} replay={replay} candleTime={last?.time} candles={candles} precision={precision} active={active} />}

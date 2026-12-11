@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import EmptyState from '@/components/ui/EmptyState';
 import { Bell, BellOff, Trash2, Plus } from 'lucide-react';
 import type { CrossCondition, IndicatorAlert, PriceAlert } from '@/types';
 import { alertsStore, alertLogStore, CONDITION_LABEL, requestNotificationPermission } from '@/hooks/alerts';
@@ -230,7 +231,7 @@ export default function AlertsPanel() {
               </button>
             </div>
           ))}
-          {alerts.length === 0 && <p className="py-2 text-center text-[var(--muted)]">Sin alertas.</p>}
+          {alerts.length === 0 && <EmptyState icon={BellOff} title="Sin alertas activas" hint="Crea una arriba y te avisaremos cuando el precio o tu indicador la cumplan." />}
         </div>
       </div>
 

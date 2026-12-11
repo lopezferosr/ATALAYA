@@ -44,6 +44,8 @@ export interface TickerData {
   symbol: string;
   price: number;
   changePct: number;
+  /** precio de ejemplo (generador), no del mercado real */
+  synthetic?: boolean;
 }
 
 // ─── Ajustes visuales ───────────────────────────────────────────────

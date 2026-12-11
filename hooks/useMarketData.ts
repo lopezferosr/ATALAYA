@@ -1,15 +1,18 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { applyLiveUpdate, resolveAdapter, syntheticAdapter, FEED_LABEL } from '@/services/marketData';
 import type { FeedConfig, FeedKind, LiveUpdate } from '@/services/marketData';
 import type { Candle, SymbolInfo, Timeframe } from '@/types';
 import { feedStatusStore } from './ephemeral';
+import { friendlyError } from '@/utils/friendlyError';
 
 export interface MarketDataState {
   candles: Candle[];
   loading: boolean;
   error: string | null;
   source: string;
+  /** Vuelve a intentar la conexión con el proveedor real (tras un fallo) */
+  retry: () => void;
 }
 
 /**
@@ -19,7 +22,10 @@ export interface MarketDataState {
  * Publica el estado de la conexión en `feedStatusStore` (indicador de la barra superior).
  */
 export function useMarketData(sym: SymbolInfo, tf: Timeframe, cfg: FeedConfig, paneId: string): MarketDataState {
-  const [state, setState] = useState<MarketDataState>({ candles: [], loading: true, error: null, source: '' });
+  const [state, setState] = useState<Omit<MarketDataState, 'retry'>>({ candles: [], loading: true, error: null, source: '' });
+  // al cambiar, se repite la descarga (botón «Reintentar» o vuelta de la conexión)
+  const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
   const symKey = `${sym.symbol}|${sym.provider}|${sym.providerSymbol ?? ''}|${sym.yahooSymbol ?? ''}`;
   const cfgKey = `${cfg.twelveDataApiKey}|${cfg.marketPollMs}|${cfg.watchlistViaYahoo}`;
   const symRef = useRef(sym);
@@ -37,6 +43,10 @@ export function useMarketData(sym: SymbolInfo, tf: Timeframe, cfg: FeedConfig, p
     const pending: LiveUpdate[] = [];
     let feed: FeedKind = 'synthetic';
     let warning: string | null = null;
+    let fellBack = false;
+    // si caímos al generador sintético, reintenta solo cuando vuelva la conexión
+    const onOnline = () => { if (fellBack && !disposed) setAttempt((n) => n + 1); };
+    window.addEventListener('online', onOnline);
 
     const publish = (patch: { feed?: FeedKind; marketOpen?: boolean; live?: boolean }) => {
       feedStatusStore.set((all) => {
@@ -91,7 +101,9 @@ export function useMarketData(sym: SymbolInfo, tf: Timeframe, cfg: FeedConfig, p
       } catch (e) {
         if (disposed || controller.signal.aborted) return;
         // Respaldo: generador sintético para que el gráfico nunca quede vacío
-        warning = `${adapter.label}: ${(e as Error).message}. Usando datos sintéticos.`;
+        // lo importante primero (en el móvil el aviso se corta): qué pasa y qué se ve; el motivo, al final
+        warning = `Sin datos de ${adapter.label} · mostrando datos de ejemplo. ${friendlyError(e, '')}`.trim();
+        fellBack = true;
         adapter = syntheticAdapter;
         const h = await adapter.fetchHistory(s, tf, 1000);
         candles = h.candles;
@@ -109,11 +121,12 @@ export function useMarketData(sym: SymbolInfo, tf: Timeframe, cfg: FeedConfig, p
 
     return () => {
       disposed = true;
+      window.removeEventListener('online', onOnline);
       controller.abort();
       if (raf) cancelAnimationFrame(raf);
       unsub?.();
     };
-  }, [symKey, tf, cfgKey, paneId]);
+  }, [symKey, tf, cfgKey, paneId, attempt]);
 
-  return state;
+  return { ...state, retry };
 }

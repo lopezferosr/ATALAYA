@@ -5,7 +5,7 @@ export type AssetFilterValue = 'all' | AssetClass;
 
 const OPTIONS: { id: AssetFilterValue; label: string }[] = [
   { id: 'all', label: 'Todos' },
-  { id: 'crypto', label: 'Crypto' },
+  { id: 'crypto', label: 'Cripto' },
   { id: 'forex', label: 'Forex/Oro' },
 ];
 
@@ -28,11 +28,12 @@ export default function AssetFilter({ value, onChange }: { value: AssetFilterVal
 export function AssetBadge({ cls }: { cls: AssetClass }) {
   return (
     <span
-      className={`rounded px-1 py-px text-[9px] font-semibold uppercase tracking-wide ${
+      title={cls === 'crypto' ? 'Criptomonedas' : 'Forex y metales'}
+      className={`min-w-0 truncate rounded px-1 py-px text-[9px] font-semibold uppercase tracking-wide ${
         cls === 'crypto' ? 'bg-[#f7931a]/15 text-[#f7931a]' : 'bg-[#ffd54f]/15 text-[#e0b100]'
       }`}
     >
-      {cls === 'crypto' ? 'Crypto' : 'Forex/Oro'}
+      {cls === 'crypto' ? 'Cripto' : 'FX/Oro'}
     </span>
   );
 }
