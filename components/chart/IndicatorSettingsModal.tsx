@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
-import type { IndicatorInstance, ScriptResult } from '@/types';
+import type { IndicatorInstance, ScriptInputDef, ScriptResult } from '@/types';
+import { ChevronDown } from 'lucide-react';
 import { updateIndicator } from '@/hooks/layoutActions';
 import { useAllScripts } from '@/hooks/stores';
 import Modal from '@/components/ui/Modal';
@@ -35,7 +36,7 @@ export default function IndicatorSettingsModal({ paneIndex, instance, result, on
     setParams(p);
     setColors({});
   };
-  const uniquePlots = (result?.plots ?? []).filter((p, i, arr) => arr.findIndex((x) => x.title === p.title) === i);
+  const uniquePlots = (result?.plots ?? []).filter((p) => !p.hidden).filter((p, i, arr) => arr.findIndex((x) => x.title === p.title) === i);
 
   return (
     <Modal
@@ -53,29 +54,7 @@ export default function IndicatorSettingsModal({ paneIndex, instance, result, on
         <section>
           <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">Parámetros</h3>
           {(result?.inputs.length ?? 0) === 0 && <p className="text-xs text-[var(--muted)]">Este script no declara inputs. Usa input(&apos;Nombre&apos;, valor) en el código.</p>}
-          <div className="space-y-2">
-            {result?.inputs.map((inp) => {
-              const v = params[inp.name] ?? inp.value;
-              return (
-                <label key={inp.name} className="flex items-center justify-between gap-3 text-xs">
-                  <span>{inp.name}</span>
-                  {typeof inp.defaultValue === 'boolean' ? (
-                    <input type="checkbox" checked={Boolean(v)} onChange={(e) => setParams({ ...params, [inp.name]: e.target.checked })} className="h-4 w-4 accent-[#3b82f6]" />
-                  ) : typeof inp.defaultValue === 'number' ? (
-                    <input
-                      type="number"
-                      value={String(v)}
-                      step="any"
-                      onChange={(e) => setParams({ ...params, [inp.name]: e.target.value === '' ? 0 : Number(e.target.value) })}
-                      className="w-28 rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-right"
-                    />
-                  ) : (
-                    <input value={String(v)} onChange={(e) => setParams({ ...params, [inp.name]: e.target.value })} className="w-40 rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1" />
-                  )}
-                </label>
-              );
-            })}
-          </div>
+          <InputsForm inputs={result?.inputs ?? []} params={params} onChange={(name, v) => setParams((p) => ({ ...p, [name]: v }))} />
         </section>
         <section>
           <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">Estilo</h3>
@@ -86,5 +65,109 @@ export default function IndicatorSettingsModal({ paneIndex, instance, result, on
         </section>
       </div>
     </Modal>
+  );
+}
+
+type Val = number | string | boolean;
+const inputCls = 'rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1 compact:py-1.5';
+
+/** Un input: casilla, número, lista, color, sesión, fecha… según su tipo */
+function InputField({ inp, value, onChange }: { inp: ScriptInputDef; value: Val; onChange: (v: Val) => void }) {
+  const label = inp.name;
+  if (typeof inp.defaultValue === 'boolean') {
+    return (
+      <label className="flex min-w-0 flex-1 items-start gap-2 text-xs" title={inp.tooltip}>
+        <input type="checkbox" checked={Boolean(value)} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[#3b82f6]" />
+        <span className="min-w-0">{label}</span>
+      </label>
+    );
+  }
+  let field;
+  if (inp.options) {
+    field = (
+      <select value={String(value)} onChange={(e) => onChange(e.target.value)} className={`${inputCls} max-w-[11rem]`}>
+        {inp.options.map((o) => <option key={o} value={o}>{o}</option>)}
+      </select>
+    );
+  } else if (inp.kind === 'color') {
+    const hex = /^#[0-9a-f]{6}$/i.test(String(value)) ? String(value) : '#000000';
+    field = <input type="color" value={hex} onChange={(e) => onChange(e.target.value)} className="h-7 w-10 cursor-pointer rounded border border-[var(--border)] bg-transparent p-0" />;
+  } else if (inp.kind === 'time' && typeof inp.defaultValue === 'number') {
+    const iso = new Date(Number(value) * 1000).toISOString().slice(0, 16);
+    field = (
+      <input type="datetime-local" value={iso} onChange={(e) => onChange(Math.round(Date.parse(e.target.value + 'Z') / 1000) || 0)} className={`${inputCls} w-48`} title="Hora UTC" />
+    );
+  } else if (typeof inp.defaultValue === 'number') {
+    field = (
+      <input
+        type="number"
+        inputMode="decimal"
+        value={String(value)}
+        step={inp.step ?? (inp.kind === 'int' ? 1 : 'any')}
+        min={inp.min}
+        max={inp.max}
+        onChange={(e) => onChange(e.target.value === '' ? 0 : Number(e.target.value))}
+        className={`${inputCls} w-24 text-right`}
+      />
+    );
+  } else {
+    field = (
+      <input
+        value={String(value)}
+        placeholder={inp.kind === 'session' ? 'HHMM-HHMM' : undefined}
+        onChange={(e) => onChange(e.target.value)}
+        className={`${inputCls} ${inp.kind === 'session' ? 'w-28 font-mono' : 'w-40'}`}
+      />
+    );
+  }
+  return (
+    <label className="flex min-w-0 flex-1 items-center justify-between gap-3 text-xs" title={inp.tooltip}>
+      {label && <span className="min-w-0">{label}</span>}
+      {field}
+    </label>
+  );
+}
+
+/** Formulario de inputs agrupado por secciones plegables y filas «inline», como en TradingView */
+function InputsForm({ inputs, params, onChange }: { inputs: ScriptInputDef[]; params: Record<string, Val>; onChange: (name: string, v: Val) => void }) {
+  const [closed, setClosed] = useState<Record<string, boolean>>({});
+  if (inputs.length === 0) return null;
+  const groups: { name: string; rows: ScriptInputDef[][] }[] = [];
+  for (const inp of inputs) {
+    const gname = inp.group ?? '';
+    let g = groups.find((x) => x.name === gname);
+    if (!g) groups.push((g = { name: gname, rows: [] }));
+    const lastRow = g.rows[g.rows.length - 1];
+    if (inp.inline && lastRow && lastRow[0].inline === inp.inline) lastRow.push(inp);
+    else g.rows.push([inp]);
+  }
+  return (
+    <div className="space-y-3">
+      {groups.map((g) => (
+        <div key={g.name || '_'}>
+          {g.name && (
+            <button
+              type="button"
+              onClick={() => setClosed((c) => ({ ...c, [g.name]: !c[g.name] }))}
+              className="mb-1.5 flex w-full items-center justify-between border-b border-[var(--border)] pb-1 text-left text-[11.5px] font-semibold text-[var(--text)]"
+            >
+              {g.name}
+              <ChevronDown className={`h-3.5 w-3.5 text-[var(--muted)] transition-transform ${closed[g.name] ? '-rotate-90' : ''}`} />
+            </button>
+          )}
+          {!closed[g.name] && (
+            <div className="space-y-2">
+              {g.rows.map((row) => (
+                <div key={row.map((r) => r.name).join('|')} className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                  {row.map((inp) => (
+                    <InputField key={inp.name} inp={inp} value={params[inp.name] ?? inp.value} onChange={(v) => onChange(inp.name, v)} />
+                  ))}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
   );
 }

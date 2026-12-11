@@ -2,14 +2,26 @@ import type { UserScript } from '@/types';
 
 export const API_REFERENCE = `// ── API disponible en tus scripts ──────────────────────────────
 // Datos:   candles[], time[], open[], high[], low[], close[], volume[], hl2[], hlc3[], bar_count
-// Inputs:  input('Nombre', valorPorDefecto)  → editable desde el engranaje de la leyenda
+// Inputs:  input('Nombre', valorPorDefecto, { group, options:[…], min, max, step, inline, tooltip, type:'color'|'session'|'time'|'int' })
 // Salida:  plot(valores, { title, color, lineWidth, type:'line'|'histogram'|'area', pane:'main'|'mi_panel', style:'solid'|'dotted'|'dashed', colors })
 //          histogram(valores, opts)            hline(precio, { pane, color, style, title })
 //          buy(i, texto?, color?)  sell(i, texto?, color?)
 //          marker(i, { position:'above'|'below'|'in', shape:'arrowUp'|'arrowDown'|'circle'|'square', color, text })
 //          box({ from: i0, to: i1, top, bottom, color, fill, label, extend })
 // TA:      ta.sma ta.ema ta.rma ta.wma ta.stdev ta.highest ta.lowest ta.change ta.rsi ta.atr ta.tr
-//          ta.macd ta.bb ta.vwap ta.crossover(a,b,i) ta.crossunder(a,b,i)
+//          ta.macd ta.bb ta.vwap ta.dmi → {plus,minus,adx}  ta.supertrend → {value,direction}
+//          ta.pivothigh ta.pivotlow ta.barssince ta.valuewhen ta.stoch ta.percentile_linear_interpolation
+//          ta.crossover(a,b,i) ta.crossunder(a,b,i)  (sin i devuelven un array de booleanos)
+// Estilo Pine (para portar indicadores de TradingView):
+//          request.security('4h', (h) => [h.close, h.ta.ema(h.close, 200)])  → series de otra temporalidad,
+//            alineadas con la vela CERRADA anterior (sin repintado). Admite '15','60','240','D','W' o '15m','4h','1D'.
+//          label.new({ x: i, y, text, style:'up'|'down'|'left'|'right'|'center', color, textColor, size, align })
+//          line.new({ x1, y1, x2, y2, color, width, style, extend:'right' })   box.new({ left, top, right, bottom, bgColor, borderColor, text, … })
+//            devuelven un objeto que se puede modificar (l.x2 = i, b.right = i) o borrar (l.delete())
+//          table.new('top_right', { bgColor }).cell(col, fila, texto, { color, size, align })
+//          bgcolor(colores[])   alert(mensaje, { index: i, freq:'bar'|'close' })   alertcondition(título, bools[], mensaje)
+//          session(i, '0800-1700', 'America/New_York')  formatTime(t, 'dd/MM HH:mm', tz)  fmt(x, '#.00')
+//          color.new(color.red, 80)  shift(serie, k)  barstate.isconfirmed(i)  syminfo.ticker  timeframe.period
 // Otros:   na(v), nz(v, d), log(...) / console.log(...)
 // pane distinto de 'main' crea un panel inferior separado (mismo nombre = mismo panel).
 `;

@@ -3,8 +3,13 @@ import { useEffect, useRef, useState } from 'react';
 import { AreaSeries, HistogramSeries, LineSeries, createSeriesMarkers } from 'lightweight-charts';
 import type { IPriceLine, ISeriesApi, SeriesMarker, SeriesType, Time, UTCTimestamp } from 'lightweight-charts';
 import type { ChartRefs } from '@/components/chart/chartRefs';
-import type { Candle, PaneState, ScriptResult } from '@/types';
+import type { Candle, PaneState, ScriptResult, SymbolInfo, Timeframe } from '@/types';
 import { scriptRunner } from '@/services/scriptRunner';
+import type { ScriptContext } from '@/services/scriptRunner';
+import { loadHtfCandles } from '@/services/htfData';
+import type { FeedConfig } from '@/services/marketData';
+import { isValidTf, tfEnd, tfSeconds } from '@/utils/timeframes';
+import type { ScriptGraphics } from '@/components/chart/primitives/ScriptGraphicsPrimitive';
 import { allScripts, useAllScripts } from './stores';
 import { indicatorResultsStore, replayStore } from './ephemeral';
 import { indicatorMetaStore } from './ephemeral';
@@ -31,7 +36,12 @@ export function useIndicatorEngine(
   candles: Candle[],
   dataKey: string,
   seriesVersion: number,
+  feed?: { sym: SymbolInfo; cfg: FeedConfig; precision: number },
 ): Record<string, LocalResult> {
+  const feedRef = useRef(feed);
+  feedRef.current = feed;
+  /** temporalidades que pidió cada instancia con request.security (se precargan en cada ejecución) */
+  const neededTfs = useRef(new Map<string, string[]>());
   const scripts = useAllScripts();
   const [results, setResults] = useState<Record<string, LocalResult>>({});
   const candlesRef = useRef(candles);
@@ -80,7 +90,33 @@ export function useIndicatorEngine(
         indicatorMetaStore.set((m) => (m[inst.id]?.code === script.code && m[inst.id]?.params === inst.params && m[inst.id]?.name === script.name
           ? m
           : { ...m, [inst.id]: { name: script.name, code: script.code, params: inst.params } }));
-        const result = await scriptRunner.run(script.code, data, inst.params);
+        const f = feedRef.current;
+        const lastC = data[data.length - 1];
+        const replaying = replayStore.get()[pane.id]?.mode === 'active';
+        const baseCtx: ScriptContext = {
+          symbol: pane.symbol,
+          timeframe: pane.timeframe,
+          tfSec: tfSeconds(pane.timeframe),
+          precision: f?.precision,
+          mintick: f ? Math.pow(10, -f.precision) : undefined,
+          lastClosed: replaying || Date.now() / 1000 >= tfEnd(lastC.time, pane.timeframe),
+        };
+        const loadAll = async (tfs: string[]) => {
+          const htf: Record<string, Candle[]> = {};
+          if (!f) return htf;
+          await Promise.all(tfs.filter(isValidTf).map(async (tf) => {
+            htf[tf] = await loadHtfCandles(f.sym, tf as Timeframe, f.cfg, data);
+          }));
+          return htf;
+        };
+        let tfs = neededTfs.current.get(inst.id) ?? [];
+        let result = await scriptRunner.run(script.code, data, inst.params, { ...baseCtx, htf: await loadAll(tfs) });
+        const missing = (result.requests ?? []).filter((tf) => !tfs.includes(tf) && isValidTf(tf));
+        if (missing.length > 0 && f && id === runId.current) {
+          tfs = [...tfs, ...missing];
+          neededTfs.current.set(inst.id, tfs);
+          result = await scriptRunner.run(script.code, data, inst.params, { ...baseCtx, htf: await loadAll(tfs) });
+        }
         if (result.error?.startsWith('Tiempo de ejecución excedido')) timedOut.current.set(toKey, result);
         out[inst.id] = { result, times };
       }
@@ -150,6 +186,7 @@ export function useIndicatorEngine(
     const plots: PlotDesc[] = [];
     for (const inst of visible) {
       results[inst.id].result.plots.forEach((p, k) => {
+        if (p.hidden) return;
         let paneIdx = 0;
         if (p.pane !== 'main') {
           const pk = `${inst.id}:${p.pane}`;
@@ -262,6 +299,17 @@ export function useIndicatorEngine(
       }
     }
     refs.boxes.setBoxes(boxes);
+
+    // 7) Dibujos estilo Pine: fondos, cajas, líneas y etiquetas
+    const g: ScriptGraphics = { bg: [], boxes: [], lines: [], labels: [] };
+    for (const inst of visible) {
+      const r = results[inst.id].result;
+      if (r.bgcolors) g.bg.push(...r.bgcolors);
+      if (r.drawBoxes) g.boxes.push(...r.drawBoxes);
+      if (r.lines) g.lines.push(...r.lines);
+      if (r.labels) g.labels.push(...r.labels);
+    }
+    refs.graphics.setGraphics(g);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [results, pane.indicators, seriesVersion]);
 

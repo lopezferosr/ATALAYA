@@ -78,6 +78,8 @@ export const CONDITION_LABEL: Record<string, string> = {
   buy: 'señal BUY',
   sell: 'señal SELL',
   signal: 'cualquier señal',
+  alert: 'cualquier llamada a alert()',
+  alertcondition: 'condición',
 };
 
 export function crossed(cond: 'crossUp' | 'crossDown' | 'cross', a0: number, a1: number, b0: number, b1: number): boolean {
@@ -101,10 +103,24 @@ export function evaluateIndicatorAlerts(paneId: string, symbol: string, timefram
     const i = n - 2;
     if (i < 1) continue;
     const barTime = r.times[i];
+    if (a.condition === 'alert') {
+      if (a.lastBarTime === undefined) {
+        alertsStore.set((l) => l.map((x) => (x.id === a.id ? { ...x, lastBarTime: barTime, lastLiveBarTime: barTime } : x)));
+      } else {
+        evaluateAlertCalls(a, r.result, r.times, symbol, timeframe);
+      }
+      continue;
+    }
     if (a.lastBarTime === barTime) continue;
     if (a.lastBarTime === undefined) {
       // primera evaluación: memorizamos la vela para no disparar con datos antiguos
       alertsStore.set((l) => l.map((x) => (x.id === a.id ? { ...x, lastBarTime: barTime } : x)));
+      continue;
+    }
+    if (a.condition === 'alertcondition') {
+      const c = r.result.alertConditions?.find((x) => x.title === a.alertName);
+      if (c?.hits.includes(barTime)) fireAlert(a, `${a.scriptName}: ${c.message || c.title} (${symbol} ${timeframe})${a.note ? ` · ${a.note}` : ''}`, barTime);
+      else alertsStore.set((l) => l.map((x) => (x.id === a.id ? { ...x, lastBarTime: barTime } : x)));
       continue;
     }
     if (a.condition === 'buy' || a.condition === 'sell' || a.condition === 'signal') {
@@ -138,5 +154,41 @@ export function evaluateIndicatorAlerts(paneId: string, symbol: string, timefram
     } else {
       alertsStore.set((l) => l.map((x) => (x.id === a.id ? { ...x, lastBarTime: barTime } : x)));
     }
+  }
+}
+
+/**
+ * «Cualquier llamada a alert()», como en TradingView:
+ * - freq 'close': se avisa una vez cuando cierra la vela en la que se llamó.
+ * - freq 'bar': se avisa en cuanto ocurre (vela viva), una vez por vela.
+ */
+function evaluateAlertCalls(a: IndicatorAlert, result: ScriptResult, times: number[], symbol: string, timeframe: string) {
+  const n = times.length;
+  const closedTime = times[n - 2];
+  const liveTime = times[n - 1];
+  const calls = result.alerts ?? [];
+  const lastClose = a.lastBarTime ?? 0;
+  const lastLive = a.lastLiveBarTime ?? 0;
+  const msgs: string[] = [];
+  let newClose = lastClose;
+  let newLive = lastLive;
+  // al cierre: llamadas 'close' de la última vela cerrada
+  if (closedTime > lastClose) {
+    calls.filter((c) => c.freq === 'close' && c.time === closedTime).forEach((c) => msgs.push(c.message));
+    newClose = closedTime;
+  }
+  // en cuanto ocurre: la primera llamada 'bar' de una vela que aún no avisó
+  const live = calls.filter((c) => c.freq === 'bar' && c.time > lastLive && (c.time === liveTime || c.time === closedTime));
+  if (live.length > 0) {
+    const t = Math.max(...live.map((c) => c.time));
+    live.filter((c) => c.time === t).forEach((c) => msgs.push(c.message));
+    newLive = t;
+  }
+  if (msgs.length > 0) {
+    const text = [...new Set(msgs)].join('\n');
+    fireAlert(a, `${a.scriptName} · ${symbol} ${timeframe}\n${text}${a.note ? `\n${a.note}` : ''}`);
+  }
+  if (newClose !== lastClose || newLive !== lastLive) {
+    alertsStore.set((l) => l.map((x) => (x.id === a.id ? { ...x, lastBarTime: newClose, lastLiveBarTime: newLive } : x)));
   }
 }
