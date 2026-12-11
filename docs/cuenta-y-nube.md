@@ -4,6 +4,17 @@ Con una cuenta, tus dibujos, indicadores, scripts, alertas, plantillas, diario, 
 
 Sin configurar nada, Atalaya funciona igual que antes y guarda todo en el navegador.
 
+## Estado actual
+
+Ya está hecho en el proyecto de Supabase de Atalaya (`sjwfqqsvifrwsyyaexeh`, región eu-west-2):
+
+- La tabla `user_data` está creada, con la migración de abajo.
+- La URL y la publishable key están puestas como valores por defecto en `lib/supabase.ts`, así que no hace falta tocar Vercel.
+
+Sólo queda el paso 3 (direcciones de la web en *Authentication → URL Configuration*).
+
+Los pasos siguientes sirven para montarlo en otro proyecto. En ese caso, las variables de entorno tienen prioridad sobre los valores por defecto.
+
 ## Puesta en marcha (una vez, unos 10 minutos)
 
 1. **Crea el proyecto**
@@ -18,8 +29,8 @@ Sin configurar nada, Atalaya funciona igual que antes y guarda todo en el navega
    - Ve a *Authentication → URL Configuration*.
    - En *Site URL* pon la dirección de producción, por ejemplo `https://atalaya.vercel.app`.
    - En *Redirect URLs* añade:
-     - `https://atalaya.vercel.app/**`
-     - `https://*.vercel.app/**` (las previews de las PR)
+     - `https://atalaya.vercel.app/**` (tu dirección de producción)
+     - `https://*-director-ia.vercel.app/**` (las previews de las PR)
      - `http://localhost:3000/**` (para usarla en local)
 4. **Copia las dos claves en Vercel**
    - En Supabase, abre *Project Settings → API Keys*. Copia la *Project URL* y la **Publishable key** (`sb_publishable_…`). Sirve también la antigua *anon key*.
