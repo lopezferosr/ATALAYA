@@ -589,7 +589,7 @@ for (let i = 0; i < n; i++) {
         tr.open = false;
       }
     }
-    return { h1, h2, h3, hs };
+    return { h1, h2, h3, hs, exitPx };
   };
   const newTradeObj = (d, sl, risk, eng, zid, sc) => ({
     dir: d, entry: c, sl, risk, tp1: c + d * tp1R * risk, tp2: c + d * tp2R * risk, tp3: c + d * tp3R * risk, stop: sl,
@@ -616,6 +616,11 @@ for (let i = 0; i < n; i++) {
   if (act && act.open) {
     const ev = stepT(act);
     evTp1 = ev.h1; evTp2 = ev.h2; evTp3 = ev.h3; evSl = ev.hs;
+    // Probador de estrategias: un tercio en TP1, otro en TP2 y el resto en TP3 o en el SL/BE
+    if (ev.h1) strategy.close(i, { price: act.tp1, fraction: 1 / 3, comment: 'TP1' });
+    if (ev.h2) strategy.close(i, { price: act.tp2, fraction: 1 / 3, comment: 'TP2' });
+    if (ev.h3) strategy.close(i, { price: act.tp3, comment: 'TP3' });
+    else if (ev.hs) strategy.close(i, { price: ev.exitPx, comment: act.hit1 && moveBE ? 'Break Even' : 'SL' });
     if (!act.open) {
       evClosed = true;
       addR(sysSt, act.r);
@@ -688,6 +693,7 @@ for (let i = 0; i < n; i++) {
     act = newTradeObj(d, d === 1 ? slL : slS, d === 1 ? riskL : riskS, d === 1 ? evL.best : evS.best, d === 1 ? tBuyId : tSellId, sc);
     lastSigDir = d; lastSigZone = act.zoneId; lastSigBar = i; lastSigTime = time[i]; nSignals++;
     actOpen = true;
+    strategy.entry(i, d === 1 ? 'long' : 'short', { sl: act.sl, tp: act.tp3, nextOpen, comment: (d === 1 ? 'Compra ' : 'Venta ') + fmt(sc, '#') });
     plEntry[i] = act.entry; plSl[i] = act.sl; plTp[i] = tpMain(act); plScore[i] = sc;
     condL[i] = sigL; condS[i] = sigS; condP[i] = sc >= 90;
   }

@@ -384,7 +384,7 @@ self.onmessage = (ev) => {
   const tfSec = num(ctx.tfSec, n > 1 ? data.time[n - 1] - data.time[n - 2] : 60);
   const result = {
     plots: [], markers: [], hlines: [], boxes: [], inputs: [], logs: [], error: null, durationMs: 0,
-    labels: [], lines: [], drawBoxes: [], tables: [], bgcolors: [], alerts: [], alertConditions: [], requests: [],
+    labels: [], lines: [], drawBoxes: [], tables: [], bgcolors: [], alerts: [], alertConditions: [], requests: [], strategy: [],
   };
   const PALETTE = ['#2962ff', '#ff9800', '#e91e63', '#00bcd4', '#8bc34a', '#9c27b0', '#ffeb3b'];
   const fmt = (a) => { try { return typeof a === 'object' ? JSON.stringify(a) : String(a); } catch (e) { return String(a); } };
@@ -529,6 +529,33 @@ self.onmessage = (ev) => {
       const pos = ['above', 'below', 'in'].includes(opts.position) ? opts.position : 'above';
       const shape = ['arrowUp', 'arrowDown', 'circle', 'square'].includes(opts.shape) ? opts.shape : (pos === 'below' ? 'arrowUp' : 'arrowDown');
       result.markers.push({ index: index | 0, position: pos, shape, color: str(opts.color, '#2962ff'), text: str(opts.text, '') });
+    },
+    /**
+     * Operaciones para el probador de estrategias (como strategy.* de Pine):
+     *   strategy.entry(i, 'long' | 'short', { price, sl, tp, nextOpen, comment })
+     *   strategy.close(i, { price, fraction, comment })  fraction = parte del tamaño inicial (0-1); sin ella, cierra todo
+     * Sin price, la entrada va al cierre de la vela i (o a la apertura de la siguiente con nextOpen).
+     */
+    strategy: {
+      entry(index, side, o = {}) {
+        index = index | 0;
+        if (!(index >= 0 && index < n) || result.strategy.length >= 6000) return;
+        const sd = side === 'long' || side === 1 || side === 'buy' ? 'long' : side === 'short' || side === -1 || side === 'sell' ? 'short' : null;
+        if (!sd) return;
+        const ev = { type: 'entry', index, side: sd, nextOpen: !!o.nextOpen, comment: str(o.comment, '') };
+        if (isNum(o.price)) ev.price = +o.price;
+        if (isNum(o.sl)) ev.sl = +o.sl;
+        if (isNum(o.tp)) ev.tp = +o.tp;
+        result.strategy.push(ev);
+      },
+      close(index, o = {}) {
+        index = index | 0;
+        if (!(index >= 0 && index < n) || result.strategy.length >= 6000) return;
+        const ev = { type: 'close', index, comment: str(o.comment, '') };
+        if (isNum(o.price)) ev.price = +o.price;
+        if (isNum(o.fraction) && o.fraction > 0 && o.fraction < 1) ev.fraction = +o.fraction;
+        result.strategy.push(ev);
+      },
     },
     buy(index, txt = 'BUY', color = '#26a69a') { api.marker(index, { position: 'below', shape: 'arrowUp', color, text: txt }); },
     sell(index, txt = 'SELL', color = '#ef5350') { api.marker(index, { position: 'above', shape: 'arrowDown', color, text: txt }); },
