@@ -9,6 +9,7 @@ import { useSymbols, findSymbol } from '@/hooks/useSymbols';
 import { useMarketData } from '@/hooks/useMarketData';
 import { useIndicatorEngine } from '@/hooks/useIndicatorEngine';
 import { useReplayPractice } from '@/hooks/useReplayPractice';
+import { useBacktestOverlay } from '@/hooks/useBacktestOverlay';
 import { useCalendarOverlay } from '@/hooks/useCalendarOverlay';
 import { useDrawingInteraction } from '@/hooks/useDrawingInteraction';
 import { replayStore, REPLAY_OFF, lastPriceStore } from '@/hooks/ephemeral';
@@ -57,6 +58,8 @@ export default function ChartPane({ pane, index, active, showBorder }: Props) {
   );
   const last = display[display.length - 1];
   const dataKey = `${pane.symbol}|${pane.timeframe}|${display.length}|${last?.time}|${last?.close}`;
+  const feedRef = useRef<{ sym: typeof sym; cfg: typeof settings } | null>(null);
+  feedRef.current = { sym, cfg: settings };
   const precision = sym.provider === 'binance' && last ? Math.max(sym.precision, guessPrecision(last.close)) : sym.precision;
 
   // ── Creación / destrucción del gráfico ──
@@ -72,6 +75,7 @@ export default function ChartPane({ pane, index, active, showBorder }: Props) {
       symbol: () => paneRef.current.symbol,
       timeframe: () => paneRef.current.timeframe,
       precision: () => refs.precision,
+      feed: () => feedRef.current,
     });
     const series = addMainSeries(chart, s.chartType, s);
     refs.series = series;
@@ -347,6 +351,7 @@ export default function ChartPane({ pane, index, active, showBorder }: Props) {
   const indicatorResults = useIndicatorEngine(refs, pane, display, dataKey, seriesVersion, { sym, cfg: settings, precision });
   useCalendarOverlay(refs, sym, seriesVersion, dataKey);
   useReplayPractice(refs, pane, candles, display, replay, seriesVersion);
+  useBacktestOverlay(refs, pane, display, seriesVersion);
 
   useDrawingInteraction({
     containerRef,

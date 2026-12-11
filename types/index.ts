@@ -307,7 +307,13 @@ export interface ScriptResult {
   alertConditions?: ScriptAlertCondition[];
   /** Temporalidades que el script pidió con request.security y no se le pasaron */
   requests?: string[];
+  /** Operaciones declaradas con strategy.entry / strategy.close (probador de estrategias) */
+  strategy?: StrategyEvent[];
 }
+
+export type StrategyEvent =
+  | { type: 'entry'; index: number; side: 'long' | 'short'; price?: number; sl?: number; tp?: number; nextOpen: boolean; comment: string }
+  | { type: 'close'; index: number; price?: number; fraction?: number; comment: string };
 
 // ─── Dibujos ────────────────────────────────────────────────────────
 export type DrawingTool =

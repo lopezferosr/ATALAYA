@@ -359,6 +359,9 @@ for (let i = 0; i < n; i++) {
   }
 
   if (exitPx !== null) recordTrade(exitPx);
+  // Probador de estrategias: cierre parcial en TP1 y salida del resto
+  if (tp1Hit && partialPct > 0) strategy.close(i, { price: tTP1, fraction: partialPct / 100, comment: 'TP1' });
+  if (exitPx !== null) strategy.close(i, { price: exitPx, comment: exitKind === 3 ? 'TP2' : exitKind === 2 ? (tBE && useTrail ? 'Trailing' : 'Break Even') : 'SL' });
 
   // Avisos de gestión de la operación (TP1, TP2, salida)
   const nl = () => (aNow !== '' ? '\n' : '');
@@ -444,6 +447,7 @@ for (let i = 0; i < n; i++) {
     }
     inTrade = true; tDir = dir; tBar = i; tTime = time[i]; tEntry = entry; tSL = slLvl; tTP1 = tp1Lvl; tTP2 = tp2Lvl;
     tBE = false; tBeEarly = false; tTrail = null; tSlDist = slDist; tAdds = 0; tTp2Seen = false; tPend = entryNext;
+    strategy.entry(i, dir === 1 ? 'long' : 'short', { sl: slLvl, tp: tp2Lvl, nextOpen: entryNext, comment: dir === 1 ? 'Compra' : 'Venta' });
 
     // Aviso de nueva operación con todos los niveles
     aOut += (aOut !== '' ? '\n\n' : '') + (dir === 1 ? '🟢 COMPRA' : '🔴 VENTA') + ' XAUUSD' +
