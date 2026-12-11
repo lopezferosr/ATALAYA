@@ -8,6 +8,16 @@ npm run dev      # http://localhost:3000
 npm run build    # compilación de producción (sin errores de tipos ni lint)
 ```
 
+## App en el móvil (PWA)
+
+Atalaya se instala como app desde el navegador, sin tiendas:
+
+- **Android (Chrome, Edge, Samsung Internet)**: aparece un aviso «Instala Atalaya» con el botón **Instalar** (o menú ⋮ → *Instalar aplicación*). Queda con su icono en el cajón de apps y se abre a pantalla completa.
+- **iPhone / iPad (Safari)**: botón **Compartir** → **Añadir a pantalla de inicio**. El aviso lo explica.
+- **Escritorio (Chrome / Edge)**: icono de descarga en la barra superior o el icono de instalar de la barra de direcciones; se abre en su propia ventana.
+
+Detalles: `app/manifest.ts` (nombre, iconos normales y *maskable*, capturas para el diálogo de instalación), `public/sw.js` (service worker: la app abre sin conexión; los datos de mercado y `/api/*` nunca se cachean), `components/pwa/` (registro, aviso de instalación y color de la barra de estado según el tema). El service worker sólo se registra en producción. Los iconos salen de `app/icon.svg`.
+
 ## Qué incluye
 
 | Módulo | Dónde |
