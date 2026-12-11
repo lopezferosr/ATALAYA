@@ -50,7 +50,7 @@ export default function FeedIndicator() {
         )}
         <span className="relative inline-flex h-2 w-2 rounded-full" style={{ background: color }} />
       </span>
-      <span className="hidden sm:inline">{text}</span>
+      <span className="hidden sm:inline compact:hidden">{text}</span>
     </div>
   );
 }

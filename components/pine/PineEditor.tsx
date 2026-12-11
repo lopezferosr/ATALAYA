@@ -7,6 +7,7 @@ import { indicatorResultsStore } from '@/hooks/ephemeral';
 import { API_REFERENCE, NEW_SCRIPT_CODE, TEMPLATE_SCRIPTS } from '@/utils/scriptTemplates';
 import { uid } from '@/utils/id';
 import Popover from '@/components/ui/Popover';
+import { useCompact } from '@/hooks/useMedia';
 import dynamic from 'next/dynamic';
 
 // CodeMirror sólo se descarga cuando se abre el editor
@@ -26,6 +27,8 @@ export default function PineEditor() {
   const [name, setName] = useState(script?.name ?? '');
   const [showDocs, setShowDocs] = useState(false);
   const [confirmDel, setConfirmDel] = useState(false);
+  // en el móvil el editor ocupa toda el área del gráfico y la consola va debajo del código
+  const compact = useCompact();
   const loadedId = useRef<string | null>(null);
 
   // cargar el script seleccionado en el borrador
@@ -107,12 +110,15 @@ export default function PineEditor() {
     return `${result.plots.length} plots · ${result.markers.length} marcadores · ${result.boxes.length} cajas · ${result.hlines.length} niveles · ${result.durationMs} ms`;
   }, [result]);
 
-  const tb = 'flex items-center gap-1 rounded-md px-2 py-1 text-[12px] text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--text)] disabled:opacity-40';
+  const tb = 'flex items-center gap-1 rounded-md px-2 py-1 text-[12px] compact:h-11 compact:px-2.5 text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--text)] disabled:opacity-40';
 
   return (
-    <section className="relative flex shrink-0 flex-col border-t border-[var(--border)] bg-[var(--panel)] text-[var(--text)]" style={{ height: ui.editorHeight }}>
-      <div onMouseDown={startResize} className="absolute -top-1 left-0 right-0 z-10 h-2 cursor-row-resize" />
-      <div className="flex h-9 shrink-0 items-center gap-1 border-b border-[var(--border)] px-2">
+    <section
+      className={`flex shrink-0 flex-col border-t border-[var(--border)] bg-[var(--panel)] text-[var(--text)] ${compact ? 'absolute inset-0 z-40' : 'relative'}`}
+      style={compact ? undefined : { height: ui.editorHeight }}
+    >
+      {!compact && <div onMouseDown={startResize} className="absolute -top-1 left-0 right-0 z-10 h-2 cursor-row-resize" />}
+      <div className="no-scrollbar flex h-9 shrink-0 items-center gap-1 overflow-x-auto border-b border-[var(--border)] px-2 compact:h-12 [&>*]:shrink-0">
         <CodeXml className="h-4 w-4 text-[var(--accent)]" />
         <span className="mr-2 text-xs font-medium">Pine Editor</span>
         <Popover
@@ -153,11 +159,11 @@ export default function PineEditor() {
         ))}
         <div className="flex-1" />
         <button className={`${tb} ${showDocs ? 'text-[#3b82f6]' : ''}`} onClick={() => setShowDocs((v) => !v)}><BookOpen className="h-3.5 w-3.5" /> API</button>
-        <button className={tb} onClick={() => uiStore.set({ ...ui, editorOpen: false })} title="Cerrar"><X className="h-4 w-4" /></button>
+        <button className={`${tb} ${compact ? 'sticky right-0 h-11 w-11 justify-center bg-[var(--panel)]' : ''}`} onClick={() => uiStore.set({ ...ui, editorOpen: false })} title="Cerrar" aria-label="Cerrar editor"><X className="h-4 w-4" /></button>
       </div>
       {script ? (
-        <div className="flex min-h-0 flex-1">
-          <div className="flex min-w-0 flex-1 flex-col">
+        <div className={`flex min-h-0 flex-1 ${compact ? 'flex-col' : ''}`}>
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
             <input
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -168,7 +174,7 @@ export default function PineEditor() {
               <CodeEditor value={draft} onChange={setDraft} onSave={save} />
             </div>
           </div>
-          <div className="flex w-[38%] min-w-[280px] flex-col border-l border-[var(--border)]">
+          <div className={`flex flex-col border-[var(--border)] ${compact ? 'h-[32%] border-t' : 'w-[38%] min-w-[280px] border-l'}`}>
             <div className="border-b border-[var(--border)] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">
               {showDocs ? 'Referencia de la API' : `Consola · ${pane.symbol} ${pane.timeframe}`}
             </div>

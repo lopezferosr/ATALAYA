@@ -14,6 +14,11 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
+  // la página no se amplía: el pellizco sólo hace zoom dentro del gráfico
+  maximumScale: 1,
+  userScalable: false,
+  // en Android el teclado encoge la página en vez de tapar los campos
+  interactiveWidget: 'resizes-content',
   themeColor: '#0e1014',
   colorScheme: 'dark light',
 };

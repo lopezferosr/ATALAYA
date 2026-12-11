@@ -22,7 +22,11 @@ const LOCAL_ONLY = new Set(['atalaya:pwa']);
 const MEANINGFUL = ['atalaya:drawings', 'atalaya:scripts', 'atalaya:alerts', 'atalaya:journal', 'atalaya:templates', 'atalaya:customSymbols'];
 const META_KEY = 'atalaya-cloud-meta';
 const DEVICE_KEY = 'atalaya-device-id';
-const SECRET_FIELDS: Record<string, string[]> = { 'atalaya:settings': ['twelveDataApiKey'] };
+// campos que no salen de este dispositivo: secretos y el estado de paneles (en el móvil y el PC son distintos)
+const SECRET_FIELDS: Record<string, string[]> = {
+  'atalaya:settings': ['twelveDataApiKey'],
+  'atalaya:ui': ['rightPanelOpen', 'rightTab', 'editorOpen', 'editorHeight'],
+};
 const PUSH_DELAY = 2000;
 const PULL_EVERY = 45_000;
 

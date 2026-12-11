@@ -79,6 +79,46 @@ export default function PwaManager() {
     };
   }, []);
 
+  // Sin zoom de página en iOS (Safari ignora user-scalable=no): se cancela el gesto de pellizco
+  // del navegador; el gráfico sigue recibiendo sus toques y hace su propio zoom.
+  useEffect(() => {
+    const stop = (e: Event) => e.preventDefault();
+    const multi = (e: TouchEvent) => {
+      if (e.touches.length > 1 && !(e.target as Element | null)?.closest?.('.chart-surface')) e.preventDefault();
+    };
+    document.addEventListener('gesturestart', stop, { passive: false });
+    document.addEventListener('gesturechange', stop, { passive: false });
+    document.addEventListener('touchmove', multi, { passive: false });
+    return () => {
+      document.removeEventListener('gesturestart', stop);
+      document.removeEventListener('gesturechange', stop);
+      document.removeEventListener('touchmove', multi);
+    };
+  }, []);
+
+  // Móvil: al enfocar un campo, que el teclado no lo tape (iOS no siempre desplaza el contenido)
+  useEffect(() => {
+    if (!window.matchMedia('(pointer: coarse)').matches) return;
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const onFocus = (e: FocusEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (!el?.matches?.('input, textarea, select, [contenteditable="true"]')) return;
+      clearTimeout(t);
+      t = setTimeout(() => {
+        // sólo si de verdad ha quedado fuera de la parte visible (por encima del teclado)
+        const vv = window.visualViewport;
+        if (!vv) return;
+        const r = el.getBoundingClientRect();
+        if (r.bottom > vv.offsetTop + vv.height - 8 || r.top < vv.offsetTop) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }, 350);
+    };
+    document.addEventListener('focusin', onFocus);
+    return () => {
+      clearTimeout(t);
+      document.removeEventListener('focusin', onFocus);
+    };
+  }, []);
+
   // La barra de estado del móvil toma el color de fondo del tema activo
   useEffect(() => {
     let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');

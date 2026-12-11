@@ -6,7 +6,7 @@ export default function Toasts() {
   const toasts = toastStore.use();
   if (toasts.length === 0) return null;
   return (
-    <div className="pointer-events-none fixed bottom-4 right-4 z-[60] flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2">
+    <div className="pointer-events-none fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-4 z-[60] phone:bottom-[calc(4.5rem+env(safe-area-inset-bottom))] flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2">
       {toasts.map((t) => (
         <div key={t.id} className="pointer-events-auto flex gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--elev)] p-3 text-[var(--text)] shadow-2xl">
           <Bell className="mt-0.5 h-4 w-4 shrink-0 text-[#f5b301]" />

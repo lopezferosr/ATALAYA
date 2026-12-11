@@ -1,7 +1,8 @@
 'use client';
 import { useState } from 'react';
 import { X, Plus } from 'lucide-react';
-import { watchlistStore, layoutStore, settingsStore } from '@/hooks/stores';
+import { watchlistStore, layoutStore, settingsStore, uiStore } from '@/hooks/stores';
+import { COMPACT_QUERY, matches } from '@/hooks/useMedia';
 import { useSymbols, findSymbol } from '@/hooks/useSymbols';
 import { useTickers } from '@/hooks/useTickers';
 import { setActiveSymbol } from '@/hooks/layoutActions';
@@ -39,8 +40,12 @@ export default function Watchlist() {
           return (
             <div
               key={s.symbol}
-              onClick={() => setActiveSymbol(s.symbol)}
-              className={`group grid cursor-pointer grid-cols-[1fr_auto_auto] items-center gap-x-3 px-3 py-2 text-xs hover:bg-[var(--hover)] ${active === s.symbol ? 'bg-[#3b82f6]/10' : ''}`}
+              onClick={() => {
+                setActiveSymbol(s.symbol);
+                // en el móvil la lista tapa el gráfico: al elegir un símbolo se vuelve a él
+                if (matches(COMPACT_QUERY)) uiStore.set({ ...uiStore.get(), rightPanelOpen: false });
+              }}
+              className={`group grid cursor-pointer grid-cols-[1fr_auto_auto] items-center gap-x-3 px-3 py-2 text-xs compact:py-3 compact:text-[13px] hover:bg-[var(--hover)] ${active === s.symbol ? 'bg-[#3b82f6]/10' : ''}`}
             >
               <div className="flex min-w-0 items-center gap-1.5">
                 <button

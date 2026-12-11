@@ -359,7 +359,7 @@ export default function ChartPane({ pane, index, active, showBorder }: Props) {
         showBorder ? (active ? 'ring-1 ring-inset ring-[#3b82f6]' : 'ring-1 ring-inset ring-[var(--border)]') : ''
       }`}
     >
-      <div ref={containerRef} className="absolute inset-0" />
+      <div ref={containerRef} className="chart-surface absolute inset-0" />
       <ChartLegend
         pane={pane}
         paneIndex={index}

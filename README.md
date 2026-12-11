@@ -16,6 +16,19 @@ Atalaya se instala como app desde el navegador, sin tiendas:
 - **iPhone / iPad (Safari)**: botón **Compartir** → **Añadir a pantalla de inicio**. El aviso lo explica.
 - **Escritorio (Chrome / Edge)**: icono de descarga en la barra superior o el icono de instalar de la barra de direcciones; se abre en su propia ventana.
 
+### Interfaz móvil
+
+En pantallas estrechas (< 640 px) o bajas (< 500 px, móvil en horizontal) la interfaz cambia sola:
+
+- **Sin zoom de página**: el pellizco y el doble toque no amplían la web (viewport `maximum-scale=1`, `touch-action` y `gesturestart` bloqueado en iOS); con dos dedos sobre el gráfico se hace zoom **del gráfico**. Los campos usan letra de 16 px para que iOS no haga zoom al escribir.
+- **Barra superior compacta**: símbolo, temporalidad, indicadores, cuenta y **⋯ Más** (tipo de gráfico, replay, probador, diario, editor, plantillas, diseño, ajustes, instalar; en horizontal también los paneles).
+- **Barra inferior** (vertical): Gráfico · Lista · Alertas · Agenda · Riesgo; cada panel ocupa toda la pantalla y al elegir un símbolo de la lista se vuelve al gráfico.
+- **Dibujo plegado** en un botón flotante; la hoja de herramientas se cierra al elegir una.
+- Menús como **hojas inferiores**, ventanas y editor **a pantalla completa**, botones de **44 px**, zonas seguras (muesca y barra de gestos) respetadas.
+- El estado de paneles y editor no se sincroniza con la nube: cada dispositivo abre a su manera.
+
+Variantes de Tailwind `phone:` y `compact:` en `app/globals.css`; hooks `usePhone` / `useCompact` en `hooks/useMedia.ts`.
+
 Detalles: `app/manifest.ts` (nombre, iconos normales y *maskable*, capturas para el diálogo de instalación), `public/sw.js` (service worker: la app abre sin conexión; los datos de mercado y `/api/*` nunca se cachean), `components/pwa/` (registro, aviso de instalación y color de la barra de estado según el tema). El service worker sólo se registra en producción. Los iconos salen de `app/icon.svg`.
 
 ## Qué incluye

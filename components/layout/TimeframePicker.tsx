@@ -38,7 +38,7 @@ export default function TimeframePicker({ value, onChange }: { value: Timeframe;
             key={tf}
             onClick={() => onChange(tf)}
             title={tfLongLabel(tf)}
-            className={`h-7 rounded-md px-1.5 text-[12px] tabular-nums transition-colors ${
+            className={`h-7 rounded-md px-1.5 text-[12px] tabular-nums compact:h-11 transition-colors ${
               value === tf ? 'font-semibold text-[var(--text)]' : 'text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--text)]'
             }`}
           >
@@ -49,7 +49,7 @@ export default function TimeframePicker({ value, onChange }: { value: Timeframe;
       <Popover
         className="w-64 p-2"
         trigger={() => (
-          <button className="flex h-7 items-center gap-0.5 rounded-md px-1.5 text-[12px] text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--text)]" title="Todas las temporalidades">
+          <button className="flex h-7 items-center gap-0.5 rounded-md px-1.5 compact:h-11 compact:px-2.5 text-[12px] text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--text)]" title="Todas las temporalidades">
             <span className="font-semibold text-[var(--text)] md:hidden">{value}</span>
             <ChevronDown className="h-3.5 w-3.5" />
           </button>
@@ -69,7 +69,7 @@ export default function TimeframePicker({ value, onChange }: { value: Timeframe;
                         <button
                           onClick={() => { onChange(tf); close(); }}
                           title={tfLongLabel(tf) + (isCustom ? ' (personalizada)' : '')}
-                          className={`h-7 w-full rounded-md text-[12px] tabular-nums ${value === tf ? 'bg-[var(--accent)] text-white' : 'hover:bg-[var(--hover)]'} ${isCustom && value !== tf ? 'text-[var(--accent)]' : ''}`}
+                          className={`h-7 w-full rounded-md text-[12px] tabular-nums compact:h-11 ${value === tf ? 'bg-[var(--accent)] text-white' : 'hover:bg-[var(--hover)]'} ${isCustom && value !== tf ? 'text-[var(--accent)]' : ''}`}
                         >
                           {tf}
                         </button>
@@ -125,7 +125,7 @@ function CreateCustom({ onCreate }: { onCreate: (tf: Timeframe) => void }) {
 
   if (!open) {
     return (
-      <button onClick={() => setOpen(true)} className="flex w-full items-center gap-1.5 rounded-md border border-dashed border-[var(--border)] px-2 py-1.5 text-[12px] text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--text)]">
+      <button onClick={() => setOpen(true)} className="flex w-full items-center gap-1.5 rounded-md border border-dashed border-[var(--border)] px-2 py-1.5 text-[12px] text-[var(--muted)] compact:py-3 hover:border-[var(--accent)] hover:text-[var(--text)]">
         <Plus className="h-3.5 w-3.5" /> Crear temporalidad personalizada
       </button>
     );
