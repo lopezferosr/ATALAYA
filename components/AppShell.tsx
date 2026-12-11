@@ -11,11 +11,19 @@ import RightPanel from './panels/RightPanel';
 import SettingsModal from './settings/SettingsModal';
 import AlertEngine from './alerts/AlertEngine';
 import Toasts from './alerts/Toasts';
+import dynamic from 'next/dynamic';
+import { modalStore } from '@/hooks/ephemeral';
+
+// Ventanas pesadas: se descargan sólo al abrirlas
+const BacktestModal = dynamic(() => import('./backtest/BacktestModal'), { ssr: false });
+const JournalModal = dynamic(() => import('./journal/JournalModal'), { ssr: false });
 
 export default function AppShell() {
   const settings = settingsStore.use();
   const ui = uiStore.use();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const modal = modalStore.use();
+  const closeModal = () => modalStore.set(null);
   useSimulatorAutoClose();
 
   // Liberar el worker de scripts al cerrar la app
@@ -45,6 +53,8 @@ export default function AppShell() {
         <RightPanel />
       </div>
       {settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} />}
+      {modal === 'backtest' && <BacktestModal onClose={closeModal} />}
+      {modal === 'journal' && <JournalModal onClose={closeModal} />}
       <AlertEngine />
       <Toasts />
     </div>

@@ -36,3 +36,9 @@ export interface FeedStatus {
 }
 /** Estado de conexión por panel (indicador de la barra superior) */
 export const feedStatusStore = createStore<Record<string, FeedStatus>>({});
+
+/** Código y parámetros con los que se ejecutó cada instancia de indicador (para el probador de estrategias) */
+export const indicatorMetaStore = createStore<Record<string, { name: string; code: string; params: Record<string, number | string | boolean> }>>({});
+
+/** Ventanas grandes abiertas desde la barra superior */
+export const modalStore = createStore<'backtest' | 'journal' | null>(null);

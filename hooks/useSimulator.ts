@@ -3,12 +3,14 @@ import { useEffect } from 'react';
 import { simulatorStore } from './stores';
 import { lastPriceStore } from './ephemeral';
 import type { SimTrade } from '@/types';
+import { journalFromTrade } from './journal';
 
 export function tradePnl(t: SimTrade, price: number): number {
   return (t.side === 'long' ? price - t.entry : t.entry - price) * t.size;
 }
 
 export function closeTrade(id: string, exitPrice: number) {
+  const wasOpen = simulatorStore.get().trades.some((t) => t.id === id && t.status === 'open');
   simulatorStore.set((s) => ({
     ...s,
     trades: s.trades.map((t) =>
@@ -17,6 +19,9 @@ export function closeTrade(id: string, exitPrice: number) {
         : t,
     ),
   }));
+  // cada operación cerrada pasa al diario con captura del gráfico
+  const closed = simulatorStore.get().trades.find((t) => t.id === id);
+  if (wasOpen && closed) journalFromTrade(closed);
 }
 
 /** Cierra automáticamente las operaciones simuladas al tocar SL o TP */

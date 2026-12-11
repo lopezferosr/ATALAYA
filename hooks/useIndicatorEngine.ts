@@ -6,7 +6,7 @@ import type { ChartRefs } from '@/components/chart/chartRefs';
 import type { Candle, PaneState, ScriptResult } from '@/types';
 import { scriptRunner } from '@/services/scriptRunner';
 import { scriptsStore } from './stores';
-import { indicatorResultsStore, replayStore } from './ephemeral';
+import { indicatorMetaStore, indicatorResultsStore, replayStore } from './ephemeral';
 import { evaluateIndicatorAlerts } from './alerts';
 import { toLineStyle } from '@/utils/chartOptions';
 import { hexToRgba } from '@/utils/format';
@@ -76,6 +76,9 @@ export function useIndicatorEngine(
           out[inst.id] = { result: cached, times };
           continue;
         }
+        indicatorMetaStore.set((m) => (m[inst.id]?.code === script.code && m[inst.id]?.params === inst.params && m[inst.id]?.name === script.name
+          ? m
+          : { ...m, [inst.id]: { name: script.name, code: script.code, params: inst.params } }));
         const result = await scriptRunner.run(script.code, data, inst.params);
         if (result.error?.startsWith('Tiempo de ejecución excedido')) timedOut.current.set(toKey, result);
         out[inst.id] = { result, times };

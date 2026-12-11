@@ -23,6 +23,7 @@ import { TimeMapper } from './primitives/timeMapper';
 import ChartLegend from './ChartLegend';
 import ReplayBar from './ReplayBar';
 import DrawingStyleBar from './DrawingStyleBar';
+import { registerChart } from '@/utils/chartRegistry';
 
 interface Props {
   pane: PaneState;
@@ -32,6 +33,8 @@ interface Props {
 }
 
 export default function ChartPane({ pane, index, active, showBorder }: Props) {
+  const paneRef = useRef(pane);
+  paneRef.current = pane;
   const settings = settingsStore.use();
   const syncCrosshair = layoutStore.use().syncCrosshair;
   const symbols = useSymbols();
@@ -60,6 +63,12 @@ export default function ChartPane({ pane, index, active, showBorder }: Props) {
     const s = settingsStore.get();
     const chart = createChart(el, buildChartOptions(s));
     refs.chart = chart;
+    const unregister = registerChart(pane.id, {
+      chart,
+      candles: () => refs.candles,
+      symbol: () => paneRef.current.symbol,
+      timeframe: () => paneRef.current.timeframe,
+    });
     const series = addMainSeries(chart, s.chartType, s);
     refs.series = series;
     series.attachPrimitive(refs.boxes);
@@ -94,6 +103,7 @@ export default function ChartPane({ pane, index, active, showBorder }: Props) {
           refs.markers?.detach();
         } catch { /* ya desacopladas */ }
       }
+      unregister();
       chart.remove(); // libera canvas, listeners y ResizeObserver
       refs.chart = null;
       refs.series = null;

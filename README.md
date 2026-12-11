@@ -25,6 +25,11 @@ npm run build    # compilación de producción (sin errores de tipos ni lint)
 
 Todo se guarda en `localStorage` (claves `atalaya:*`): ajustes, layout, indicadores por gráfico, scripts, dibujos (por símbolo), símbolos personalizados, watchlist y simulador.
 
+## Probador de estrategias y diario
+
+- **Probador de estrategias** (icono de matraz): ejecuta un script que use `buy(i)` / `sell(i)` sobre las velas del gráfico activo. Compra abre largo o cierra corto y venta cierra largo o abre corto. Opciones: capital, tamaño %, comisión, dirección, stop/objetivo % y ejecución en la apertura siguiente o en el cierre. Resultados: beneficio, % acierto, profit factor, drawdown máximo, curva de capital frente a comprar y mantener y lista de operaciones (`services/backtest.ts`).
+- **Diario de operaciones** (icono de libreta, o «Diario» en Riesgo): cada operación cerrada del simulador entra sola con captura del gráfico. Se pueden añadir entradas a mano, con setup, notas, etiquetas y valoración, y ver estadísticas (% acierto, R medio, profit factor, rachas). Las capturas se guardan en IndexedDB y el resto en `localStorage` (`atalaya:journal`).
+
 ## API de scripts
 
 ```js

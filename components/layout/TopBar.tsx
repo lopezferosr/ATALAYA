@@ -2,13 +2,13 @@
 import type { ComponentType, ReactNode } from 'react';
 import {
   ChartCandlestick, ChartBar, ChartLine, ChartArea, CandlestickChart, Square, Columns2, Rows2, LayoutGrid,
-  Crosshair, Link2, History, Settings, PanelRightClose, PanelRightOpen, CodeXml, ChevronDown, Telescope, Bell, FunctionSquare,
+  Crosshair, Link2, History, Settings, PanelRightClose, PanelRightOpen, CodeXml, ChevronDown, Telescope, Bell, FunctionSquare, FlaskConical, NotebookPen,
 } from 'lucide-react';
 import type { ChartType, LayoutMode } from '@/types';
 import { layoutStore, settingsStore, uiStore, scriptsStore } from '@/hooks/stores';
 import { alertsStore } from '@/hooks/alerts';
 import { updatePane, addIndicator } from '@/hooks/layoutActions';
-import { replayStore, setReplay, REPLAY_OFF } from '@/hooks/ephemeral';
+import { replayStore, setReplay, REPLAY_OFF, modalStore } from '@/hooks/ephemeral';
 import SymbolSearch from './SymbolSearch';
 import FeedIndicator from './FeedIndicator';
 import TimeframePicker from './TimeframePicker';
@@ -124,6 +124,12 @@ export default function TopBar({ onOpenSettings }: { onOpenSettings: () => void 
         onClick={() => (replayOn ? replayStore.set((s) => ({ ...s, [pane.id]: REPLAY_OFF })) : setReplay(pane.id, { mode: 'select', playing: false }))}
       >
         <History className="h-4 w-4" />
+      </button>
+      <button className={`${iconBtn()} max-sm:hidden`} title="Probador de estrategias" onClick={() => modalStore.set('backtest')}>
+        <FlaskConical className="h-4 w-4" />
+      </button>
+      <button className={`${iconBtn()} max-md:hidden`} title="Diario de operaciones" onClick={() => modalStore.set('journal')}>
+        <NotebookPen className="h-4 w-4" />
       </button>
 
       <div className="flex-1" />
