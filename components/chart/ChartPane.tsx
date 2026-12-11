@@ -22,6 +22,7 @@ import { guessPrecision } from '@/utils/format';
 import { createRefs, addMainSeries, mainSeriesOptions, toSeriesItem } from './chartRefs';
 import { TimeMapper } from './primitives/timeMapper';
 import ChartLegend from './ChartLegend';
+import ScriptTables from './ScriptTables';
 import ReplayBar from './ReplayBar';
 import DrawingStyleBar from './DrawingStyleBar';
 import { registerChart } from '@/utils/chartRegistry';
@@ -73,6 +74,7 @@ export default function ChartPane({ pane, index, active, showBorder }: Props) {
     const series = addMainSeries(chart, s.chartType, s);
     refs.series = series;
     series.attachPrimitive(refs.boxes);
+    series.attachPrimitive(refs.graphics);
     series.attachPrimitive(refs.drawings);
     series.attachPrimitive(refs.countdown);
     setSeriesVersion((v) => v + 1);
@@ -99,6 +101,7 @@ export default function ChartPane({ pane, index, active, showBorder }: Props) {
       if (sr) {
         try {
           sr.detachPrimitive(refs.boxes);
+          sr.detachPrimitive(refs.graphics);
           sr.detachPrimitive(refs.drawings);
           sr.detachPrimitive(refs.countdown);
           refs.markers?.detach();
@@ -124,6 +127,7 @@ export default function ChartPane({ pane, index, active, showBorder }: Props) {
     if (!chart || !refs.series) return;
     const old = refs.series;
     old.detachPrimitive(refs.boxes);
+    old.detachPrimitive(refs.graphics);
     old.detachPrimitive(refs.drawings);
     old.detachPrimitive(refs.countdown);
     refs.markers?.detach();
@@ -132,6 +136,7 @@ export default function ChartPane({ pane, index, active, showBorder }: Props) {
     series.moveToPane(0);
     refs.series = series;
     series.attachPrimitive(refs.boxes);
+    series.attachPrimitive(refs.graphics);
     series.attachPrimitive(refs.drawings);
     series.attachPrimitive(refs.countdown);
     series.setData(refs.candles.map((c) => toSeriesItem(c, settings.chartType)));
@@ -157,7 +162,7 @@ export default function ChartPane({ pane, index, active, showBorder }: Props) {
     refs.tfSec = tfSec;
     refs.precision = precision;
     refs.mapper = new TimeMapper(display, tfSec);
-    [refs.drawings, refs.boxes, refs.countdown].forEach((p) => p.setMapper(refs.mapper, tfSec, precision));
+    [refs.drawings, refs.boxes, refs.graphics, refs.countdown].forEach((p) => p.setMapper(refs.mapper, tfSec, precision));
 
     const ld = lastData.current;
     const n = display.length;
@@ -337,7 +342,7 @@ export default function ChartPane({ pane, index, active, showBorder }: Props) {
     };
   }, [refs, index, pane.symbol, seriesVersion]);
 
-  const indicatorResults = useIndicatorEngine(refs, pane, display, dataKey, seriesVersion);
+  const indicatorResults = useIndicatorEngine(refs, pane, display, dataKey, seriesVersion, { sym, cfg: settings, precision });
   useCalendarOverlay(refs, sym, seriesVersion, dataKey);
 
   useDrawingInteraction({
@@ -371,6 +376,7 @@ export default function ChartPane({ pane, index, active, showBorder }: Props) {
         hoverIndex={hoverIndex}
         source={source}
       />
+      <ScriptTables pane={pane} results={indicatorResults} refs={refs} />
       {active && <DrawingStyleBar symbol={pane.symbol} />}
       {loading && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">

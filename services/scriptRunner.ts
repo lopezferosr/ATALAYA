@@ -1,15 +1,38 @@
 import type { Candle, ScriptResult } from '@/types';
 import { SCRIPT_WORKER_SOURCE } from './scriptWorkerSource';
 
-const TIMEOUT_MS = 2500;
+const TIMEOUT_MS = 4000;
+
+/** Contexto extra para el script: símbolo, temporalidad y velas de otras temporalidades */
+export interface ScriptContext {
+  symbol?: string;
+  timeframe?: string;
+  tfSec?: number;
+  precision?: number;
+  mintick?: number;
+  /** true si la última vela ya cerró (mercado cerrado) */
+  lastClosed?: boolean;
+  /** velas de otras temporalidades para request.security, por temporalidad («4h», «1D»…) */
+  htf?: Record<string, Candle[]>;
+}
 
 interface Job {
   jobId: number;
   code: string;
   candles: Candle[];
   params: Record<string, number | string | boolean>;
+  ctx: ScriptContext;
   resolve: (r: ScriptResult) => void;
 }
+
+const columns = (c: Candle[]) => ({
+  time: c.map((x) => x.time),
+  open: c.map((x) => x.open),
+  high: c.map((x) => x.high),
+  low: c.map((x) => x.low),
+  close: c.map((x) => x.close),
+  volume: c.map((x) => x.volume),
+});
 
 const emptyResult = (error: string | null): ScriptResult => ({
   plots: [], markers: [], hlines: [], boxes: [], inputs: [], logs: [], error, durationMs: 0,
@@ -27,10 +50,10 @@ class ScriptRunner {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private nextId = 1;
 
-  run(code: string, candles: Candle[], params: Record<string, number | string | boolean>): Promise<ScriptResult> {
+  run(code: string, candles: Candle[], params: Record<string, number | string | boolean>, ctx: ScriptContext = {}): Promise<ScriptResult> {
     if (typeof window === 'undefined') return Promise.resolve(emptyResult('Sin entorno de navegador'));
     return new Promise((resolve) => {
-      this.queue.push({ jobId: this.nextId++, code, candles, params, resolve });
+      this.queue.push({ jobId: this.nextId++, code, candles, params, ctx, resolve });
       this.pump();
     });
   }
@@ -57,16 +80,10 @@ class ScriptRunner {
     if (this.current || this.queue.length === 0) return;
     const job = this.queue.shift()!;
     this.current = job;
-    const c = job.candles;
-    const data = {
-      time: c.map((x) => x.time),
-      open: c.map((x) => x.open),
-      high: c.map((x) => x.high),
-      low: c.map((x) => x.low),
-      close: c.map((x) => x.close),
-      volume: c.map((x) => x.volume),
-    };
-    this.ensureWorker().postMessage({ jobId: job.jobId, code: job.code, data, params: job.params });
+    const data = columns(job.candles);
+    const { htf, ...rest } = job.ctx;
+    const ctx = { ...rest, htf: Object.fromEntries(Object.entries(htf ?? {}).map(([tf, c]) => [tf, columns(c)])) };
+    this.ensureWorker().postMessage({ jobId: job.jobId, code: job.code, data, params: job.params, ctx });
     this.timer = setTimeout(() => {
       // Script colgado: matamos el worker
       this.worker?.terminate();

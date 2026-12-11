@@ -52,10 +52,10 @@ export default function ChartLegend({ pane, paneIndex, sym, candle, prev, precis
               <span className={`${inst.visible ? 'text-[var(--text)]' : 'text-[var(--muted)] line-through'}`}>
                 {script?.name ?? 'Script eliminado'}
               </span>
-              {r && Object.keys(inst.params).length + r.inputs.length > 0 && (
-                <span className="text-[var(--muted)]">{r.inputs.map((i) => String(i.value)).join(', ')}</span>
+              {r && r.inputs.length > 0 && r.inputs.length <= 6 && (
+                <span className="text-[var(--muted)] phone:hidden">{r.inputs.map((i) => String(i.value)).join(', ')}</span>
               )}
-              {inst.visible && r?.plots.slice(0, 4).map((p, k) => {
+              {inst.visible && r?.plots.filter((p) => !p.hidden).slice(0, 4).map((p, k) => {
                 const v = p.data[idx];
                 return (
                   <span key={k} className="font-mono" style={{ color: inst.colors[p.title] ?? p.color }}>

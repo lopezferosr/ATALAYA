@@ -12,7 +12,7 @@ export default function Toasts() {
           <Bell className="mt-0.5 h-4 w-4 shrink-0 text-[#f5b301]" />
           <div className="min-w-0 flex-1">
             <div className="text-[12px] font-semibold">{t.title}</div>
-            <div className="text-[12px] text-[var(--muted)]">{t.body}</div>
+            <div className="whitespace-pre-line text-[12px] text-[var(--muted)]">{t.body}</div>
           </div>
           <button onClick={() => toastStore.set((l) => l.filter((x) => x.id !== t.id))} className="self-start text-[var(--muted)] hover:text-[var(--text)]">
             <X className="h-3.5 w-3.5" />

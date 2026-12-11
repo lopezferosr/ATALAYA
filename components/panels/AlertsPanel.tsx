@@ -51,7 +51,10 @@ export default function AlertsPanel() {
   const instResult = inst ? results[inst.id] : undefined;
   const plotTitles = [...new Set((instResult?.plots ?? []).map((p) => p.title))];
   const scriptName = (id?: string) => scripts.find((s) => s.id === id)?.name ?? 'Indicador';
-  const isSignal = iCond === 'buy' || iCond === 'sell' || iCond === 'signal';
+  const isSignal = iCond === 'buy' || iCond === 'sell' || iCond === 'signal' || iCond === 'alert' || iCond === 'alertcondition';
+  const condTitles = [...new Set((instResult?.alertConditions ?? []).map((c) => c.title))];
+  const usesAlertCalls = (instResult?.alerts?.length ?? 0) > 0 || /\balert\(/.test(scripts.find((s) => s.id === inst?.scriptId)?.code ?? '');
+  const [alertName, setAlertName] = useState('');
 
   const createPrice = () => {
     const price = Number(pPrice || prices[pSymbol]);
@@ -73,6 +76,7 @@ export default function AlertsPanel() {
     const a: IndicatorAlert = {
       id: uid('al_'), kind: 'indicator', paneId: pane.id, symbol: pane.symbol, timeframe: pane.timeframe, instanceId: inst.id,
       scriptName: scriptName(inst.scriptId), condition: iCond, plotA: a0 ?? '', target, once, active: true, note: note.trim(), createdAt: Date.now(),
+      ...(iCond === 'alertcondition' ? { alertName: alertName || condTitles[0] || '' } : {}),
     };
     alertsStore.set((l) => [a, ...l]);
     setNote('');
@@ -80,7 +84,8 @@ export default function AlertsPanel() {
 
   const describe = (a: (typeof alerts)[number]) => {
     if (a.kind === 'price') return `${a.symbol} ${CONDITION_LABEL[a.condition]} ${formatPrice(a.price, findSymbol(symbols, a.symbol).precision)}`;
-    if (a.condition === 'buy' || a.condition === 'sell' || a.condition === 'signal') return `${a.scriptName}: ${CONDITION_LABEL[a.condition]} · ${a.symbol} ${a.timeframe}`;
+    if (a.condition === 'alertcondition') return `${a.scriptName}: ${a.alertName ?? ''} · ${a.symbol} ${a.timeframe}`;
+    if (a.condition === 'buy' || a.condition === 'sell' || a.condition === 'signal' || a.condition === 'alert') return `${a.scriptName}: ${CONDITION_LABEL[a.condition]} · ${a.symbol} ${a.timeframe}`;
     const t = a.target.type === 'value' ? a.target.value : a.target.plot;
     return `${a.scriptName}: ${a.plotA} ${CONDITION_LABEL[a.condition]} ${t} · ${a.symbol} ${a.timeframe}`;
   };
@@ -139,15 +144,22 @@ export default function AlertsPanel() {
             </label>
             <label className="block">
               <span className={label}>Condición</span>
-              <select className={field} value={iCond} onChange={(e) => setICond(e.target.value as IndicatorAlert['condition'])}>
+              <select className={field} value={iCond} onChange={(e) => { const v = e.target.value as IndicatorAlert['condition']; setICond(v); if (v === 'alert') setOnce(false); }}>
                 <option value="crossUp">Cruce al alza</option>
                 <option value="crossDown">Cruce a la baja</option>
                 <option value="cross">Cualquier cruce</option>
                 <option value="buy">Señal BUY del script</option>
                 <option value="sell">Señal SELL del script</option>
                 <option value="signal">Cualquier señal del script</option>
+                {usesAlertCalls && <option value="alert">Cualquier llamada a alert() (avisos del script)</option>}
+                {condTitles.length > 0 && <option value="alertcondition">Condición del script…</option>}
               </select>
             </label>
+            {iCond === 'alertcondition' && (
+              <select className={field} value={alertName || condTitles[0]} onChange={(e) => setAlertName(e.target.value)}>
+                {condTitles.map((t) => <option key={t}>{t}</option>)}
+              </select>
+            )}
             {!isSignal && (
               <div className="grid grid-cols-2 gap-2">
                 <label>
@@ -174,7 +186,11 @@ export default function AlertsPanel() {
                 </label>
               </div>
             )}
-            <p className="text-[11px] text-[var(--muted)]">Se evalúa al cierre de cada vela (sin repintado).</p>
+            <p className="text-[11px] text-[var(--muted)]">
+              {iCond === 'alert'
+                ? 'Avisa con el texto que genera el script: al cierre de la vela o en cuanto ocurre, según cada aviso. Desmarca «Sólo una vez» para recibirlos todos.'
+                : 'Se evalúa al cierre de cada vela (sin repintado).'}
+            </p>
           </>
         )}
 
@@ -225,7 +241,7 @@ export default function AlertsPanel() {
         </div>
         <div className="space-y-1.5">
           {log.slice(0, 30).map((l) => (
-            <div key={l.id} className="text-[11px]">
+            <div key={l.id} className="whitespace-pre-line text-[11px]">
               <span className="text-[var(--muted)]">{new Date(l.time).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}</span> {l.message}
             </div>
           ))}

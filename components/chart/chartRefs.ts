@@ -8,6 +8,7 @@ import type { Candle, ChartSettings, ChartType } from '@/types';
 import { hexToRgba } from '@/utils/format';
 import { DrawingsPrimitive } from './primitives/DrawingsPrimitive';
 import { BoxesPrimitive } from './primitives/BoxesPrimitive';
+import { ScriptGraphicsPrimitive } from './primitives/ScriptGraphicsPrimitive';
 import { CountdownPrimitive } from './primitives/CountdownPrimitive';
 import { TimeMapper } from './primitives/timeMapper';
 
@@ -17,6 +18,7 @@ export interface ChartRefs {
   markers: ISeriesMarkersPluginApi<Time> | null;
   drawings: DrawingsPrimitive;
   boxes: BoxesPrimitive;
+  graphics: ScriptGraphicsPrimitive;
   countdown: CountdownPrimitive;
   mapper: TimeMapper;
   candles: Candle[];
@@ -31,6 +33,7 @@ export function createRefs(): ChartRefs {
     markers: null,
     drawings: new DrawingsPrimitive(),
     boxes: new BoxesPrimitive(),
+    graphics: new ScriptGraphicsPrimitive(),
     countdown: new CountdownPrimitive(),
     mapper: new TimeMapper([], 60),
     candles: [],

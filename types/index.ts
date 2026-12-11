@@ -156,6 +156,18 @@ export interface ScriptInputDef {
   name: string;
   defaultValue: number | string | boolean;
   value: number | string | boolean;
+  /** Grupo (sección) en la ventana de configuración */
+  group?: string;
+  /** Inputs con el mismo `inline` (y grupo) se muestran en la misma fila */
+  inline?: string;
+  tooltip?: string;
+  /** Lista desplegable */
+  options?: string[];
+  min?: number;
+  max?: number;
+  step?: number;
+  /** Tipo especial de editor */
+  kind?: 'color' | 'session' | 'time' | 'timeframe' | 'int';
 }
 
 export interface ScriptPlot {
@@ -169,6 +181,8 @@ export interface ScriptPlot {
   data: (number | null)[];
   /** Colores por barra (histogramas) */
   colors?: (string | null)[];
+  /** Serie oculta (sólo para alertas o cálculos, como display = display.none) */
+  hidden?: boolean;
 }
 
 export interface ScriptMarker {
@@ -198,6 +212,83 @@ export interface ScriptBox {
   extend: boolean;
 }
 
+export type ScriptSize = 'tiny' | 'small' | 'normal' | 'large' | 'huge' | 'auto';
+
+/** Etiqueta de texto anclada a (tiempo, precio), como label.new de Pine */
+export interface ScriptLabel {
+  time: number;
+  price: number;
+  text: string;
+  /** up: la flecha apunta arriba y el bocadillo queda debajo del precio · down: al revés */
+  style: 'up' | 'down' | 'left' | 'right' | 'center' | 'none';
+  color: string | null;
+  textColor: string | null;
+  size: ScriptSize;
+  align: 'left' | 'center' | 'right';
+}
+
+/** Segmento entre dos puntos, como line.new de Pine */
+export interface ScriptLine {
+  t1: number;
+  t2: number;
+  p1: number;
+  p2: number;
+  color: string | null;
+  width: number;
+  style: LineStyleName;
+  extend: 'none' | 'left' | 'right' | 'both';
+}
+
+/** Rectángulo con texto, como box.new de Pine */
+export interface ScriptDrawBox {
+  t1: number;
+  t2: number;
+  top: number;
+  bottom: number;
+  borderColor: string | null;
+  borderWidth: number;
+  borderStyle: LineStyleName;
+  bgColor: string | null;
+  text: string;
+  textColor: string | null;
+  textSize: ScriptSize;
+  textHAlign: 'left' | 'center' | 'right';
+  textVAlign: 'top' | 'center' | 'bottom';
+  extend: 'none' | 'right';
+}
+
+export interface ScriptTableCell {
+  text: string;
+  color: string | null;
+  bg: string | null;
+  size: ScriptSize | null;
+  align: 'left' | 'center' | 'right' | null;
+}
+
+/** Panel de texto fijo en una esquina del gráfico, como table.new de Pine */
+export interface ScriptTable {
+  position: 'top_left' | 'top_center' | 'top_right' | 'middle_left' | 'middle_right' | 'bottom_left' | 'bottom_center' | 'bottom_right';
+  bgColor: string | null;
+  frameColor: string | null;
+  rows: (ScriptTableCell | null)[][];
+}
+
+/** Llamada a alert() en una de las últimas velas */
+export interface ScriptAlertCall {
+  index: number;
+  time: number;
+  message: string;
+  /** bar: en cuanto ocurre (una vez por vela) · close: al cierre de la vela */
+  freq: 'bar' | 'close';
+}
+
+export interface ScriptAlertCondition {
+  title: string;
+  message: string;
+  /** tiempos de las últimas velas en las que se cumple */
+  hits: number[];
+}
+
 export interface ScriptResult {
   plots: ScriptPlot[];
   markers: ScriptMarker[];
@@ -207,6 +298,15 @@ export interface ScriptResult {
   logs: string[];
   error: string | null;
   durationMs: number;
+  labels?: ScriptLabel[];
+  lines?: ScriptLine[];
+  drawBoxes?: ScriptDrawBox[];
+  tables?: ScriptTable[];
+  bgcolors?: { from: number; to: number; color: string }[];
+  alerts?: ScriptAlertCall[];
+  alertConditions?: ScriptAlertCondition[];
+  /** Temporalidades que el script pidió con request.security y no se le pasaron */
+  requests?: string[];
 }
 
 // ─── Dibujos ────────────────────────────────────────────────────────
@@ -281,8 +381,14 @@ export interface IndicatorAlert {
   timeframe: Timeframe;
   instanceId: string;
   scriptName: string;
-  /** cross*: cruce de plotA con plotB o con un valor · buy/sell/signal: marcadores del script */
-  condition: CrossCondition | 'buy' | 'sell' | 'signal';
+  /**
+   * cross*: cruce de plotA con plotB o con un valor · buy/sell/signal: marcadores del script ·
+   * alert: cualquier llamada a alert() · alertcondition: la condición `alertName` del script
+   */
+  condition: CrossCondition | 'buy' | 'sell' | 'signal' | 'alert' | 'alertcondition';
+  alertName?: string;
+  /** vela de la última llamada a alert() «en cuanto ocurre» que ya avisó */
+  lastLiveBarTime?: number;
   plotA: string;
   target: { type: 'plot'; plot: string } | { type: 'value'; value: number };
   once: boolean;
