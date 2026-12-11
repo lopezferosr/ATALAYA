@@ -5,7 +5,7 @@ import dynamic from 'next/dynamic';
 const AppShell = dynamic(() => import('./AppShell'), {
   ssr: false,
   loading: () => (
-    <div className="flex h-screen w-screen items-center justify-center bg-[#131722] text-sm text-[#787b86]">Cargando Atalaya…</div>
+    <div className="flex h-full w-full items-center justify-center bg-[#0e1014] text-sm text-[#6b7080]">Cargando Atalaya…</div>
   ),
 });
 

@@ -32,7 +32,7 @@ export default function AppShell() {
   }, [settings.uiTheme, settings.bgMode, settings.bgColor, settings.bgTopColor, settings.scaleBorderColor]);
 
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden bg-[var(--bg)] text-[var(--text)]">
+    <div className="flex h-full w-full flex-col overflow-hidden bg-[var(--bg)] text-[var(--text)]">
       <TopBar onOpenSettings={() => setSettingsOpen(true)} />
       <div className="relative flex min-h-0 flex-1">
         <DrawingToolbar />

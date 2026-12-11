@@ -13,6 +13,7 @@ import SymbolSearch from './SymbolSearch';
 import FeedIndicator from './FeedIndicator';
 import TimeframePicker from './TimeframePicker';
 import Popover from '@/components/ui/Popover';
+import InstallButton from '@/components/pwa/InstallButton';
 
 type Icon = ComponentType<{ className?: string }>;
 const CHART_TYPES: { id: ChartType; label: string; icon: Icon }[] = [
@@ -178,6 +179,7 @@ export default function TopBar({ onOpenSettings }: { onOpenSettings: () => void 
           </div>
         )}
       </Popover>
+      <InstallButton className={iconBtn()} />
       <button className={`${iconBtn(ui.editorOpen)} max-sm:hidden`} onClick={() => uiStore.set({ ...ui, editorOpen: !ui.editorOpen })} title="Pine Editor">
         <CodeXml className="h-4 w-4" />
       </button>
