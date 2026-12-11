@@ -8,6 +8,10 @@ import type { Candle } from '@/types';
 export class TimeMapper {
   constructor(private candles: Candle[], private interval: number) {}
 
+  get all(): Candle[] {
+    return this.candles;
+  }
+
   get length() {
     return this.candles.length;
   }

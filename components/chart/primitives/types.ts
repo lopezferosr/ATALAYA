@@ -1,4 +1,5 @@
 import type { IPrimitivePaneRenderer } from 'lightweight-charts';
+import type { Candle } from '@/types';
 
 export type DrawTarget = Parameters<IPrimitivePaneRenderer['draw']>[0];
 
@@ -14,4 +15,8 @@ export interface CoordConverter {
   interval: number;
   /** índice lógico ⇄ tiempo para contar velas */
   timeToLogical(t: number): number | null;
+  /** índice lógico → x */
+  logicalToX(l: number): number | null;
+  /** velas cargadas (para VWAP anclado y perfil de volumen) */
+  candles(): Candle[];
 }

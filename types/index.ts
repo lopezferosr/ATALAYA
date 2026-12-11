@@ -184,8 +184,8 @@ export interface ScriptResult {
 
 // ─── Dibujos ────────────────────────────────────────────────────────
 export type DrawingTool =
-  | 'cursor' | 'trendline' | 'hray' | 'hline' | 'rect'
-  | 'fib' | 'long' | 'short' | 'ruler';
+  | 'cursor' | 'trendline' | 'arrow' | 'hray' | 'hline' | 'channel' | 'rect' | 'brush' | 'text'
+  | 'fib' | 'fibext' | 'long' | 'short' | 'ruler' | 'avwap' | 'vprofile';
 
 export interface DrawingPoint {
   time: number;
@@ -202,6 +202,8 @@ export interface Drawing {
   /** Solo long/short: precio de stop y objetivo */
   stop?: number;
   target?: number;
+  /** Solo texto: contenido de la nota */
+  text?: string;
 }
 
 // ─── Simulador ──────────────────────────────────────────────────────

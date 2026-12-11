@@ -16,7 +16,7 @@ npm run build    # compilación de producción (sin errores de tipos ni lint)
 | Ajustes visuales con pestañas + 5 temas rápidos (Minimal por defecto, Dark, AMOLED, Light, Midnight Blue) | `components/settings/SettingsModal.tsx` |
 | Pine Editor con CodeMirror 6 (resaltado, autocompletado de la API y `ta.*`), JS en Web Worker aislado, timeout 2,5 s, 3 plantillas | `components/pine/`, `services/scriptRunner.ts`, `services/scriptWorkerSource.ts`, `utils/scriptTemplates.ts` |
 | Leyenda de indicadores (ojo / engranaje / papelera) | `components/chart/ChartLegend.tsx` |
-| Dibujo con ratón o táctil (móvil/tablet): tendencia, rayo, horizontal, rectángulo, Fibonacci, largo/corto con R:R, regla, imán, candado, limpiar | `components/layout/DrawingToolbar.tsx`, `hooks/useDrawingInteraction.ts`, `components/chart/primitives/drawingGeometry.ts` |
+| Dibujo con ratón o táctil (móvil/tablet), agrupado como en TradingView: tendencia, flecha, rayo, horizontal, canal paralelo, rectángulo, pincel, texto, Fibonacci (retroceso y extensión de 3 puntos), largo/corto con R:R, regla, VWAP anclado, perfil de volumen de rango fijo, imán, candado, limpiar | `components/layout/DrawingToolbar.tsx`, `hooks/useDrawingInteraction.ts`, `components/chart/primitives/drawingGeometry.ts` |
 | Multigráfico 1 / 2V / 2H / 4 con sincronización de crosshair y símbolo | `components/chart/ChartGrid.tsx`, `utils/crosshairBus.ts` |
 | Replay de barras | `components/chart/ReplayBar.tsx` |
 | Datos: Binance REST+WS (cripto) · `/api/market` con Twelve Data o Yahoo (Forex/metales) · generador de respaldo | `config/symbols.ts`, `services/marketData.ts`, `app/api/market/route.ts`, `services/marketServer.ts` |

@@ -2,7 +2,7 @@
 import { useEffect, useRef } from 'react';
 import type { RefObject } from 'react';
 import type { ChartRefs } from '@/components/chart/chartRefs';
-import { hitTest, setHitSlop } from '@/components/chart/primitives/drawingGeometry';
+import { hitTest, pointsNeeded, setHitSlop } from '@/components/chart/primitives/drawingGeometry';
 import type { HitPart } from '@/components/chart/primitives/drawingGeometry';
 import type { Drawing, DrawingPoint } from '@/types';
 import { drawingsStore, drawingUiStore } from './stores';
@@ -108,6 +108,17 @@ export function useDrawingInteraction({ containerRef, refs, symbol, paneId, onAc
     };
 
     const commit = (d: Drawing) => {
+      if (d.type === 'channel' && d.points.length < 3) {
+        // canal: anchura inicial = 3 % del precio (luego se ajusta con el asa central)
+        const off = (Math.abs(d.points[1].price - d.points[0].price) || d.points[0].price * 0.01) * 0.5;
+        d.points[2] = { time: d.points[0].time, price: d.points[0].price - off };
+      }
+      if (d.type === 'fibext' && d.points.length > 3) d.points.length = 3;
+      if (d.type === 'brush' && d.points.length < 2) {
+        creating = null;
+        refresh();
+        return;
+      }
       setDrawings((list) => [...list, d]);
       selectedDrawingStore.set({ symbol: symbolRef.current, id: d.id });
       drawingUiStore.set((u) => ({ ...u, tool: 'cursor' }));
@@ -144,10 +155,22 @@ export function useDrawingInteraction({ containerRef, refs, symbol, paneId, onAc
         const hit = toPoint(x, y);
         if (!hit) return;
         if (creating) {
-          // segundo clic: finalizar
-          if (creating.drawing.type === 'long' || creating.drawing.type === 'short') updateLongShort(creating.drawing, hit.pt);
-          else creating.drawing.points[1] = hit.pt;
-          commit(creating.drawing);
+          const cd = creating.drawing;
+          if (cd.type === 'long' || cd.type === 'short') {
+            updateLongShort(cd, hit.pt);
+            commit(cd);
+            return;
+          }
+          cd.points[cd.points.length - 1] = hit.pt;
+          // herramientas de 3 puntos (extensión de Fibonacci): fijamos y seguimos
+          if (cd.points.length < pointsNeeded(cd.type)) {
+            cd.points.push({ ...hit.pt });
+            creating.downX = x;
+            creating.downY = y;
+            refresh();
+            return;
+          }
+          commit(cd);
           return;
         }
         const d: Drawing = {
@@ -158,11 +181,14 @@ export function useDrawingInteraction({ containerRef, refs, symbol, paneId, onAc
           fillColor: hexToRgba(ui.color, 0.15),
           lineWidth: 2,
         };
-        if (tool === 'hline' || tool === 'hray') {
+        if (pointsNeeded(tool) === 1) {
           d.points = [hit.pt];
+          if (tool === 'text') d.text = 'Texto';
+          if (tool === 'avwap') d.color = ui.color === '#3b82f6' ? '#e91e63' : ui.color;
           commit(d);
           return;
         }
+        if (tool === 'brush') d.points = [hit.pt];
         if (tool === 'long' || tool === 'short') {
           const off = hit.pt.price * 0.005;
           updateLongShort(d, { time: hit.pt.time + refs.tfSec * 20, price: tool === 'long' ? hit.pt.price - off : hit.pt.price + off });
@@ -206,7 +232,18 @@ export function useDrawingInteraction({ containerRef, refs, symbol, paneId, onAc
         const d = creating.drawing;
         if (d.type === 'long' || d.type === 'short') {
           if (Math.hypot(x - creating.downX, y - creating.downY) > 4) updateLongShort(d, hit.pt);
-        } else d.points[1] = hit.pt;
+        } else if (d.type === 'brush') {
+          // pincel: añadimos puntos mientras se arrastra (cada ≥ 3 px)
+          const conv = refs.drawings.converter();
+          const lastPt = d.points[d.points.length - 1];
+          const lx = conv?.timeToX(lastPt.time), ly = conv?.priceToY(lastPt.price);
+          if (lx == null || ly == null || Math.hypot(x - lx, y - ly) >= 3) {
+            const l = refs.chart?.timeScale().coordinateToLogical(x);
+            const t = l == null ? null : refs.mapper.logicalToTime(l);
+            const pr = refs.series?.coordinateToPrice(y);
+            if (t !== null && pr != null && d.points.length < 2000) d.points.push({ time: t, price: pr as number });
+          }
+        } else d.points[d.points.length - 1] = hit.pt;
         refresh();
         return;
       }
@@ -240,6 +277,12 @@ export function useDrawingInteraction({ containerRef, refs, symbol, paneId, onAc
               if (o.type === 'long' || o.type === 'short') n.points[1] = { ...o.points[1], price: hit.pt.price };
             } else if (part === 'p1') {
               n.points[1] = o.type === 'long' || o.type === 'short' ? { time: hit.pt.time, price: o.points[0].price } : hit.pt;
+            } else if (part === 'p2') {
+              if (o.type === 'channel') {
+                // el asa está en el centro de la paralela: desplazamiento respecto al centro de la línea principal
+                const mid = (o.points[0].price + o.points[1].price) / 2;
+                n.points[2] = { time: o.points[0].time, price: o.points[0].price + (hit.pt.price - mid) };
+              } else n.points[2] = hit.pt;
             } else if (part === 'stop') {
               n.stop = hit.pt.price;
             } else if (part === 'target') {
@@ -272,10 +315,22 @@ export function useDrawingInteraction({ containerRef, refs, symbol, paneId, onAc
         dragging = null;
         return;
       }
+      if (creating && creating.drawing.type === 'brush') {
+        commit(creating.drawing);
+        return;
+      }
       if (creating && (touchMode || (creating.drawing.type !== 'long' && creating.drawing.type !== 'short'))) {
         const { x, y } = local(e);
         // arrastrar para dibujar
-        if (Math.hypot(x - creating.downX, y - creating.downY) > 6) commit(creating.drawing);
+        if (Math.hypot(x - creating.downX, y - creating.downY) > 6) {
+          const cd = creating.drawing;
+          if (cd.points.length < pointsNeeded(cd.type)) {
+            cd.points.push({ ...cd.points[cd.points.length - 1] });
+            creating.downX = x;
+            creating.downY = y;
+            refresh();
+          } else commit(cd);
+        }
       }
     };
 
