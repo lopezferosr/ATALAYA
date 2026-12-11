@@ -16,7 +16,7 @@ import { uid } from '@/utils/id';
 import { formatPrice as fmtPrice } from '@/utils/format';
 import { buildChartOptions } from '@/utils/chartOptions';
 import { crosshairBus } from '@/utils/crosshairBus';
-import { TF_SECONDS } from '@/utils/timeframes';
+import { tfEnd, tfSeconds } from '@/utils/timeframes';
 import { guessPrecision } from '@/utils/format';
 import { createRefs, addMainSeries, mainSeriesOptions, toSeriesItem } from './chartRefs';
 import { TimeMapper } from './primitives/timeMapper';
@@ -43,7 +43,7 @@ export default function ChartPane({ pane, index, active, showBorder }: Props) {
   const refs = useRef(createRefs()).current;
   const [seriesVersion, setSeriesVersion] = useState(0);
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
-  const tfSec = TF_SECONDS[pane.timeframe];
+  const tfSec = tfSeconds(pane.timeframe);
 
   const display = useMemo(
     () => (replay.mode === 'active' ? candles.slice(0, Math.min(candles.length, replay.index + 1)) : candles),
@@ -159,7 +159,7 @@ export default function ChartPane({ pane, index, active, showBorder }: Props) {
       if (canUpdate) series.update(toSeriesItem(l, type));
       else series.setData(display.map((c) => toSeriesItem(c, type)));
       lastData.current = { first: display[0].time, len: n, lastTime: l.time };
-      refs.countdown.setInfo(l.close, l.time, tfSec, settingsStore.get().showCountdown && replay.mode !== 'active', settingsStore.get().upColor);
+      refs.countdown.setInfo(l.close, l.time, tfEnd(l.time, pane.timeframe) - l.time, settingsStore.get().showCountdown && replay.mode !== 'active', settingsStore.get().upColor);
       if (replay.mode !== 'active') lastPriceStore.set((s) => (s[pane.symbol] === l.close ? s : { ...s, [pane.symbol]: l.close }));
     }
 
@@ -179,8 +179,8 @@ export default function ChartPane({ pane, index, active, showBorder }: Props) {
 
   useEffect(() => {
     const l = refs.candles[refs.candles.length - 1];
-    refs.countdown.setInfo(l?.close ?? null, l?.time ?? 0, tfSec, settings.showCountdown && replay.mode !== 'active', settings.upColor);
-  }, [settings.showCountdown, settings.upColor, replay.mode, tfSec, refs]);
+    refs.countdown.setInfo(l?.close ?? null, l?.time ?? 0, l ? tfEnd(l.time, pane.timeframe) - l.time : tfSec, settings.showCountdown && replay.mode !== 'active', settings.upColor);
+  }, [settings.showCountdown, settings.upColor, replay.mode, tfSec, pane.timeframe, refs]);
 
   // ── Sincronización de crosshair entre paneles ──
   useEffect(() => {

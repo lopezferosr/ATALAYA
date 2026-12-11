@@ -9,10 +9,10 @@ export interface Candle {
   volume: number;
 }
 
-export type Timeframe =
-  | '1m' | '3m' | '5m' | '15m' | '30m'
-  | '1h' | '2h' | '4h' | '6h' | '12h'
-  | '1D' | '1W';
+/** Unidades: minutos, horas, días, semanas, meses */
+export type TimeframeUnit = 'm' | 'h' | 'D' | 'W' | 'M';
+/** Temporalidad «N + unidad»: 1m, 45m, 4h, 8h, 1D, 3D, 1W, 1M… (ver utils/timeframes.ts) */
+export type Timeframe = `${number}${TimeframeUnit}`;
 
 /** binance = cripto directo · market = /api/market (Twelve Data o Yahoo) · synthetic = generador */
 export type ProviderId = 'binance' | 'market' | 'synthetic';

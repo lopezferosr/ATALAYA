@@ -44,6 +44,18 @@ Pulsa **API** en el editor para ver la referencia completa.
 
 **Aislamiento:** el código se ejecuta en un Web Worker creado desde un Blob (sin DOM, `localStorage` ni cookies de la página), con `fetch`, `WebSocket`, `importScripts`, `postMessage`, etc. sombreados, y el hilo principal mata el worker si tarda más de 2,5 s. Un script que excede el tiempo no se vuelve a ejecutar en cada tick hasta que cambies su código o parámetros.
 
+## Temporalidades
+
+Integradas: 1m 3m 5m 15m 30m · 1h 2h 4h 6h 12h · 1D 1W 1M. En el desplegable de temporalidades, **Crear temporalidad personalizada** admite cualquier «N + unidad» (minutos hasta 1440, horas hasta 168, días hasta 365, semanas hasta 52, meses hasta 12): 2m, 7m, 45m, 8h, 3D, 2W, 3M… Se guardan en `localStorage` (`atalaya:ui`), se pueden fijar con la estrella o borrar con la ✕. 60m se guarda como 1h, 24h como 1D y 7D como 1W.
+
+Si el proveedor no tiene ese intervalo, se construye agregando la mayor temporalidad nativa que lo divida (`pickBase` en `utils/timeframes.ts`):
+
+- Binance (nativos 1m 3m 5m 15m 30m 1h 2h 4h 6h 8h 12h 1d 3d 1w 1M): pagina hasta 6 000 velas base hacia atrás y agrega; en vivo se suscribe al kline de la base y recompone la vela del bloque actual.
+- Twelve Data (1min 5min 15min 30min 1h 2h 4h 1day 1week 1month) y Yahoo (1m 5m 15m 30m 60m 1d 1wk 1mo): agregación en el servidor.
+- Generador sintético: genera directamente en la temporalidad pedida.
+
+Alineación: intradía anclado al inicio del día UTC (como TradingView, la última vela del día puede ser más corta en 7m o 5h), días desde el epoch, semanas desde el lunes y meses por calendario.
+
 ## Datos de mercado
 
 Registro de símbolos en `config/symbols.ts`:

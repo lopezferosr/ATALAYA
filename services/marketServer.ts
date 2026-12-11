@@ -3,7 +3,7 @@
  * (respaldo gratuito sin configuración). Sólo se importa desde la API Route.
  */
 import type { Candle, Timeframe } from '@/types';
-import { TF_SECONDS } from '@/utils/timeframes';
+import { pickBase, tfFactor } from '@/utils/timeframes';
 import { aggregateCandles } from '@/utils/candles';
 
 export type FeedProvider = 'twelvedata' | 'yahoo' | 'spot';
@@ -54,11 +54,10 @@ async function cached<T>(key: string, ttlMs: number, fn: () => Promise<T>): Prom
 // ─── Twelve Data ────────────────────────────────────────────────────
 // Las URLs base se pueden sobrescribir por entorno (útil para tests con un servidor simulado)
 const TD = process.env.TWELVEDATA_BASE_URL || 'https://api.twelvedata.com';
-/** [intervalo nativo, temporalidad nativa] — 3m, 6h y 12h se agregan */
-const TD_INTERVAL: Record<Timeframe, [string, Timeframe]> = {
-  '1m': ['1min', '1m'], '3m': ['1min', '1m'], '5m': ['5min', '5m'], '15m': ['15min', '15m'],
-  '30m': ['30min', '30m'], '1h': ['1h', '1h'], '2h': ['2h', '2h'], '4h': ['4h', '4h'],
-  '6h': ['1h', '1h'], '12h': ['4h', '4h'], '1D': ['1day', '1D'], '1W': ['1week', '1W'],
+/** Intervalos nativos de Twelve Data; el resto (3m, 45m, 6h, 8h, 3D, 2W…) se agrega desde la base compatible */
+const TD_NATIVE: Partial<Record<Timeframe, string>> = {
+  '1m': '1min', '5m': '5min', '15m': '15min', '30m': '30min', '1h': '1h', '2h': '2h', '4h': '4h',
+  '1D': '1day', '1W': '1week', '1M': '1month',
 };
 
 interface TdError { status?: string; code?: number; message?: string }
@@ -77,9 +76,10 @@ function parseTdDate(s: string): number {
 }
 
 export async function tdHistory(tdSymbol: string, tf: Timeframe, limit: number, key: string): Promise<Candle[]> {
-  const [interval, nativeTf] = TD_INTERVAL[tf];
-  const factor = TF_SECONDS[tf] / TF_SECONDS[nativeTf];
-  const size = Math.min(5000, Math.ceil(limit * factor) + Math.ceil(factor));
+  const nativeTf = pickBase(tf, Object.keys(TD_NATIVE) as Timeframe[]);
+  const interval = TD_NATIVE[nativeTf]!;
+  const factor = tfFactor(tf, nativeTf);
+  const size = Math.min(5000, Math.ceil(limit * factor * 1.15) + factor);
   return cached(`td:h:${tdSymbol}:${tf}:${size}:${key.slice(-6)}`, 20_000, async () => {
     const json = await tdFetch<{ values?: { datetime: string; open: string; high: string; low: string; close: string; volume?: string }[] }>(
       `/time_series?symbol=${encodeURIComponent(tdSymbol)}&interval=${interval}&outputsize=${size}&timezone=UTC&order=ASC`,
@@ -91,7 +91,7 @@ export async function tdHistory(tdSymbol: string, tf: Timeframe, limit: number, 
       volume: v.volume ? +v.volume : 0,
     }));
     if (candles.length === 0) throw new Error('Twelve Data: sin velas');
-    // agregamos siempre: alinea a la temporalidad y une 6×1h → 6h, 3×4h → 12h, 3×1m → 3m
+    // agregamos siempre: alinea a la temporalidad y une 6×1h → 6h, 3×15m → 45m, 3×1D → 3D…
     return aggregateCandles(candles, tf).slice(-limit);
   });
 }
@@ -112,12 +112,26 @@ export async function tdPrice(tdSymbol: string, key: string, ttlMs: number) {
 
 // ─── Yahoo Finance (gratuito, sin API key) ──────────────────────────
 const YF = process.env.YAHOO_CHART_BASE_URL || 'https://query1.finance.yahoo.com/v8/finance/chart';
-/** [intervalo Yahoo, rango, temporalidad nativa] */
-const YF_INTERVAL: Record<Timeframe, [string, string, Timeframe]> = {
+/** [intervalo Yahoo, rango, temporalidad nativa] para las temporalidades integradas */
+const YF_INTERVAL: Partial<Record<Timeframe, [string, string, Timeframe]>> = {
   '1m': ['1m', '5d', '1m'], '3m': ['1m', '5d', '1m'], '5m': ['5m', '10d', '5m'], '15m': ['15m', '30d', '15m'],
   '30m': ['30m', '60d', '30m'], '1h': ['60m', '90d', '1h'], '2h': ['60m', '180d', '1h'], '4h': ['60m', '1y', '1h'],
   '6h': ['60m', '1y', '1h'], '12h': ['60m', '2y', '1h'], '1D': ['1d', '5y', '1D'], '1W': ['1wk', '20y', '1W'],
+  '1M': ['1mo', 'max', '1M'],
 };
+/** Bases de Yahoo para temporalidades personalizadas, con el rango máximo que admite cada intervalo */
+const YF_BASES: Partial<Record<Timeframe, [string, string]>> = {
+  '1m': ['1m', '5d'], '5m': ['5m', '60d'], '15m': ['15m', '60d'], '30m': ['30m', '60d'], '1h': ['60m', '2y'],
+  '1D': ['1d', '10y'], '1W': ['1wk', '20y'], '1M': ['1mo', 'max'],
+};
+
+function yfPlan(tf: Timeframe): [string, string, Timeframe] {
+  const builtIn = YF_INTERVAL[tf];
+  if (builtIn) return builtIn;
+  const base = pickBase(tf, Object.keys(YF_BASES) as Timeframe[]);
+  const [interval, range] = YF_BASES[base]!;
+  return [interval, range, base];
+}
 
 interface YahooChart {
   chart: {
@@ -143,7 +157,7 @@ async function yfFetch(symbol: string, interval: string, range: string): Promise
 }
 
 export async function yfHistory(yfSymbol: string, tf: Timeframe, limit: number): Promise<Candle[]> {
-  const [interval, range, nativeTf] = YF_INTERVAL[tf];
+  const [interval, range, nativeTf] = yfPlan(tf);
   return cached(`yf:h:${yfSymbol}:${tf}`, 30_000, async () => {
     const r = await yfFetch(yfSymbol, interval, range);
     const q = r.indicators.quote[0];
@@ -156,7 +170,7 @@ export async function yfHistory(yfSymbol: string, tf: Timeframe, limit: number):
     }
     if (raw.length === 0) throw new Error('Yahoo Finance: sin velas');
     // Velas D/W de Yahoo empiezan a las 22-23h UTC del día anterior: desplazamos 6h antes de alinear
-    const shift = nativeTf === '1D' || nativeTf === '1W' ? 6 * 3600 : 0;
+    const shift = nativeTf === '1D' || nativeTf === '1W' || nativeTf === '1M' ? 6 * 3600 : 0;
     return aggregateCandles(raw, tf, shift).slice(-limit);
   });
 }
