@@ -41,4 +41,4 @@ export const feedStatusStore = createStore<Record<string, FeedStatus>>({});
 export const indicatorMetaStore = createStore<Record<string, { name: string; code: string; params: Record<string, number | string | boolean> }>>({});
 
 /** Ventanas grandes abiertas desde la barra superior */
-export const modalStore = createStore<'backtest' | 'journal' | 'live' | null>(null);
+export const modalStore = createStore<'backtest' | 'journal' | 'live' | 'share' | 'tour' | null>(null);

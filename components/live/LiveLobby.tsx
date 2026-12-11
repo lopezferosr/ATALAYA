@@ -61,7 +61,7 @@ export default function LiveLobby() {
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-[var(--bg)] text-[var(--text)]">
       <header className="flex h-12 shrink-0 items-center gap-1 border-b border-[var(--border)] px-1">
-        <Link href="/" aria-label="Volver a Atalaya" className="flex h-10 w-10 items-center justify-center rounded-md text-[var(--muted)] hover:bg-[var(--hover)]">
+        <Link href="/app" aria-label="Volver a Atalaya" className="flex h-10 w-10 items-center justify-center rounded-md text-[var(--muted)] hover:bg-[var(--hover)]">
           <ChevronLeft className="h-5 w-5" />
         </Link>
         <h1 className="flex-1 text-[14px] font-semibold">Directos</h1>
@@ -79,7 +79,7 @@ export default function LiveLobby() {
             <div className="flex flex-col items-center gap-2 py-16 text-center text-[13px] text-[var(--muted)]">
               <Radio className="h-8 w-8" />
               Ahora mismo no hay nadie en directo.
-              <Link href="/" className="text-[var(--accent)]">Emite tú desde el gráfico (menú «Directo»)</Link>
+              <Link href="/app" className="text-[var(--accent)]">Emite tú desde el gráfico (menú «Directo»)</Link>
             </div>
           )}
           <div className="grid gap-2 sm:grid-cols-2">

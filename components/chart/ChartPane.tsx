@@ -70,6 +70,7 @@ export default function ChartPane({ pane, index, active, showBorder }: Props) {
       candles: () => refs.candles,
       symbol: () => paneRef.current.symbol,
       timeframe: () => paneRef.current.timeframe,
+      precision: () => refs.precision,
     });
     const series = addMainSeries(chart, s.chartType, s);
     refs.series = series;

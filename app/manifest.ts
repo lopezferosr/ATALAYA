@@ -8,7 +8,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: 'Gráficos, indicadores, dibujos, alertas y backtesting en una app ligera.',
     lang: 'es',
     dir: 'ltr',
-    start_url: '/?source=pwa',
+    // la app vive en /app; id se mantiene en '/' para no duplicar instalaciones antiguas
+    start_url: '/app?source=pwa',
     scope: '/',
     display: 'standalone',
     orientation: 'any',

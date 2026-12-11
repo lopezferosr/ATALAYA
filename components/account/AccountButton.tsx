@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { CloudOff, CloudCheck, CloudUpload, RefreshCw, LogOut, UserRound, KeyRound, Mail, AlertTriangle } from 'lucide-react';
 import Modal from '@/components/ui/Modal';
+import Link from 'next/link';
 import { googleLoginEnabled } from '@/lib/supabase';
 import {
   accountStore, startCloudSync, signIn, signUp, signInWithGoogle, sendPasswordReset, updatePassword, signOut,
@@ -214,6 +215,14 @@ function SignInForm({ onDone }: { onDone: () => void }) {
         {busy && <RefreshCw className="h-4 w-4 animate-spin" />}
         {mode === 'signin' ? 'Entrar' : mode === 'signup' ? 'Crear cuenta' : 'Enviar enlace'}
       </button>
+      {mode === 'signup' && (
+        <p className="text-[11px] leading-relaxed text-[var(--muted)]">
+          Al crear la cuenta aceptas los{' '}
+          <Link href="/legal/terminos" target="_blank" className="text-[var(--accent)] hover:underline">términos de uso</Link> y la{' '}
+          <Link href="/legal/privacidad" target="_blank" className="text-[var(--accent)] hover:underline">política de privacidad</Link>. Atalaya no
+          ofrece asesoramiento financiero (<Link href="/legal/riesgo" target="_blank" className="text-[var(--accent)] hover:underline">aviso de riesgo</Link>).
+        </p>
+      )}
       {googleLoginEnabled && mode !== 'reset' && (
         <button type="button" className={secondary} disabled={busy} onClick={async () => setError(await signInWithGoogle())}>
           Continuar con Google
