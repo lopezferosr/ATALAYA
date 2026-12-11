@@ -79,6 +79,11 @@ Nota: las velas históricas del oro sin key son las del futuro ajustadas por la 
 
 Para pruebas sin red, `YAHOO_CHART_BASE_URL`, `TWELVEDATA_BASE_URL`, `SWISSQUOTE_BASE_URL` y `GOLDAPI_BASE_URL` permiten apuntar el endpoint a un servidor simulado.
 
+## Probador de estrategias y diario
+
+- **Probador de estrategias** (icono de matraz): ejecuta un script que use `buy(i)` / `sell(i)` sobre las velas del gráfico activo. Compra abre largo o cierra corto y venta cierra largo o abre corto. Opciones: capital, tamaño %, comisión, dirección, stop/objetivo % y ejecución en la apertura siguiente o en el cierre. Resultados: beneficio, % acierto, profit factor, drawdown máximo, curva de capital frente a comprar y mantener y lista de operaciones (`services/backtest.ts`).
+- **Diario de operaciones** (icono de libreta, o «Diario» en Riesgo): cada operación cerrada del simulador entra sola con captura del gráfico. Se pueden añadir entradas a mano, con setup, notas, etiquetas y valoración, y ver estadísticas (% acierto, R medio, profit factor, rachas). Las capturas se guardan en IndexedDB y el resto en `localStorage` (`atalaya:journal`).
+
 ## Atajos
 
 - **Clic en la escala de precios** (o toque en móvil) o `Alt + R`: restablecer el gráfico (autoescala + vista por defecto de las últimas velas)

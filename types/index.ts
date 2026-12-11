@@ -279,3 +279,30 @@ export interface AlertLogEntry {
   message: string;
   time: number;
 }
+
+// ─── Diario de operaciones ──────────────────────────────────────────
+export interface JournalEntry {
+  id: string;
+  symbol: string;
+  timeframe?: string;
+  side: 'long' | 'short';
+  entry: number;
+  exit?: number;
+  stop?: number;
+  target?: number;
+  size?: number;
+  pnl?: number;
+  /** resultado en múltiplos de R (riesgo inicial) */
+  r?: number;
+  openedAt: number;
+  closedAt?: number;
+  /** origen: operación del simulador o entrada manual */
+  source: 'simulator' | 'manual';
+  tradeId?: string;
+  setup: string;
+  notes: string;
+  tags: string[];
+  /** 1-5: cómo de bien se siguió el plan */
+  rating?: number;
+  hasShot?: boolean;
+}

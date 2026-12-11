@@ -1,8 +1,8 @@
 'use client';
 import { useState } from 'react';
-import { RotateCcw, X, Crosshair } from 'lucide-react';
+import { RotateCcw, X, Crosshair, NotebookPen } from 'lucide-react';
 import { simulatorStore, layoutStore } from '@/hooks/stores';
-import { lastPriceStore } from '@/hooks/ephemeral';
+import { lastPriceStore, modalStore } from '@/hooks/ephemeral';
 import { useSymbols, findSymbol } from '@/hooks/useSymbols';
 import { closeTrade, tradePnl } from '@/hooks/useSimulator';
 import { formatNumber, formatPrice } from '@/utils/format';
@@ -135,6 +135,9 @@ export default function Simulator() {
       <div className="flex-1 p-3">
         <div className="mb-2 flex items-center justify-between">
           <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">Registro ({sim.trades.length})</span>
+          <button onClick={() => modalStore.set('journal')} className="ml-auto mr-3 flex items-center gap-1 text-[11px] text-[var(--accent)] hover:underline">
+            <NotebookPen className="h-3 w-3" /> Diario
+          </button>
           <button
             onClick={() => {
               if (!confirmReset) { setConfirmReset(true); setTimeout(() => setConfirmReset(false), 2500); return; }
