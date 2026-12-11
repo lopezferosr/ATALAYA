@@ -236,7 +236,7 @@ export function useDrawingInteraction({ containerRef, refs, symbol, paneId, onAc
           // pincel: añadimos puntos mientras se arrastra (cada ≥ 3 px)
           const conv = refs.drawings.converter();
           const lastPt = d.points[d.points.length - 1];
-          const lx = conv?.timeToX(lastPt.time), ly = conv?.priceToY(lastPt.price);
+          const lx = conv ? (conv.timeToXRaw ?? conv.timeToX)(lastPt.time) : null, ly = conv?.priceToY(lastPt.price);
           if (lx == null || ly == null || Math.hypot(x - lx, y - ly) >= 3) {
             const l = refs.chart?.timeScale().coordinateToLogical(x);
             const t = l == null ? null : refs.mapper.logicalToTime(l);

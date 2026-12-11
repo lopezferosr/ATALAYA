@@ -24,9 +24,10 @@ export function anchoredVwap(d: Drawing, c: CoordConverter): { i0: number; value
   const candles = c.candles();
   if (!candles.length) return null;
   const t = d.points[0].time;
-  let i0 = candles.findIndex((k) => k.time >= t);
-  if (i0 < 0) return null;
-  if (i0 > 0 && candles[i0].time > t && t - candles[i0 - 1].time < candles[i0].time - t) i0--;
+  // vela que contiene el ancla (en cualquier temporalidad), como el resto de dibujos
+  const l = c.timeToLogical(t);
+  if (l === null || l > candles.length - 1) return null;
+  const i0 = Math.max(0, Math.min(candles.length - 1, Math.round(l)));
   const values: number[] = [];
   let pv = 0, vv = 0;
   for (let i = i0; i < candles.length; i++) {
@@ -45,7 +46,8 @@ export function rangeProfile(d: Drawing, c: CoordConverter, rows = 24) {
   const a = d.points[0].time;
   const b = (d.points[1] ?? d.points[0]).time;
   const from = Math.min(a, b), to = Math.max(a, b);
-  const inRange = candles.filter((k) => k.time >= from && k.time <= to);
+  // velas cuyo periodo se solapa con el rango (en temporalidades mayores la primera empieza antes)
+  const inRange = candles.filter((k) => k.time + c.interval > from && k.time <= to);
   if (inRange.length === 0) return null;
   let hi = -Infinity, lo = Infinity;
   for (const k of inRange) { hi = Math.max(hi, k.high); lo = Math.min(lo, k.low); }
@@ -213,7 +215,7 @@ export function renderDrawing(ctx: Ctx, d: Drawing, c: CoordConverter, selected:
       break;
     }
     case 'brush': {
-      const xy = d.points.map((pt) => [c.timeToX(pt.time), c.priceToY(pt.price)] as const).filter((q): q is readonly [number, number] => q[0] !== null && q[1] !== null);
+      const xy = d.points.map((pt) => [(c.timeToXRaw ?? c.timeToX)(pt.time), c.priceToY(pt.price)] as const).filter((q): q is readonly [number, number] => q[0] !== null && q[1] !== null);
       if (xy.length < 2) break;
       ctx.lineJoin = 'round';
       ctx.lineCap = 'round';
@@ -490,7 +492,7 @@ export function hitTest(d: Drawing, x: number, y: number, c: CoordConverter): Hi
     case 'brush': {
       let prev: [number, number] | null = null;
       for (const pt of d.points) {
-        const px = c.timeToX(pt.time), py = c.priceToY(pt.price);
+        const px = (c.timeToXRaw ?? c.timeToX)(pt.time), py = c.priceToY(pt.price);
         if (px === null || py === null) continue;
         if (prev && distToSegment(x, y, prev[0], prev[1], px, py) < T + d.lineWidth / 2) return 'body';
         prev = [px, py];
