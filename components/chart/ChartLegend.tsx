@@ -1,0 +1,96 @@
+'use client';
+import { useState } from 'react';
+import { Eye, EyeOff, Settings2, Trash2, AlertCircle } from 'lucide-react';
+import type { Candle, PaneState, SymbolInfo } from '@/types';
+import { scriptsStore } from '@/hooks/stores';
+import { removeIndicator, updateIndicator } from '@/hooks/layoutActions';
+import { formatPrice } from '@/utils/format';
+import type { LocalResult } from '@/hooks/useIndicatorEngine';
+import IndicatorSettingsModal from './IndicatorSettingsModal';
+
+interface Props {
+  pane: PaneState;
+  paneIndex: number;
+  sym: SymbolInfo;
+  candle?: Candle;
+  prev?: Candle;
+  precision: number;
+  results: Record<string, LocalResult>;
+  hoverIndex: number | null;
+  source: string;
+}
+
+export default function ChartLegend({ pane, paneIndex, sym, candle, prev, precision, results, hoverIndex, source }: Props) {
+  const scripts = scriptsStore.use();
+  const [editing, setEditing] = useState<string | null>(null);
+  const up = candle ? candle.close >= candle.open : true;
+  const col = up ? 'text-[#26a69a]' : 'text-[#ef5350]';
+  const chg = candle && prev ? ((candle.close - prev.close) / prev.close) * 100 : null;
+
+  return (
+    <>
+      <div className="pointer-events-none absolute left-2 top-1.5 z-10 flex max-w-[calc(100%-90px)] flex-col gap-0.5 text-[11px]">
+        <div className="flex flex-wrap items-center gap-x-2">
+          <span className="font-semibold text-[var(--text)]">{sym.symbol}</span>
+          <span className="text-[var(--muted)]">· {pane.timeframe} · {source}</span>
+          {candle && (
+            <span className="flex gap-2 font-mono">
+              <span className="text-[var(--muted)]">O<span className={col}>{formatPrice(candle.open, precision)}</span></span>
+              <span className="text-[var(--muted)]">H<span className={col}>{formatPrice(candle.high, precision)}</span></span>
+              <span className="text-[var(--muted)]">L<span className={col}>{formatPrice(candle.low, precision)}</span></span>
+              <span className="text-[var(--muted)]">C<span className={col}>{formatPrice(candle.close, precision)}</span></span>
+              {chg !== null && <span className={col}>{chg >= 0 ? '+' : ''}{chg.toFixed(2)}%</span>}
+            </span>
+          )}
+        </div>
+        {pane.indicators.map((inst) => {
+          const script = scripts.find((s) => s.id === inst.scriptId);
+          const r = results[inst.id]?.result;
+          const idx = hoverIndex !== null && r && r.plots[0] && hoverIndex < r.plots[0].data.length ? hoverIndex : (r?.plots[0]?.data.length ?? 1) - 1;
+          return (
+            <div key={inst.id} className="group pointer-events-auto flex w-fit items-center gap-1.5 rounded px-1 py-0.5 hover:bg-[var(--hover)]">
+              <span className={`${inst.visible ? 'text-[var(--text)]' : 'text-[var(--muted)] line-through'}`}>
+                {script?.name ?? 'Script eliminado'}
+              </span>
+              {r && Object.keys(inst.params).length + r.inputs.length > 0 && (
+                <span className="text-[var(--muted)]">{r.inputs.map((i) => String(i.value)).join(', ')}</span>
+              )}
+              {inst.visible && r?.plots.slice(0, 4).map((p, k) => {
+                const v = p.data[idx];
+                return (
+                  <span key={k} className="font-mono" style={{ color: inst.colors[p.title] ?? p.color }}>
+                    {v === null || v === undefined ? '—' : v.toFixed(p.pane === 'main' ? precision : 2)}
+                  </span>
+                );
+              })}
+              {r?.error && (
+                <span className="flex items-center gap-0.5 text-[#ef5350]" title={r.error}>
+                  <AlertCircle className="h-3 w-3" /> error
+                </span>
+              )}
+              <span className="flex items-center gap-0.5 opacity-60 group-hover:opacity-100">
+                <button className="rounded p-0.5 hover:bg-[var(--hover)]" title={inst.visible ? 'Ocultar' : 'Mostrar'} onClick={() => updateIndicator(paneIndex, inst.id, { visible: !inst.visible })}>
+                  {inst.visible ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+                </button>
+                <button className="rounded p-0.5 hover:bg-[var(--hover)]" title="Parámetros y colores" onClick={() => setEditing(inst.id)}>
+                  <Settings2 className="h-3.5 w-3.5" />
+                </button>
+                <button className="rounded p-0.5 hover:bg-[var(--hover)] hover:text-[#ef5350]" title="Eliminar" onClick={() => removeIndicator(paneIndex, inst.id)}>
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </span>
+            </div>
+          );
+        })}
+      </div>
+      {editing && (
+        <IndicatorSettingsModal
+          paneIndex={paneIndex}
+          instance={pane.indicators.find((i) => i.id === editing)}
+          result={results[editing]?.result}
+          onClose={() => setEditing(null)}
+        />
+      )}
+    </>
+  );
+}

@@ -1,0 +1,255 @@
+'use client';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { createChart } from 'lightweight-charts';
+import type { MouseEventParams, Time, UTCTimestamp } from 'lightweight-charts';
+import { Loader2, AlertTriangle } from 'lucide-react';
+import type { PaneState } from '@/types';
+import { settingsStore, layoutStore } from '@/hooks/stores';
+import { useSymbols, findSymbol } from '@/hooks/useSymbols';
+import { useMarketData } from '@/hooks/useMarketData';
+import { useIndicatorEngine } from '@/hooks/useIndicatorEngine';
+import { useDrawingInteraction } from '@/hooks/useDrawingInteraction';
+import { replayStore, REPLAY_OFF, lastPriceStore } from '@/hooks/ephemeral';
+import { buildChartOptions } from '@/utils/chartOptions';
+import { crosshairBus } from '@/utils/crosshairBus';
+import { TF_SECONDS } from '@/utils/timeframes';
+import { guessPrecision } from '@/utils/format';
+import { createRefs, addMainSeries, mainSeriesOptions, toSeriesItem } from './chartRefs';
+import { TimeMapper } from './primitives/timeMapper';
+import ChartLegend from './ChartLegend';
+import ReplayBar from './ReplayBar';
+import DrawingStyleBar from './DrawingStyleBar';
+
+interface Props {
+  pane: PaneState;
+  index: number;
+  active: boolean;
+  showBorder: boolean;
+}
+
+export default function ChartPane({ pane, index, active, showBorder }: Props) {
+  const settings = settingsStore.use();
+  const syncCrosshair = layoutStore.use().syncCrosshair;
+  const symbols = useSymbols();
+  const sym = findSymbol(symbols, pane.symbol);
+  const { candles, loading, error, source } = useMarketData(sym, pane.timeframe, settings.twelveDataApiKey);
+  const replay = replayStore.use()[pane.id] ?? REPLAY_OFF;
+
+  const containerRef = useRef<HTMLDivElement>(null);
+  const refs = useRef(createRefs()).current;
+  const [seriesVersion, setSeriesVersion] = useState(0);
+  const [hoverIndex, setHoverIndex] = useState<number | null>(null);
+  const tfSec = TF_SECONDS[pane.timeframe];
+
+  const display = useMemo(
+    () => (replay.mode === 'active' ? candles.slice(0, Math.min(candles.length, replay.index + 1)) : candles),
+    [candles, replay.mode, replay.index],
+  );
+  const last = display[display.length - 1];
+  const dataKey = `${pane.symbol}|${pane.timeframe}|${display.length}|${last?.time}|${last?.close}`;
+  const precision = sym.provider === 'binance' && last ? Math.max(sym.precision, guessPrecision(last.close)) : sym.precision;
+
+  // ── Creación / destrucción del gráfico ──
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const s = settingsStore.get();
+    const chart = createChart(el, buildChartOptions(s));
+    refs.chart = chart;
+    const series = addMainSeries(chart, s.chartType, s);
+    refs.series = series;
+    series.attachPrimitive(refs.boxes);
+    series.attachPrimitive(refs.drawings);
+    series.attachPrimitive(refs.countdown);
+    setSeriesVersion((v) => v + 1);
+
+    const onCross = (param: MouseEventParams<Time>) => {
+      const logical = param.logical;
+      setHoverIndex(param.point && logical !== undefined ? Math.round(logical) : null);
+      // Sólo re-emitimos movimientos reales del ratón (evita bucles de sincronización)
+      if (!param.sourceEvent || !layoutStore.get().syncCrosshair) return;
+      const price = param.point && refs.series ? refs.series.coordinateToPrice(param.point.y) : null;
+      crosshairBus.emit({
+        source: pane.id,
+        time: param.time !== undefined ? (param.time as number) : null,
+        price: price as number | null,
+        symbol: refs.candles.length ? pane.symbol : '',
+      });
+    };
+    chart.subscribeCrosshairMove(onCross);
+
+    return () => {
+      chart.unsubscribeCrosshairMove(onCross);
+      // Desacoplar primitivas antes de destruir (paran sus timers internos)
+      const sr = refs.series;
+      if (sr) {
+        try {
+          sr.detachPrimitive(refs.boxes);
+          sr.detachPrimitive(refs.drawings);
+          sr.detachPrimitive(refs.countdown);
+          refs.markers?.detach();
+        } catch { /* ya desacopladas */ }
+      }
+      chart.remove(); // libera canvas, listeners y ResizeObserver
+      refs.chart = null;
+      refs.series = null;
+      refs.markers = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // ── Cambio de tipo de gráfico: recrear la serie principal ──
+  const firstType = useRef(true);
+  useEffect(() => {
+    if (firstType.current) {
+      firstType.current = false;
+      return;
+    }
+    const chart = refs.chart;
+    if (!chart || !refs.series) return;
+    const old = refs.series;
+    old.detachPrimitive(refs.boxes);
+    old.detachPrimitive(refs.drawings);
+    old.detachPrimitive(refs.countdown);
+    refs.markers?.detach();
+    chart.removeSeries(old);
+    const series = addMainSeries(chart, settings.chartType, settings);
+    series.moveToPane(0);
+    refs.series = series;
+    series.attachPrimitive(refs.boxes);
+    series.attachPrimitive(refs.drawings);
+    series.attachPrimitive(refs.countdown);
+    series.setData(refs.candles.map((c) => toSeriesItem(c, settings.chartType)));
+    series.applyOptions({ priceFormat: { type: 'price', precision: refs.precision, minMove: 1 / 10 ** refs.precision } });
+    setSeriesVersion((v) => v + 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settings.chartType]);
+
+  // ── Opciones visuales en tiempo real ──
+  useEffect(() => {
+    refs.chart?.applyOptions(buildChartOptions(settings));
+    refs.series?.applyOptions(mainSeriesOptions(settings.chartType, settings));
+  }, [settings, refs]);
+
+  // ── Datos ──
+  const loadKey = useRef('');
+  const lastData = useRef({ first: 0, len: 0, lastTime: 0 });
+  useEffect(() => {
+    const series = refs.series;
+    if (!series) return;
+    const type = settingsStore.get().chartType;
+    refs.candles = display;
+    refs.tfSec = tfSec;
+    refs.precision = precision;
+    refs.mapper = new TimeMapper(display, tfSec);
+    [refs.drawings, refs.boxes, refs.countdown].forEach((p) => p.setMapper(refs.mapper, tfSec, precision));
+
+    const ld = lastData.current;
+    const n = display.length;
+    if (n === 0) {
+      series.setData([]);
+      lastData.current = { first: 0, len: 0, lastTime: 0 };
+    } else {
+      const l = display[n - 1];
+      const canUpdate = ld.len > 0 && ld.first === display[0].time && (n === ld.len || n === ld.len + 1) && l.time >= ld.lastTime;
+      if (canUpdate) series.update(toSeriesItem(l, type));
+      else series.setData(display.map((c) => toSeriesItem(c, type)));
+      lastData.current = { first: display[0].time, len: n, lastTime: l.time };
+      refs.countdown.setInfo(l.close, l.time, tfSec, settingsStore.get().showCountdown && replay.mode !== 'active', settingsStore.get().upColor);
+      if (replay.mode !== 'active') lastPriceStore.set((s) => (s[pane.symbol] === l.close ? s : { ...s, [pane.symbol]: l.close }));
+    }
+
+    const key = `${pane.symbol}|${pane.timeframe}`;
+    if (n > 0 && loadKey.current !== key) {
+      loadKey.current = key;
+      series.applyOptions({ priceFormat: { type: 'price', precision, minMove: 1 / 10 ** precision } });
+      refs.chart?.priceScale('right').applyOptions({ autoScale: true });
+      refs.chart?.timeScale().setVisibleLogicalRange({ from: n - 150, to: n + 8 });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [display, seriesVersion]);
+
+  useEffect(() => {
+    refs.series?.applyOptions({ priceFormat: { type: 'price', precision, minMove: 1 / 10 ** precision } });
+  }, [precision, refs]);
+
+  useEffect(() => {
+    const l = refs.candles[refs.candles.length - 1];
+    refs.countdown.setInfo(l?.close ?? null, l?.time ?? 0, tfSec, settings.showCountdown && replay.mode !== 'active', settings.upColor);
+  }, [settings.showCountdown, settings.upColor, replay.mode, tfSec, refs]);
+
+  // ── Sincronización de crosshair entre paneles ──
+  useEffect(() => {
+    if (!syncCrosshair) return;
+    return crosshairBus.on((e) => {
+      if (e.source === pane.id || !refs.chart || !refs.series) return;
+      if (e.time === null) {
+        refs.chart.clearCrosshairPosition();
+        return;
+      }
+      const c = refs.candles;
+      if (!c.length) return;
+      // vela de este gráfico que contiene ese instante
+      let lo = 0;
+      let hi = c.length - 1;
+      if (e.time < c[0].time) return;
+      while (lo < hi) {
+        const mid = (lo + hi + 1) >> 1;
+        if (c[mid].time <= e.time) lo = mid;
+        else hi = mid - 1;
+      }
+      const bar = c[lo];
+      const price = e.symbol === pane.symbol && e.price !== null ? e.price : bar.close;
+      refs.chart.setCrosshairPosition(price, bar.time as UTCTimestamp, refs.series);
+    });
+  }, [syncCrosshair, pane.id, pane.symbol, refs]);
+
+  const indicatorResults = useIndicatorEngine(refs, pane, display, dataKey, seriesVersion);
+
+  useDrawingInteraction({
+    containerRef,
+    refs,
+    symbol: pane.symbol,
+    paneId: pane.id,
+    onActivate: () => {
+      if (layoutStore.get().activePane !== index) layoutStore.set((l) => ({ ...l, activePane: index }));
+    },
+  });
+
+  const hoverCandle = hoverIndex !== null && hoverIndex >= 0 && hoverIndex < display.length ? display[hoverIndex] : last;
+  const prevCandle = hoverCandle ? display[display.indexOf(hoverCandle) - 1] : undefined;
+
+  return (
+    <div
+      className={`relative h-full w-full min-h-0 min-w-0 overflow-hidden ${
+        showBorder ? (active ? 'ring-1 ring-inset ring-[#2962ff]' : 'ring-1 ring-inset ring-[var(--border)]') : ''
+      }`}
+    >
+      <div ref={containerRef} className="absolute inset-0" />
+      <ChartLegend
+        pane={pane}
+        paneIndex={index}
+        sym={sym}
+        candle={hoverCandle}
+        prev={prevCandle}
+        precision={precision}
+        results={indicatorResults}
+        hoverIndex={hoverIndex}
+        source={source}
+      />
+      {active && <DrawingStyleBar symbol={pane.symbol} />}
+      {loading && (
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+          <Loader2 className="h-6 w-6 animate-spin text-[#2962ff]" />
+        </div>
+      )}
+      {error && !loading && (
+        <div className="pointer-events-none absolute bottom-8 left-3 z-20 flex max-w-[70%] items-center gap-1.5 rounded bg-amber-500/15 px-2 py-1 text-[11px] text-amber-400">
+          <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+          <span className="truncate">{error}</span>
+        </div>
+      )}
+      {replay.mode !== 'off' && <ReplayBar paneId={pane.id} total={candles.length} replay={replay} candleTime={last?.time} />}
+    </div>
+  );
+}

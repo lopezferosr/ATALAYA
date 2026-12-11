@@ -1,0 +1,85 @@
+'use client';
+import { useState } from 'react';
+import { X, Plus } from 'lucide-react';
+import { watchlistStore, layoutStore, settingsStore } from '@/hooks/stores';
+import { useSymbols, findSymbol } from '@/hooks/useSymbols';
+import { useTickers } from '@/hooks/useTickers';
+import { setActiveSymbol } from '@/hooks/layoutActions';
+import { formatPrice } from '@/utils/format';
+
+export default function Watchlist() {
+  const list = watchlistStore.use();
+  const symbols = useSymbols();
+  const apiKey = settingsStore.use().twelveDataApiKey;
+  const layout = layoutStore.use();
+  const active = layout.panes[layout.activePane].symbol;
+  const infos = list.map((s) => findSymbol(symbols, s));
+  const tickers = useTickers(infos, apiKey);
+  const [adding, setAdding] = useState(false);
+  const available = symbols.filter((s) => !list.includes(s.symbol));
+
+  return (
+    <div className="flex h-full flex-col">
+      <div className="grid grid-cols-[1fr_auto_auto] gap-x-3 border-b border-[var(--border)] px-3 py-1.5 text-[10px] uppercase tracking-wider text-[var(--muted)]">
+        <span>Símbolo</span>
+        <span className="text-right">Último</span>
+        <span className="w-16 text-right">24h %</span>
+      </div>
+      <div className="flex-1 overflow-y-auto">
+        {infos.map((s) => {
+          const t = tickers[s.symbol];
+          const up = (t?.changePct ?? 0) >= 0;
+          return (
+            <div
+              key={s.symbol}
+              onClick={() => setActiveSymbol(s.symbol)}
+              className={`group grid cursor-pointer grid-cols-[1fr_auto_auto] items-center gap-x-3 px-3 py-2 text-xs hover:bg-[var(--hover)] ${active === s.symbol ? 'bg-[#2962ff]/10' : ''}`}
+            >
+              <div className="flex min-w-0 items-center gap-1.5">
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    watchlistStore.set((w) => w.filter((x) => x !== s.symbol));
+                  }}
+                  className="hidden rounded text-[var(--muted)] hover:text-[#f23645] group-hover:block"
+                  title="Quitar"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+                <div className="min-w-0">
+                  <div className="truncate font-semibold">{s.symbol}</div>
+                  <div className="truncate text-[10px] text-[var(--muted)]">{s.name}</div>
+                </div>
+              </div>
+              <span className="text-right font-mono">{t ? formatPrice(t.price, s.precision) : '…'}</span>
+              <span className={`w-16 rounded px-1 py-0.5 text-right font-mono ${up ? 'text-[#26a69a]' : 'text-[#ef5350]'}`}>
+                {t ? `${up ? '+' : ''}${t.changePct.toFixed(2)}%` : ''}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+      <div className="border-t border-[var(--border)] p-2">
+        {adding ? (
+          <select
+            autoFocus
+            className="w-full rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-xs"
+            value=""
+            onBlur={() => setAdding(false)}
+            onChange={(e) => {
+              if (e.target.value) watchlistStore.set((w) => [...w, e.target.value]);
+              setAdding(false);
+            }}
+          >
+            <option value="">Elige un símbolo…</option>
+            {available.map((s) => <option key={s.symbol} value={s.symbol}>{s.symbol} — {s.name}</option>)}
+          </select>
+        ) : (
+          <button onClick={() => setAdding(true)} disabled={available.length === 0} className="flex w-full items-center justify-center gap-1 rounded py-1 text-xs text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--text)] disabled:opacity-40">
+            <Plus className="h-3.5 w-3.5" /> Añadir a la lista
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}

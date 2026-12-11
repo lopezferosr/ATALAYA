@@ -1,0 +1,216 @@
+// ─── Datos de mercado ────────────────────────────────────────────────
+export interface Candle {
+  /** Unix timestamp en segundos (UTC), apertura de la vela */
+  time: number;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume: number;
+}
+
+export type Timeframe =
+  | '1m' | '3m' | '5m' | '15m' | '30m'
+  | '1h' | '2h' | '4h' | '6h' | '12h'
+  | '1D' | '1W';
+
+export type ProviderId = 'binance' | 'twelvedata' | 'synthetic';
+export type SymbolCategory = 'crypto' | 'forex' | 'metal' | 'index' | 'custom';
+
+export interface SymbolInfo {
+  symbol: string;            // Identificador visible (BTCUSDT, XAUUSD…)
+  name: string;
+  provider: ProviderId;
+  /** Símbolo en el proveedor (p. ej. "XAU/USD" en Twelve Data) */
+  providerSymbol?: string;
+  category: SymbolCategory;
+  precision: number;
+  /** Para el generador sintético */
+  basePrice?: number;
+  /** Volatilidad diaria aproximada (fracción, p. ej. 0.01 = 1%) */
+  dailyVol?: number;
+  /** Tamaño de contrato de 1 lote (para la calculadora) */
+  contractSize?: number;
+  custom?: boolean;
+}
+
+export interface TickerData {
+  symbol: string;
+  price: number;
+  changePct: number;
+}
+
+// ─── Ajustes visuales ───────────────────────────────────────────────
+export type ChartType = 'candles' | 'hollow' | 'bars' | 'line' | 'area';
+export type LineStyleName = 'solid' | 'dotted' | 'dashed';
+export type TimezoneId = 'UTC' | 'America/New_York' | 'Europe/Madrid' | 'Asia/Tokyo';
+
+export interface ChartSettings {
+  chartType: ChartType;
+  upColor: string;
+  downColor: string;
+  wickUpColor: string;
+  wickDownColor: string;
+  borderUpColor: string;
+  borderDownColor: string;
+  lineColor: string;
+
+  bgMode: 'solid' | 'gradient';
+  bgColor: string;
+  bgTopColor: string;
+  bgBottomColor: string;
+  vertGridVisible: boolean;
+  vertGridColor: string;
+  horzGridVisible: boolean;
+  horzGridColor: string;
+  textColor: string;
+  scaleBorderColor: string;
+
+  crosshairStyle: LineStyleName;
+  crosshairColor: string;
+  timezone: TimezoneId;
+  showCountdown: boolean;
+
+  /** Tema de la UI que rodea al gráfico */
+  uiTheme: 'dark' | 'light';
+  twelveDataApiKey: string;
+}
+
+// ─── Layout multigráfico ────────────────────────────────────────────
+export type LayoutMode = '1' | '2v' | '2h' | '4';
+
+export interface IndicatorInstance {
+  id: string;
+  scriptId: string;
+  visible: boolean;
+  /** Valores de inputs que sobrescriben los de input() */
+  params: Record<string, number | string | boolean>;
+  /** Colores personalizados por título de plot */
+  colors: Record<string, string>;
+}
+
+export interface PaneState {
+  id: string;
+  symbol: string;
+  timeframe: Timeframe;
+  indicators: IndicatorInstance[];
+}
+
+export interface LayoutState {
+  mode: LayoutMode;
+  panes: PaneState[]; // siempre 4, se muestran según el modo
+  activePane: number;
+  syncCrosshair: boolean;
+  syncSymbol: boolean;
+}
+
+// ─── Scripts (Pine Editor) ──────────────────────────────────────────
+export interface UserScript {
+  id: string;
+  name: string;
+  code: string;
+  updatedAt: number;
+  template?: boolean;
+}
+
+export interface ScriptInputDef {
+  name: string;
+  defaultValue: number | string | boolean;
+  value: number | string | boolean;
+}
+
+export interface ScriptPlot {
+  title: string;
+  type: 'line' | 'histogram' | 'area';
+  color: string;
+  lineWidth: number;
+  /** 'main' = gráfico principal. Cualquier otro nombre = panel inferior */
+  pane: string;
+  style: LineStyleName;
+  data: (number | null)[];
+  /** Colores por barra (histogramas) */
+  colors?: (string | null)[];
+}
+
+export interface ScriptMarker {
+  index: number;
+  position: 'above' | 'below' | 'in';
+  shape: 'arrowUp' | 'arrowDown' | 'circle' | 'square';
+  color: string;
+  text: string;
+}
+
+export interface ScriptHLine {
+  price: number;
+  color: string;
+  pane: string;
+  title: string;
+  style: LineStyleName;
+}
+
+export interface ScriptBox {
+  fromIndex: number;
+  toIndex: number;
+  top: number;
+  bottom: number;
+  color: string;
+  fillColor: string;
+  label: string;
+  extend: boolean;
+}
+
+export interface ScriptResult {
+  plots: ScriptPlot[];
+  markers: ScriptMarker[];
+  hlines: ScriptHLine[];
+  boxes: ScriptBox[];
+  inputs: ScriptInputDef[];
+  logs: string[];
+  error: string | null;
+  durationMs: number;
+}
+
+// ─── Dibujos ────────────────────────────────────────────────────────
+export type DrawingTool =
+  | 'cursor' | 'trendline' | 'hray' | 'hline' | 'rect'
+  | 'fib' | 'long' | 'short' | 'ruler';
+
+export interface DrawingPoint {
+  time: number;
+  price: number;
+}
+
+export interface Drawing {
+  id: string;
+  type: Exclude<DrawingTool, 'cursor'>;
+  points: DrawingPoint[];
+  color: string;
+  fillColor: string;
+  lineWidth: number;
+  /** Solo long/short: precio de stop y objetivo */
+  stop?: number;
+  target?: number;
+}
+
+// ─── Simulador ──────────────────────────────────────────────────────
+export interface SimTrade {
+  id: string;
+  symbol: string;
+  side: 'long' | 'short';
+  entry: number;
+  stop: number;
+  target: number;
+  size: number;
+  riskAmount: number;
+  openedAt: number;
+  closedAt?: number;
+  exitPrice?: number;
+  pnl?: number;
+  status: 'open' | 'closed';
+}
+
+export interface SimulatorState {
+  initialCapital: number;
+  riskPct: number;
+  trades: SimTrade[];
+}
