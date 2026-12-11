@@ -5,7 +5,7 @@ import {
   ChartCandlestick, ChartBar, ChartLine, ChartArea, CandlestickChart, Square, Columns2, Rows2, LayoutGrid,
   Crosshair, Link2, History, Settings, PanelRightClose, PanelRightOpen, CodeXml, ChevronDown, Telescope, Bell,
 } from 'lucide-react';
-import { FlaskConical, NotebookPen } from 'lucide-react';
+import { FlaskConical, NotebookPen, Radio } from 'lucide-react';
 import type { ChartType, LayoutMode } from '@/types';
 import { layoutStore, settingsStore, uiStore } from '@/hooks/stores';
 import { alertsStore } from '@/hooks/alerts';
@@ -56,6 +56,7 @@ export default function TopBar({ onOpenSettings }: { onOpenSettings: () => void 
   const settings = settingsStore.use();
   const ui = uiStore.use();
   const replays = replayStore.use();
+  const modal = modalStore.use();
   const activeAlerts = alertsStore.use().filter((a) => a.active).length;
   const pane = layout.panes[layout.activePane];
   const replayOn = (replays[pane.id] ?? REPLAY_OFF).mode !== 'off';
@@ -133,6 +134,9 @@ export default function TopBar({ onOpenSettings }: { onOpenSettings: () => void 
       </button>
       <button className={`${iconBtn()} max-md:hidden`} title="Diario de operaciones" onClick={() => modalStore.set('journal')}>
         <NotebookPen className="h-4 w-4" />
+      </button>
+      <button className={iconBtn(modal === 'live')} title="Directo" onClick={() => modalStore.set(modal === 'live' ? null : 'live')}>
+        <Radio className="h-4 w-4" />
       </button>
 
       <div className="flex-1" />
