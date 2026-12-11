@@ -8,6 +8,7 @@ import { settingsStore, layoutStore } from '@/hooks/stores';
 import { useSymbols, findSymbol } from '@/hooks/useSymbols';
 import { useMarketData } from '@/hooks/useMarketData';
 import { useIndicatorEngine } from '@/hooks/useIndicatorEngine';
+import { useReplayPractice } from '@/hooks/useReplayPractice';
 import { useCalendarOverlay } from '@/hooks/useCalendarOverlay';
 import { useDrawingInteraction } from '@/hooks/useDrawingInteraction';
 import { replayStore, REPLAY_OFF, lastPriceStore } from '@/hooks/ephemeral';
@@ -345,6 +346,7 @@ export default function ChartPane({ pane, index, active, showBorder }: Props) {
 
   const indicatorResults = useIndicatorEngine(refs, pane, display, dataKey, seriesVersion, { sym, cfg: settings, precision });
   useCalendarOverlay(refs, sym, seriesVersion, dataKey);
+  useReplayPractice(refs, pane, candles, display, replay, seriesVersion);
 
   useDrawingInteraction({
     containerRef,
@@ -390,7 +392,7 @@ export default function ChartPane({ pane, index, active, showBorder }: Props) {
           <span className="truncate">{error}</span>
         </div>
       )}
-      {replay.mode !== 'off' && <ReplayBar paneId={pane.id} total={candles.length} replay={replay} candleTime={last?.time} />}
+      {replay.mode !== 'off' && <ReplayBar paneId={pane.id} total={candles.length} replay={replay} candleTime={last?.time} candles={candles} precision={precision} active={active} />}
     </div>
   );
 }

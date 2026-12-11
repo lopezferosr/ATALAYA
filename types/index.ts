@@ -426,7 +426,7 @@ export interface JournalEntry {
   openedAt: number;
   closedAt?: number;
   /** origen: operación del simulador o entrada manual */
-  source: 'simulator' | 'manual';
+  source: 'simulator' | 'manual' | 'replay';
   tradeId?: string;
   setup: string;
   notes: string;
