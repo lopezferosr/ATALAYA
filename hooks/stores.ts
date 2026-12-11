@@ -2,6 +2,7 @@
 import { createPersistentStore } from '@/utils/persistentStore';
 import { DEFAULT_LAYOUT, DEFAULT_SETTINGS, DEFAULT_SIMULATOR, THEME_PRESETS } from '@/utils/defaults';
 import { SYMBOL_REGISTRY } from '@/config/symbols';
+import { BUILTIN_SCRIPTS } from '@/utils/builtinIndicators';
 import { TEMPLATE_SCRIPTS } from '@/utils/scriptTemplates';
 import type {
   ChartSettings, Drawing, DrawingTool, LayoutState, SimulatorState, SymbolInfo, Timeframe, UserScript,
@@ -27,6 +28,14 @@ export const layoutStore = createPersistentStore<LayoutState>('atalaya:layout', 
 export const scriptsStore = createPersistentStore<UserScript[]>('atalaya:scripts', TEMPLATE_SCRIPTS, (stored, d) =>
   Array.isArray(stored) ? (stored as UserScript[]) : d,
 );
+
+/** Scripts del usuario + indicadores integrados (los integrados no se guardan: siempre la última versión) */
+let allCache: { stored: UserScript[]; all: UserScript[] } | null = null;
+export function allScripts(stored: UserScript[] = scriptsStore.get()): UserScript[] {
+  if (allCache?.stored !== stored) allCache = { stored, all: [...BUILTIN_SCRIPTS, ...stored] };
+  return allCache.all;
+}
+export const useAllScripts = () => allScripts(scriptsStore.use());
 
 /** Dibujos agrupados por símbolo */
 export const drawingsStore = createPersistentStore<Record<string, Drawing[]>>('atalaya:drawings', {});

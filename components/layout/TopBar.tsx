@@ -2,16 +2,17 @@
 import type { ComponentType, ReactNode } from 'react';
 import {
   ChartCandlestick, ChartBar, ChartLine, ChartArea, CandlestickChart, Square, Columns2, Rows2, LayoutGrid,
-  Crosshair, Link2, History, Settings, PanelRightClose, PanelRightOpen, CodeXml, ChevronDown, Telescope, Bell, FunctionSquare,
+  Crosshair, Link2, History, Settings, PanelRightClose, PanelRightOpen, CodeXml, ChevronDown, Telescope, Bell,
 } from 'lucide-react';
 import type { ChartType, LayoutMode } from '@/types';
-import { layoutStore, settingsStore, uiStore, scriptsStore } from '@/hooks/stores';
+import { layoutStore, settingsStore, uiStore } from '@/hooks/stores';
 import { alertsStore } from '@/hooks/alerts';
-import { updatePane, addIndicator } from '@/hooks/layoutActions';
+import { updatePane } from '@/hooks/layoutActions';
 import { replayStore, setReplay, REPLAY_OFF } from '@/hooks/ephemeral';
 import SymbolSearch from './SymbolSearch';
 import FeedIndicator from './FeedIndicator';
 import TimeframePicker from './TimeframePicker';
+import IndicatorsMenu from './IndicatorsMenu';
 import Popover from '@/components/ui/Popover';
 
 type Icon = ComponentType<{ className?: string }>;
@@ -47,7 +48,6 @@ export default function TopBar({ onOpenSettings }: { onOpenSettings: () => void 
   const layout = layoutStore.use();
   const settings = settingsStore.use();
   const ui = uiStore.use();
-  const scripts = scriptsStore.use();
   const replays = replayStore.use();
   const activeAlerts = alertsStore.use().filter((a) => a.active).length;
   const pane = layout.panes[layout.activePane];
@@ -80,32 +80,7 @@ export default function TopBar({ onOpenSettings }: { onOpenSettings: () => void 
           ))
         }
       </Popover>
-      <Popover
-        className="w-64 p-1"
-        trigger={() => (
-          <button className={iconBtn()} title="Indicadores">
-            <FunctionSquare className="h-4 w-4" />
-            <span className="hidden lg:inline">Indicadores</span>
-          </button>
-        )}
-      >
-        {(close) => (
-          <div>
-            <div className="px-2.5 pb-1 pt-1.5 text-[10px] uppercase tracking-wider text-[var(--muted)]">Añadir al gráfico activo</div>
-            {scripts.map((s) => (
-              <MenuItem key={s.id} onClick={() => { addIndicator(layout.activePane, s.id); close(); }}>
-                <span className="flex-1">{s.name}</span>
-                {s.template && <span className="text-[10px] text-[var(--muted)]">plantilla</span>}
-              </MenuItem>
-            ))}
-            <div className="mt-1 border-t border-[var(--border)] pt-1">
-              <MenuItem onClick={() => { uiStore.set({ ...ui, editorOpen: true }); close(); }}>
-                <CodeXml className="h-4 w-4 text-[var(--accent)]" /> Abrir Pine Editor
-              </MenuItem>
-            </div>
-          </div>
-        )}
-      </Popover>
+      <IndicatorsMenu buttonClass={iconBtn()} />
       <button
         className={iconBtn(ui.rightPanelOpen && ui.rightTab === 'alerts')}
         title="Alertas"

@@ -5,7 +5,7 @@ import type { IPriceLine, ISeriesApi, SeriesMarker, SeriesType, Time, UTCTimesta
 import type { ChartRefs } from '@/components/chart/chartRefs';
 import type { Candle, PaneState, ScriptResult } from '@/types';
 import { scriptRunner } from '@/services/scriptRunner';
-import { scriptsStore } from './stores';
+import { allScripts, useAllScripts } from './stores';
 import { indicatorResultsStore, replayStore } from './ephemeral';
 import { evaluateIndicatorAlerts } from './alerts';
 import { toLineStyle } from '@/utils/chartOptions';
@@ -31,7 +31,7 @@ export function useIndicatorEngine(
   dataKey: string,
   seriesVersion: number,
 ): Record<string, LocalResult> {
-  const scripts = scriptsStore.use();
+  const scripts = useAllScripts();
   const [results, setResults] = useState<Record<string, LocalResult>>({});
   const candlesRef = useRef(candles);
   candlesRef.current = candles;
@@ -67,7 +67,7 @@ export function useIndicatorEngine(
       const times = data.map((c) => c.time);
       const out: Record<string, LocalResult> = {};
       for (const inst of pane.indicators) {
-        const script = scriptsStore.get().find((s) => s.id === inst.scriptId);
+        const script = allScripts().find((s) => s.id === inst.scriptId);
         if (!script) continue;
         // Un script que excedió el tiempo no se re-ejecuta en cada tick
         const toKey = `${inst.id}|${script.code}|${JSON.stringify(inst.params)}`;

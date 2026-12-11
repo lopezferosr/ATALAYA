@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import type { IndicatorInstance, ScriptResult } from '@/types';
 import { updateIndicator } from '@/hooks/layoutActions';
-import { scriptsStore } from '@/hooks/stores';
+import { useAllScripts } from '@/hooks/stores';
 import Modal from '@/components/ui/Modal';
 import ColorField from '@/components/ui/ColorField';
 import Button from '@/components/ui/Button';
@@ -15,7 +15,7 @@ interface Props {
 }
 
 export default function IndicatorSettingsModal({ paneIndex, instance, result, onClose }: Props) {
-  const scripts = scriptsStore.use();
+  const scripts = useAllScripts();
   const [params, setParams] = useState<Record<string, number | string | boolean>>(() => {
     const p: Record<string, number | string | boolean> = {};
     result?.inputs.forEach((i) => (p[i.name] = i.value));

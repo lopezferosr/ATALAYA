@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { Eye, EyeOff, Settings2, Trash2, AlertCircle } from 'lucide-react';
 import type { Candle, PaneState, SymbolInfo } from '@/types';
-import { scriptsStore } from '@/hooks/stores';
+import { useAllScripts } from '@/hooks/stores';
 import { removeIndicator, updateIndicator } from '@/hooks/layoutActions';
 import { formatPrice } from '@/utils/format';
 import type { LocalResult } from '@/hooks/useIndicatorEngine';
@@ -21,7 +21,7 @@ interface Props {
 }
 
 export default function ChartLegend({ pane, paneIndex, sym, candle, prev, precision, results, hoverIndex, source }: Props) {
-  const scripts = scriptsStore.use();
+  const scripts = useAllScripts();
   const [editing, setEditing] = useState<string | null>(null);
   const up = candle ? candle.close >= candle.open : true;
   const col = up ? 'text-[#26a69a]' : 'text-[#ef5350]';
