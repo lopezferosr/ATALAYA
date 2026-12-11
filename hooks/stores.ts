@@ -66,6 +66,8 @@ export interface UiState {
   editorHeight: number;
   activeScriptId: string | null;
   favoriteTimeframes: Timeframe[];
+  /** Temporalidades creadas por el usuario (2m, 45m, 8h, 3D…) */
+  customTimeframes: Timeframe[];
 }
 export const uiStore = createPersistentStore<UiState>('atalaya:ui', {
   rightPanelOpen: typeof window === 'undefined' || window.innerWidth >= 900,
@@ -74,4 +76,5 @@ export const uiStore = createPersistentStore<UiState>('atalaya:ui', {
   editorHeight: 300,
   activeScriptId: null,
   favoriteTimeframes: ['1m', '5m', '15m', '1h', '4h', '1D'],
+  customTimeframes: [],
 });

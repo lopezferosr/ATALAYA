@@ -12,7 +12,8 @@
  * `resolveAdapter()` decide qué adaptador usar para un símbolo.
  */
 import type { Candle, ProviderId, SymbolInfo, TickerData, Timeframe } from '@/types';
-import { TF_SECONDS, alignTime, nowSec } from '@/utils/timeframes';
+import { alignTime, nowSec, pickBase, prevBar, tfFactor, tfSeconds } from '@/utils/timeframes';
+import { aggregateCandles } from '@/utils/candles';
 import { toTwelveDataSymbol, toYahooSymbol } from '@/config/symbols';
 
 /** Fuente real de los datos (para el indicador de conexión) */
@@ -187,7 +188,28 @@ function subscribeSocket(url: string, fn: (data: unknown) => void): () => void {
 // ─── Binance ────────────────────────────────────────────────────────
 const BINANCE_REST = 'https://api.binance.com/api/v3';
 const BINANCE_WS = 'wss://stream.binance.com:9443/ws';
-const binanceInterval = (tf: Timeframe) => (tf === '1D' ? '1d' : tf === '1W' ? '1w' : tf);
+/** Intervalos nativos de Binance; el resto (2m, 7m, 45m, 5h, 2D, 2W, 3M…) se agrega desde la base compatible */
+const BINANCE_NATIVE: Timeframe[] = ['1m', '3m', '5m', '15m', '30m', '1h', '2h', '4h', '6h', '8h', '12h', '1D', '3D', '1W', '1M'];
+const binanceInterval = (tf: Timeframe) => (tf.endsWith('D') || tf.endsWith('W') ? tf.toLowerCase() : tf);
+/** Páginas de 1000 velas como máximo por temporalidad agregada */
+const BINANCE_MAX_PAGES = 6;
+
+type KlineRow = [number, string, string, string, string, string];
+const rowToCandle = (r: KlineRow): Candle => ({
+  time: Math.floor(r[0] / 1000), open: +r[1], high: +r[2], low: +r[3], close: +r[4], volume: +r[5],
+});
+
+async function binanceKlines(symbol: string, interval: string, limit: number, signal?: AbortSignal, endTime?: number, startTime?: number): Promise<Candle[]> {
+  const extra = `${endTime ? `&endTime=${endTime}` : ''}${startTime ? `&startTime=${startTime}` : ''}`;
+  const res = await fetch(`${BINANCE_REST}/klines?symbol=${encodeURIComponent(symbol)}&interval=${interval}&limit=${limit}${extra}`, { signal });
+  if (!res.ok) throw new Error(`Binance respondió ${res.status}`);
+  return ((await res.json()) as KlineRow[]).map(rowToCandle);
+}
+
+const mergeInto = (agg: Candle | null, c: Candle, time: number): Candle =>
+  agg
+    ? { time, open: agg.open, high: Math.max(agg.high, c.high), low: Math.min(agg.low, c.low), close: c.close, volume: agg.volume + c.volume }
+    : { ...c, time };
 
 class BinanceAdapter implements MarketDataAdapter {
   readonly id = 'binance' as const;
@@ -195,31 +217,65 @@ class BinanceAdapter implements MarketDataAdapter {
 
   async fetchHistory(sym: SymbolInfo, tf: Timeframe, limit = 1000, signal?: AbortSignal): Promise<HistoryResult> {
     const s = (sym.providerSymbol ?? sym.symbol).toUpperCase();
-    // 6h → '6h' nativo de Binance (todas las temporalidades de Atalaya existen en Binance)
-    const res = await fetch(`${BINANCE_REST}/klines?symbol=${encodeURIComponent(s)}&interval=${binanceInterval(tf)}&limit=${limit}`, { signal });
-    if (!res.ok) throw new Error(`Binance respondió ${res.status}`);
-    const rows = (await res.json()) as [number, string, string, string, string, string][];
-    const candles = rows.map((r) => ({
-      time: Math.floor(r[0] / 1000),
-      open: +r[1],
-      high: +r[2],
-      low: +r[3],
-      close: +r[4],
-      volume: +r[5],
-    }));
-    return { candles, feed: 'binance' };
+    const base = pickBase(tf, BINANCE_NATIVE);
+    if (base === tf) return { candles: await binanceKlines(s, binanceInterval(tf), limit, signal), feed: 'binance' };
+    // Temporalidad personalizada: paginamos la base hacia atrás y agregamos
+    const need = Math.min(limit * tfFactor(tf, base) + tfFactor(tf, base), BINANCE_MAX_PAGES * 1000);
+    let rows: Candle[] = [];
+    let end: number | undefined;
+    while (rows.length < need) {
+      const page = await binanceKlines(s, binanceInterval(base), Math.min(1000, need - rows.length), signal, end);
+      if (page.length === 0) break;
+      rows = [...page, ...rows];
+      end = page[0].time * 1000 - 1;
+      if (page.length < 1000) break;
+    }
+    return { candles: aggregateCandles(rows, tf).slice(-limit), feed: 'binance' };
   }
 
   subscribeLive(sym: SymbolInfo, tf: Timeframe, onUpdate: (u: LiveUpdate) => void): () => void {
     const s = (sym.providerSymbol ?? sym.symbol).toLowerCase();
     onUpdate({ kind: 'status', feed: 'binance', marketOpen: true });
-    return subscribeSocket(`${BINANCE_WS}/${s}@kline_${binanceInterval(tf)}`, (data) => {
+    const base = pickBase(tf, BINANCE_NATIVE);
+    const native = base === tf;
+    // Para temporalidades agregadas: velas base ya cerradas del bloque actual + vela base en curso
+    let bucket = 0;
+    let closed: Candle | null = null;
+    let cur: Candle | null = null;
+    let seeded = native;
+    const queue: Candle[] = [];
+
+    const handleBase = (c: Candle) => {
+      const t = alignTime(c.time, tf);
+      if (t !== bucket) {
+        bucket = t;
+        closed = null;
+        cur = null;
+      }
+      if (cur && c.time > cur.time) closed = mergeInto(closed, cur, t);
+      if (!cur || c.time >= cur.time) cur = c;
+      onUpdate({ kind: 'candle', candle: mergeInto(closed, cur, t) });
+    };
+
+    if (!native) {
+      // sembramos con las velas base del bloque en curso (las anteriores a la suscripción)
+      const start = alignTime(nowSec(), tf);
+      binanceKlines(s.toUpperCase(), binanceInterval(base), 1000, undefined, undefined, start * 1000)
+        .then((rows) => rows.forEach(handleBase))
+        .catch(() => {})
+        .finally(() => {
+          seeded = true;
+          queue.splice(0).forEach(handleBase);
+        });
+    }
+
+    return subscribeSocket(`${BINANCE_WS}/${s}@kline_${binanceInterval(base)}`, (data) => {
       const k = (data as { k?: { t: number; o: string; h: string; l: string; c: string; v: string } }).k;
       if (!k) return;
-      onUpdate({
-        kind: 'candle',
-        candle: { time: Math.floor(k.t / 1000), open: +k.o, high: +k.h, low: +k.l, close: +k.c, volume: +k.v },
-      });
+      const candle = { time: Math.floor(k.t / 1000), open: +k.o, high: +k.h, low: +k.l, close: +k.c, volume: +k.v };
+      if (native) onUpdate({ kind: 'candle', candle });
+      else if (!seeded) queue.push(candle);
+      else handleBase(candle);
     });
   }
 
@@ -311,18 +367,22 @@ function subscribeSim(sym: SymbolInfo, fn: (price: number, volume: number) => vo
 
 export function generateSyntheticHistory(sym: SymbolInfo, tf: Timeframe, limit = 1000, anchorPrice?: number): Candle[] {
   const sim = getSim(sym);
-  const tfSec = TF_SECONDS[tf];
+  const tfSec = tfSeconds(tf);
   const rand = mulberry32(hashString(sym.symbol + tf));
   const daily = sym.dailyVol ?? 0.02;
   const sigma = daily * Math.sqrt(tfSec / 86400);
   const lastTime = alignTime(nowSec(), tf);
   const out: Candle[] = new Array(limit);
+  // tiempos hacia atrás respetando la alineación (meses de calendario, intradía anclado al día…)
+  const times: number[] = new Array(limit);
+  times[limit - 1] = lastTime;
+  for (let i = limit - 2; i >= 0; i--) times[i] = prevBar(times[i + 1], tf);
   let close = anchorPrice ?? sim.price;
   let regime = 1; // multiplicador de volatilidad (clustering)
   let trend = 0;
   const baseVol = 1000 * (sym.category === 'forex' ? 50 : 1);
   for (let i = limit - 1; i >= 0; i--) {
-    const t = lastTime - (limit - 1 - i) * tfSec;
+    const t = times[i];
     regime = Math.min(3, Math.max(0.4, regime * Math.exp(gaussian(rand) * 0.12) * 0.98 + 0.02));
     if (rand() < 0.03) trend = gaussian(rand) * sigma * 0.25;
     const hour = new Date(t * 1000).getUTCHours();

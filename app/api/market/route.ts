@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import type { Timeframe } from '@/types';
-import { TIMEFRAMES } from '@/utils/timeframes';
+import { isValidTf } from '@/utils/timeframes';
 import { spotHistory, spotLive, tdHistory, tdPrice, yfHistory, yfPrice } from '@/services/marketServer';
 import type { HistoryResponse, PriceResponse } from '@/services/marketServer';
 
@@ -64,7 +64,7 @@ export async function GET(req: NextRequest) {
   try {
     if (action === 'history') {
       const tf = p.get('tf') as Timeframe;
-      if (!TIMEFRAMES.includes(tf)) return NextResponse.json({ error: 'Temporalidad inválida' }, { status: 400 });
+      if (!isValidTf(tf)) return NextResponse.json({ error: 'Temporalidad inválida' }, { status: 400 });
       const limit = Math.max(50, Math.min(1000, Number(p.get('limit')) || 1000));
       let body: HistoryResponse;
       if (useTd) {
