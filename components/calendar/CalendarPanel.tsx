@@ -61,7 +61,21 @@ export default function CalendarPanel() {
         </label>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
-        {error && events.length === 0 && <p className="p-4 text-center text-[11px] text-[#f7525f]">No se pudo cargar el calendario: {error}</p>}
+        {error && events.length === 0 && (
+          <div className="flex flex-col items-center gap-2 p-6 text-center text-[11px] text-[var(--muted)]">
+            <CalendarDays className="h-5 w-5" />
+            <p className="text-[var(--text)]">No se pudo cargar la agenda</p>
+            <p>{error}</p>
+            <button onClick={() => reloadCalendar()} disabled={loading} className="mt-1 inline-flex items-center gap-1.5 rounded-md bg-[var(--hover)] px-3 py-1.5 text-[var(--text)] hover:bg-[var(--border)] disabled:opacity-60">
+              <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> Reintentar
+            </button>
+          </div>
+        )}
+        {loading && events.length === 0 && !error && (
+          <div className="space-y-2 p-3" aria-busy="true" aria-label="Cargando agenda">
+            {Array.from({ length: 6 }, (_, i) => <div key={i} className="skeleton h-9 rounded-md" />)}
+          </div>
+        )}
         {!error && !loading && list.length === 0 && (
           <div className="flex flex-col items-center gap-2 p-6 text-center text-[11px] text-[var(--muted)]">
             <CalendarDays className="h-5 w-5" /> Sin eventos con estos filtros esta semana.

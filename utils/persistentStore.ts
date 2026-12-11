@@ -92,7 +92,7 @@ export function createPersistentStore<T>(
     };
   };
 
-  // eslint-disable-next-line react-hooks/rules-of-hooks
+   
   const use = () => useSyncExternalStore(subscribe, get, () => defaults);
 
   reloaders.set(key, () => {

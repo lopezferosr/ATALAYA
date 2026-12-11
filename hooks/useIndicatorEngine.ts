@@ -145,7 +145,7 @@ export function useIndicatorEngine(
     const elapsed = Date.now() - lastRun.current;
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => runRef.current(), elapsed >= MIN_INTERVAL ? 0 : MIN_INTERVAL - elapsed);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [calcKey, dataKey]);
 
   useEffect(

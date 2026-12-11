@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { X, Plus } from 'lucide-react';
 import { watchlistStore, layoutStore, settingsStore, uiStore } from '@/hooks/stores';
 import { COMPACT_QUERY, matches } from '@/hooks/useMedia';
@@ -10,6 +10,10 @@ import { formatPrice } from '@/utils/format';
 import AssetFilter, { AssetBadge } from '@/components/ui/AssetFilter';
 import type { AssetFilterValue } from '@/components/ui/AssetFilter';
 import { assetClassOf } from '@/config/symbols';
+
+// cuenta desde que se abre la app (no cada vez que se vuelve a la pestaña)
+const OPENED_AT = Date.now();
+const PRICE_WAIT_MS = 12_000;
 
 export default function Watchlist() {
   const list = watchlistStore.use();
@@ -23,6 +27,13 @@ export default function Watchlist() {
   const tickers = useTickers(infos, settings);
   const shown = infos.filter((s) => filter === 'all' || assetClassOf(s) === filter);
   const [adding, setAdding] = useState(false);
+  // si tras unos segundos un símbolo sigue sin precio, se muestra «—» en vez de «cargando» para siempre
+  const [waited, setWaited] = useState(() => Date.now() - OPENED_AT > PRICE_WAIT_MS);
+  useEffect(() => {
+    if (waited) return;
+    const t = setTimeout(() => setWaited(true), Math.max(0, PRICE_WAIT_MS - (Date.now() - OPENED_AT)));
+    return () => clearTimeout(t);
+  }, [waited]);
   const available = symbols.filter((s) => !list.includes(s.symbol));
 
   return (
@@ -40,6 +51,15 @@ export default function Watchlist() {
           return (
             <div
               key={s.symbol}
+              role="button"
+              tabIndex={0}
+              aria-current={active === s.symbol ? 'true' : undefined}
+              aria-label={`${s.symbol}, ${s.name}${t ? `, ${formatPrice(t.price, s.precision)}` : ''}`}
+              onKeyDown={(e) => {
+                if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
+                e.preventDefault();
+                e.currentTarget.click();
+              }}
               onClick={() => {
                 setActiveSymbol(s.symbol);
                 // en el móvil la lista tapa el gráfico: al elegir un símbolo se vuelve a él
@@ -59,13 +79,25 @@ export default function Watchlist() {
                   <X className="h-3 w-3" />
                 </button>
                 <div className="min-w-0">
-                  <div className="flex items-center gap-1.5 truncate font-semibold">{s.symbol} <AssetBadge cls={assetClassOf(s)} /></div>
+                  <div className="flex min-w-0 items-center gap-1.5 font-semibold"><span className="shrink-0">{s.symbol}</span> <AssetBadge cls={assetClassOf(s)} /></div>
                   <div className="truncate text-[10px] text-[var(--muted)]">{s.name}</div>
                 </div>
               </div>
-              <span className="text-right font-mono">{t ? formatPrice(t.price, s.precision) : '…'}</span>
+              {t ? (
+                <span
+                  className={`text-right font-mono ${t.synthetic ? 'text-[var(--muted)]' : ''}`}
+                  title={t.synthetic ? 'Precio de ejemplo: ahora mismo no llegan datos reales de este mercado' : undefined}
+                >
+                  {t.synthetic && <span aria-label="precio de ejemplo" className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-amber-500/80 align-middle" />}
+                  {formatPrice(t.price, s.precision)}
+                </span>
+              ) : waited ? (
+                <span className="text-right font-mono text-[var(--muted)]" title="Sin datos ahora mismo">—</span>
+              ) : (
+                <span aria-hidden className="skeleton ml-auto h-3 w-12 rounded" />
+              )}
               <span className={`w-16 rounded px-1 py-0.5 text-right font-mono ${up ? 'text-[#26a69a]' : 'text-[#ef5350]'}`}>
-                {t ? `${up ? '+' : ''}${t.changePct.toFixed(2)}%` : ''}
+                {t ? `${up ? '+' : ''}${t.changePct.toFixed(2)}%` : waited ? '' : <span aria-hidden className="skeleton ml-auto block h-3 w-9 rounded" />}
               </span>
             </div>
           );

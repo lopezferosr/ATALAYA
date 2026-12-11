@@ -46,12 +46,14 @@ async function load(): Promise<EconomicEvent[]> {
 }
 
 export async function GET() {
-  if (cache && Date.now() - cache.at < TTL) return NextResponse.json({ events: cache.events, cachedAt: cache.at });
+  // la CDN de Vercel guarda la respuesta 30 min: menos llamadas al feed y respuesta inmediata
+  const cdn = { headers: { 'Cache-Control': 'public, s-maxage=1800, stale-while-revalidate=3600' } };
+  if (cache && Date.now() - cache.at < TTL) return NextResponse.json({ events: cache.events, cachedAt: cache.at }, cdn);
   try {
     inflight ??= load().finally(() => { inflight = null; });
     const events = await inflight;
     cache = { at: Date.now(), events };
-    return NextResponse.json({ events, cachedAt: cache.at });
+    return NextResponse.json({ events, cachedAt: cache.at }, cdn);
   } catch (e) {
     // si falla pero hay caché vieja, mejor eso que nada
     if (cache) return NextResponse.json({ events: cache.events, cachedAt: cache.at, warning: 'Mostrando datos en caché' });

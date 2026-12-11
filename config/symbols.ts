@@ -28,7 +28,7 @@ export function assetClassOf(s: SymbolInfo): AssetClass {
   return s.category === 'crypto' || s.provider === 'binance' ? 'crypto' : 'forex';
 }
 
-export const ASSET_CLASS_LABEL: Record<AssetClass, string> = { crypto: 'Crypto', forex: 'Forex/Oro' };
+export const ASSET_CLASS_LABEL: Record<AssetClass, string> = { crypto: 'Cripto', forex: 'Forex/Oro' };
 
 /** Twelve Data: "EURUSD" → "EUR/USD" si no hay mapeo explícito */
 export function toTwelveDataSymbol(s: SymbolInfo): string {

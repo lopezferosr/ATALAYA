@@ -100,7 +100,7 @@ export default function SymbolSearch({ value, onSelect }: Props) {
                 className={`group flex cursor-pointer items-center justify-between px-3 py-1.5 text-xs compact:py-3 compact:text-[13px] hover:bg-[var(--hover)] ${s.symbol === value ? 'bg-[#3b82f6]/10' : ''}`}
               >
                 <div>
-                  <div className="flex items-center gap-1.5 font-semibold">{s.symbol} <AssetBadge cls={assetClassOf(s)} /></div>
+                  <div className="flex min-w-0 items-center gap-1.5 font-semibold"><span className="shrink-0">{s.symbol}</span> <AssetBadge cls={assetClassOf(s)} /></div>
                   <div className="text-[var(--muted)]">{s.name}</div>
                 </div>
                 <div className="flex items-center gap-2">

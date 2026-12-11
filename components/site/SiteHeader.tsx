@@ -4,7 +4,7 @@ import { Logo } from '@/components/brand/Logo';
 /** Cabecera de la página de inicio y de los textos legales */
 export default function SiteHeader() {
   return (
-    <header className="sticky top-0 z-20 border-b border-white/5 bg-[#0e1014]/85 pt-[env(safe-area-inset-top)] backdrop-blur">
+    <header className="sticky top-0 z-20 border-b border-white/5 bg-[#0e1014]/85 site-header-safe backdrop-blur">
       <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-5">
         <Link href="/?inicio" aria-label="Atalaya, inicio" className="text-[#e6e8ee]">
           <Logo size={22} />

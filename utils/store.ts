@@ -16,7 +16,7 @@ export function createStore<T>(initial: T) {
       listeners.delete(fn);
     };
   };
-  // eslint-disable-next-line react-hooks/rules-of-hooks
+   
   const use = () => useSyncExternalStore(subscribe, get, get);
   return { get, set, subscribe, use };
 }

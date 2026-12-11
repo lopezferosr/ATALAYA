@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { friendlyError } from '@/utils/friendlyError';
 import type { ReactNode } from 'react';
 import type { ChartSettings, ChartType, LineStyleName, TimezoneId } from '@/types';
 import { settingsStore } from '@/hooks/stores';
@@ -195,17 +196,17 @@ function DataProvidersTab({ s, set }: { s: ChartSettings; set: (p: Partial<Chart
         cache: 'no-store',
       });
       const j = (await res.json()) as { provider?: string; price?: number; warning?: string; error?: string };
-      if (j.error) setTest(`Error: ${j.error}`);
+      if (j.error) setTest(`Error: ${friendlyError(j.error, j.error)}`);
       else setTest(`XAUUSD ${j.price} vía ${j.provider === 'twelvedata' ? 'Twelve Data' : j.provider === 'spot' ? 'spot en vivo (Swissquote)' : 'Yahoo Finance'}${j.warning ? ` (aviso: ${j.warning})` : ''}`);
     } catch (e) {
-      setTest(`Error: ${(e as Error).message}`);
+      setTest(`Error: ${friendlyError(e)}`);
     }
   };
 
   return (
     <div className="space-y-4 text-xs">
       <section className="space-y-1">
-        <h3 className="font-semibold">Crypto · Binance</h3>
+        <h3 className="font-semibold">Cripto · Binance</h3>
         <p className="text-[var(--muted)]">
           BTCUSDT, ETHUSDT, SOLUSDT, BNBUSDT, XRPUSDT: 1000 velas por REST y WebSocket público kline para la vela
           viva, sin API key. Si Binance no responde, se usa el generador sintético y se avisa en el gráfico.
