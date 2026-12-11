@@ -30,7 +30,7 @@ function Toggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean
   return (
     <button
       onClick={() => onChange(!checked)}
-      className={`relative h-5 w-9 rounded-full transition-colors ${checked ? 'bg-[#2962ff]' : 'bg-[var(--border)]'}`}
+      className={`relative h-5 w-9 rounded-full transition-colors ${checked ? 'bg-[#3b82f6]' : 'bg-[var(--border)]'}`}
     >
       <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${checked ? 'left-[18px]' : 'left-0.5'}`} />
     </button>
@@ -65,7 +65,7 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
             <button
               key={t.id}
               onClick={() => setTab(t.id)}
-              className={`block w-full rounded px-3 py-2 text-left text-xs ${tab === t.id ? 'bg-[#2962ff]/15 text-[#2962ff]' : 'hover:bg-[var(--hover)]'}`}
+              className={`block w-full rounded px-3 py-2 text-left text-xs ${tab === t.id ? 'bg-[#3b82f6]/15 text-[#3b82f6]' : 'hover:bg-[var(--hover)]'}`}
             >
               {t.label}
             </button>
@@ -145,7 +145,7 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                   <button
                     key={id}
                     onClick={() => set(t.values)}
-                    className="overflow-hidden rounded-md border border-[var(--border)] text-left hover:border-[#2962ff]"
+                    className="overflow-hidden rounded-md border border-[var(--border)] text-left hover:border-[#3b82f6]"
                   >
                     <div className="relative h-20" style={{ background: bg }}>
                       <svg viewBox="0 0 100 40" className="absolute inset-0 h-full w-full" preserveAspectRatio="none">
@@ -187,13 +187,13 @@ function DataProvidersTab({ s, set }: { s: ChartSettings; set: (p: Partial<Chart
   const runTest = async () => {
     setTest('Probando…');
     try {
-      const res = await fetch('/api/market?action=price&symbol=XAUUSD&td=XAU%2FUSD&yf=GC%3DF', {
+      const res = await fetch('/api/market?action=price&symbol=XAUUSD&td=XAU%2FUSD&yf=GC%3DF&sq=XAU%2FUSD&ga=XAU', {
         headers: s.twelveDataApiKey.trim() ? { 'x-twelvedata-key': s.twelveDataApiKey.trim() } : undefined,
         cache: 'no-store',
       });
       const j = (await res.json()) as { provider?: string; price?: number; warning?: string; error?: string };
       if (j.error) setTest(`Error: ${j.error}`);
-      else setTest(`XAUUSD ${j.price} vía ${j.provider === 'twelvedata' ? 'Twelve Data' : 'Yahoo Finance'}${j.warning ? ` (aviso: ${j.warning})` : ''}`);
+      else setTest(`XAUUSD ${j.price} vía ${j.provider === 'twelvedata' ? 'Twelve Data' : j.provider === 'spot' ? 'spot en vivo (Swissquote)' : 'Yahoo Finance'}${j.warning ? ` (aviso: ${j.warning})` : ''}`);
     } catch (e) {
       setTest(`Error: ${(e as Error).message}`);
     }
@@ -212,8 +212,9 @@ function DataProvidersTab({ s, set }: { s: ChartSettings; set: (p: Partial<Chart
         <h3 className="font-semibold">Forex y metales · Twelve Data / Yahoo Finance</h3>
         <p className="text-[var(--muted)]">
           Las peticiones pasan por el endpoint <code className="text-[var(--text)]">/api/market</code> de Next.js (sin CORS).
-          Con API key se usa Twelve Data; sin ella, Yahoo Finance (XAUUSD → GC=F, EURUSD → EURUSD=X…) con un simulador
-          ligero de ticks sobre el precio real mientras el mercado está abierto.
+          Con API key se usa Twelve Data. Sin ella: oro y plata con precio <b>spot real</b> del feed público de Swissquote
+          (respaldo gold-api.com) e historial de los futuros GC=F/SI=F ajustado a la base spot; divisas e índices con
+          Yahoo Finance (EURUSD=X, ^NDX…). En modo gratuito se animan ticks ligeros sobre el último precio real.
         </p>
         <label className="block">
           <span className="mb-1 block text-[var(--muted)]">Twelve Data API Key</span>

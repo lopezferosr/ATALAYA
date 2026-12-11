@@ -10,6 +10,10 @@ import { useMarketData } from '@/hooks/useMarketData';
 import { useIndicatorEngine } from '@/hooks/useIndicatorEngine';
 import { useDrawingInteraction } from '@/hooks/useDrawingInteraction';
 import { replayStore, REPLAY_OFF, lastPriceStore } from '@/hooks/ephemeral';
+import { alertsStore, requestNotificationPermission, pushToast } from '@/hooks/alerts';
+import type { IPriceLine } from 'lightweight-charts';
+import { uid } from '@/utils/id';
+import { formatPrice as fmtPrice } from '@/utils/format';
 import { buildChartOptions } from '@/utils/chartOptions';
 import { crosshairBus } from '@/utils/crosshairBus';
 import { TF_SECONDS } from '@/utils/timeframes';
@@ -204,6 +208,124 @@ export default function ChartPane({ pane, index, active, showBorder }: Props) {
     });
   }, [syncCrosshair, pane.id, pane.symbol, refs]);
 
+  // ── Restablecer vista: clic izquierdo en la escala de precios (o Alt+R) ──
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const reset = () => {
+      const chart = refs.chart;
+      if (!chart) return;
+      chart.panes().forEach((p) => p.priceScale('right').setAutoScale(true));
+      const n = refs.candles.length;
+      if (n > 0) chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, n - 150), to: n + 8 });
+    };
+    let down: { x: number; y: number } | null = null;
+    const pos = (cx: number, cy: number) => {
+      const r = el.getBoundingClientRect();
+      return { x: cx - r.left, y: cy - r.top };
+    };
+    const onAxis = (x: number, y: number) => {
+      const chart = refs.chart;
+      if (!chart) return false;
+      const w = chart.timeScale().width();
+      const h = el.clientHeight - chart.timeScale().height();
+      return x > w && y < h;
+    };
+    const onDown = (e: MouseEvent) => {
+      if (e.button !== 0) return;
+      const p = pos(e.clientX, e.clientY);
+      down = onAxis(p.x, p.y) ? p : null;
+    };
+    const onUp = (e: MouseEvent) => {
+      if (!down) return;
+      const p = pos(e.clientX, e.clientY);
+      // sólo un clic: si se arrastró, el usuario estaba escalando el eje
+      if (Math.hypot(p.x - down.x, p.y - down.y) < 4) reset();
+      down = null;
+    };
+    const onTouchStart = (e: TouchEvent) => {
+      const t = e.touches[0];
+      const p = t ? pos(t.clientX, t.clientY) : null;
+      down = p && onAxis(p.x, p.y) ? p : null;
+    };
+    const onTouchEnd = (e: TouchEvent) => {
+      const t = e.changedTouches[0];
+      if (!down || !t) return;
+      const p = pos(t.clientX, t.clientY);
+      if (Math.hypot(p.x - down.x, p.y - down.y) < 8) reset();
+      down = null;
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.altKey && e.code === 'KeyR' && layoutStore.get().activePane === index) {
+        e.preventDefault();
+        reset();
+      }
+    };
+    el.addEventListener('mousedown', onDown);
+    el.addEventListener('mouseup', onUp);
+    el.addEventListener('touchstart', onTouchStart, { passive: true });
+    el.addEventListener('touchend', onTouchEnd);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      el.removeEventListener('mousedown', onDown);
+      el.removeEventListener('mouseup', onUp);
+      el.removeEventListener('touchstart', onTouchStart);
+      el.removeEventListener('touchend', onTouchEnd);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [refs, index]);
+
+  // ── Líneas de alertas de precio + Alt+A para crear una alerta en el cursor ──
+  const alerts = alertsStore.use();
+  const alertLines = useRef<IPriceLine[]>([]);
+  useEffect(() => {
+    const series = refs.series;
+    if (!series) return;
+    alertLines.current.forEach((l) => {
+      try { series.removePriceLine(l); } catch { /* serie recreada */ }
+    });
+    alertLines.current = alerts
+      .filter((a) => a.kind === 'price' && a.active && a.symbol === pane.symbol)
+      .map((a) =>
+        series.createPriceLine({
+          price: (a as { price: number }).price, color: '#f5b301', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: '🔔',
+        }),
+      );
+  }, [alerts, pane.symbol, seriesVersion, refs]);
+
+  const hoverPrice = useRef<number | null>(null);
+  useEffect(() => {
+    const chart = refs.chart;
+    if (!chart) return;
+    const onMove = (p: MouseEventParams<Time>) => {
+      hoverPrice.current = p.point && refs.series ? (refs.series.coordinateToPrice(p.point.y) as number | null) : null;
+    };
+    chart.subscribeCrosshairMove(onMove);
+    const onKey = (e: KeyboardEvent) => {
+      if (!e.altKey || e.code !== 'KeyA' || layoutStore.get().activePane !== index) return;
+      e.preventDefault();
+      const last = refs.candles[refs.candles.length - 1];
+      const price = hoverPrice.current ?? last?.close;
+      if (!price) return;
+      const rounded = Number(price.toFixed(refs.precision));
+      requestNotificationPermission();
+      alertsStore.set((l) => [
+        { id: uid('al_'), kind: 'price', symbol: pane.symbol, condition: 'cross', price: rounded, once: true, active: true, note: '', createdAt: Date.now() },
+        ...l,
+      ]);
+      pushToast('Alerta creada', `${pane.symbol} cruza ${fmtPrice(rounded, refs.precision)}`);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      try {
+        chart.unsubscribeCrosshairMove(onMove);
+      } catch {
+        /* el gráfico ya se destruyó */
+      }
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [refs, index, pane.symbol, seriesVersion]);
+
   const indicatorResults = useIndicatorEngine(refs, pane, display, dataKey, seriesVersion);
 
   useDrawingInteraction({
@@ -222,7 +344,7 @@ export default function ChartPane({ pane, index, active, showBorder }: Props) {
   return (
     <div
       className={`relative h-full w-full min-h-0 min-w-0 overflow-hidden ${
-        showBorder ? (active ? 'ring-1 ring-inset ring-[#2962ff]' : 'ring-1 ring-inset ring-[var(--border)]') : ''
+        showBorder ? (active ? 'ring-1 ring-inset ring-[#3b82f6]' : 'ring-1 ring-inset ring-[var(--border)]') : ''
       }`}
     >
       <div ref={containerRef} className="absolute inset-0" />
@@ -240,7 +362,7 @@ export default function ChartPane({ pane, index, active, showBorder }: Props) {
       {active && <DrawingStyleBar symbol={pane.symbol} />}
       {loading && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <Loader2 className="h-6 w-6 animate-spin text-[#2962ff]" />
+          <Loader2 className="h-6 w-6 animate-spin text-[#3b82f6]" />
         </div>
       )}
       {error && !loading && (

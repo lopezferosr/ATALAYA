@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import type { ComponentType } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import {
   Crosshair, TrendingUp, MoveRight, Minus, Square, Ruler, Magnet, Lock, LockOpen, Trash2, Eye, EyeOff,
   ArrowUpFromLine, ArrowDownFromLine, AlignVerticalSpaceAround,
@@ -10,17 +10,38 @@ import { drawingUiStore, drawingsStore, layoutStore } from '@/hooks/stores';
 import { selectedDrawingStore } from '@/hooks/ephemeral';
 
 type Icon = ComponentType<{ className?: string }>;
-const TOOLS: { id: DrawingTool; label: string; icon: Icon; key?: string }[] = [
-  { id: 'cursor', label: 'Cursor en cruz / selección (Esc)', icon: Crosshair },
-  { id: 'trendline', label: 'Línea de tendencia', icon: TrendingUp },
-  { id: 'hray', label: 'Rayo horizontal', icon: MoveRight },
-  { id: 'hline', label: 'Línea horizontal (soporte / resistencia)', icon: Minus },
-  { id: 'rect', label: 'Rectángulo / zona de oferta y demanda', icon: Square },
-  { id: 'fib', label: 'Retroceso de Fibonacci', icon: AlignVerticalSpaceAround },
-  { id: 'long', label: 'Posición larga', icon: ArrowUpFromLine },
-  { id: 'short', label: 'Posición corta', icon: ArrowDownFromLine },
-  { id: 'ruler', label: 'Regla de medición', icon: Ruler },
+const GROUPS: { id: DrawingTool; label: string; icon: Icon }[][] = [
+  [{ id: 'cursor', label: 'Cursor en cruz / selección (Esc)', icon: Crosshair }],
+  [
+    { id: 'trendline', label: 'Línea de tendencia', icon: TrendingUp },
+    { id: 'hray', label: 'Rayo horizontal', icon: MoveRight },
+    { id: 'hline', label: 'Línea horizontal (soporte / resistencia)', icon: Minus },
+    { id: 'rect', label: 'Rectángulo / zona de oferta y demanda', icon: Square },
+    { id: 'fib', label: 'Retroceso de Fibonacci', icon: AlignVerticalSpaceAround },
+  ],
+  [
+    { id: 'long', label: 'Posición larga', icon: ArrowUpFromLine },
+    { id: 'short', label: 'Posición corta', icon: ArrowDownFromLine },
+    { id: 'ruler', label: 'Regla de medición', icon: Ruler },
+  ],
 ];
+
+function Btn({ active, danger, title, onClick, disabled, children }: { active?: boolean; danger?: boolean; title: string; onClick?: () => void; disabled?: boolean; children: ReactNode }) {
+  return (
+    <button aria-label={title}
+      onClick={onClick}
+      disabled={disabled}
+      className={`group relative flex h-8 w-8 items-center justify-center rounded-md transition-colors disabled:opacity-30 ${
+        danger ? 'bg-[#f7525f]/15 text-[#f7525f]' : active ? 'bg-[var(--hover)] text-[var(--accent)]' : 'text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--text)]'
+      }`}
+    >
+      {children}
+      <span className="pointer-events-none absolute left-10 z-50 hidden whitespace-nowrap rounded-md bg-[var(--elev)] px-2 py-1 text-[11px] text-[var(--text)] shadow-lg ring-1 ring-[var(--border)] group-hover:block">
+        {title}
+      </span>
+    </button>
+  );
+}
 
 export default function DrawingToolbar() {
   const ui = drawingUiStore.use();
@@ -28,61 +49,51 @@ export default function DrawingToolbar() {
   const [confirm, setConfirm] = useState(false);
   const symbol = layout.panes[layout.activePane].symbol;
   const count = (drawingsStore.use()[symbol] ?? []).length;
-
-  const btn = (active: boolean) =>
-    `group relative flex h-9 w-9 items-center justify-center rounded transition-colors ${
-      active ? 'bg-[#2962ff]/20 text-[#2962ff]' : 'text-[var(--text)] hover:bg-[var(--hover)]'
-    }`;
-
-  const Tip = ({ text }: { text: string }) => (
-    <span className="pointer-events-none absolute left-11 z-50 hidden whitespace-nowrap rounded bg-[#363a45] px-2 py-1 text-[11px] text-white shadow group-hover:block">
-      {text}
-    </span>
-  );
+  const ic = 'h-4 w-4';
 
   return (
-    <aside className="flex w-[46px] shrink-0 flex-col items-center gap-0.5 border-r border-[var(--border)] bg-[var(--panel)] py-2">
-      {TOOLS.map((t) => (
-        <button key={t.id} className={btn(ui.tool === t.id)} onClick={() => drawingUiStore.set({ ...ui, tool: t.id })}>
-          <t.icon className="h-[18px] w-[18px]" />
-          <Tip text={t.label} />
-        </button>
+    <aside className="flex w-10 shrink-0 flex-col items-center gap-0.5 border-r border-[var(--border)] bg-[var(--panel)] py-1.5">
+      {GROUPS.map((g, gi) => (
+        <div key={gi} className={`flex flex-col gap-0.5 ${gi > 0 ? 'mt-2' : ''}`}>
+          {g.map((t) => (
+            <Btn key={t.id} title={t.label} active={ui.tool === t.id} onClick={() => drawingUiStore.set({ ...ui, tool: t.id })}>
+              <t.icon className={ic} />
+            </Btn>
+          ))}
+        </div>
       ))}
-      <div className="my-1 h-px w-7 bg-[var(--border)]" />
-      <label className={`${btn(false)} cursor-pointer`}>
-        <span className="h-4 w-4 rounded-full border border-[var(--border)]" style={{ background: ui.color }} />
-        <input type="color" value={ui.color} onChange={(e) => drawingUiStore.set({ ...ui, color: e.target.value })} className="absolute h-0 w-0 opacity-0" />
-        <Tip text="Color de nuevos dibujos" />
-      </label>
-      <button className={btn(ui.magnet)} onClick={() => drawingUiStore.set({ ...ui, magnet: !ui.magnet })}>
-        <Magnet className="h-[18px] w-[18px]" />
-        <Tip text={`Modo imán (OHLC): ${ui.magnet ? 'activado' : 'desactivado'}`} />
-      </button>
-      <button className={btn(ui.locked)} onClick={() => drawingUiStore.set({ ...ui, locked: !ui.locked })}>
-        {ui.locked ? <Lock className="h-[18px] w-[18px]" /> : <LockOpen className="h-[18px] w-[18px]" />}
-        <Tip text={ui.locked ? 'Dibujos bloqueados' : 'Bloquear dibujos'} />
-      </button>
-      <button className={btn(ui.hidden)} onClick={() => drawingUiStore.set({ ...ui, hidden: !ui.hidden })}>
-        {ui.hidden ? <EyeOff className="h-[18px] w-[18px]" /> : <Eye className="h-[18px] w-[18px]" />}
-        <Tip text={ui.hidden ? 'Mostrar dibujos' : 'Ocultar dibujos'} />
-      </button>
-      <button
-        className={`${btn(confirm)} ${confirm ? '!bg-[#f23645]/20 !text-[#f23645]' : ''}`}
-        disabled={count === 0}
-        onClick={() => {
-          if (!confirm) {
-            setConfirm(true);
-            setTimeout(() => setConfirm(false), 2500);
-            return;
-          }
-          drawingsStore.set((a) => ({ ...a, [symbol]: [] }));
-          selectedDrawingStore.set(null);
-          setConfirm(false);
-        }}
-      >
-        <Trash2 className="h-[18px] w-[18px]" />
-        <Tip text={confirm ? `Pulsa otra vez para borrar ${count} dibujos` : `Limpiar todos los dibujos de ${symbol}`} />
-      </button>
+      <div className="mt-auto flex flex-col gap-0.5">
+        <label className="group relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md hover:bg-[var(--hover)]" title="Color de nuevos dibujos">
+          <span className="h-3 w-3 rounded-full ring-1 ring-[var(--border)]" style={{ background: ui.color }} />
+          <input type="color" value={ui.color} onChange={(e) => drawingUiStore.set({ ...ui, color: e.target.value })} className="absolute h-0 w-0 opacity-0" />
+        </label>
+        <Btn title={`Imán OHLC: ${ui.magnet ? 'activado' : 'desactivado'}`} active={ui.magnet} onClick={() => drawingUiStore.set({ ...ui, magnet: !ui.magnet })}>
+          <Magnet className={ic} />
+        </Btn>
+        <Btn title={ui.locked ? 'Dibujos bloqueados' : 'Bloquear dibujos'} active={ui.locked} onClick={() => drawingUiStore.set({ ...ui, locked: !ui.locked })}>
+          {ui.locked ? <Lock className={ic} /> : <LockOpen className={ic} />}
+        </Btn>
+        <Btn title={ui.hidden ? 'Mostrar dibujos' : 'Ocultar dibujos'} active={ui.hidden} onClick={() => drawingUiStore.set({ ...ui, hidden: !ui.hidden })}>
+          {ui.hidden ? <EyeOff className={ic} /> : <Eye className={ic} />}
+        </Btn>
+        <Btn
+          title={confirm ? `Pulsa otra vez para borrar ${count} dibujos` : `Limpiar dibujos de ${symbol}`}
+          danger={confirm}
+          disabled={count === 0}
+          onClick={() => {
+            if (!confirm) {
+              setConfirm(true);
+              setTimeout(() => setConfirm(false), 2500);
+              return;
+            }
+            drawingsStore.set((a) => ({ ...a, [symbol]: [] }));
+            selectedDrawingStore.set(null);
+            setConfirm(false);
+          }}
+        >
+          <Trash2 className={ic} />
+        </Btn>
+      </div>
     </aside>
   );
 }

@@ -7,7 +7,13 @@ import { indicatorResultsStore } from '@/hooks/ephemeral';
 import { API_REFERENCE, NEW_SCRIPT_CODE, TEMPLATE_SCRIPTS } from '@/utils/scriptTemplates';
 import { uid } from '@/utils/id';
 import Popover from '@/components/ui/Popover';
-import CodeEditor from './CodeEditor';
+import dynamic from 'next/dynamic';
+
+// CodeMirror sólo se descarga cuando se abre el editor
+const CodeEditor = dynamic(() => import('./CodeEditor'), {
+  ssr: false,
+  loading: () => <div className="p-3 text-xs text-[var(--muted)]">Cargando editor…</div>,
+});
 
 export default function PineEditor() {
   const ui = uiStore.use();
@@ -101,14 +107,14 @@ export default function PineEditor() {
     return `${result.plots.length} plots · ${result.markers.length} marcadores · ${result.boxes.length} cajas · ${result.hlines.length} niveles · ${result.durationMs} ms`;
   }, [result]);
 
-  const tb = 'flex items-center gap-1 rounded px-2 py-1 text-xs hover:bg-[var(--hover)] disabled:opacity-40';
+  const tb = 'flex items-center gap-1 rounded-md px-2 py-1 text-[12px] text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--text)] disabled:opacity-40';
 
   return (
     <section className="relative flex shrink-0 flex-col border-t border-[var(--border)] bg-[var(--panel)] text-[var(--text)]" style={{ height: ui.editorHeight }}>
       <div onMouseDown={startResize} className="absolute -top-1 left-0 right-0 z-10 h-2 cursor-row-resize" />
       <div className="flex h-9 shrink-0 items-center gap-1 border-b border-[var(--border)] px-2">
-        <CodeXml className="h-4 w-4 text-[#2962ff]" />
-        <span className="mr-2 text-xs font-semibold">Pine Editor</span>
+        <CodeXml className="h-4 w-4 text-[var(--accent)]" />
+        <span className="mr-2 text-xs font-medium">Pine Editor</span>
         <Popover
           className="w-64 py-1"
           trigger={() => (
@@ -121,7 +127,7 @@ export default function PineEditor() {
           {(close) => (
             <div className="max-h-72 overflow-y-auto">
               {scripts.map((s) => (
-                <button key={s.id} onClick={() => { select(s.id); close(); }} className={`flex w-full justify-between px-3 py-1.5 text-left text-xs hover:bg-[var(--hover)] ${s.id === activeId ? 'text-[#2962ff]' : ''}`}>
+                <button key={s.id} onClick={() => { select(s.id); close(); }} className={`flex w-full justify-between px-3 py-1.5 text-left text-xs hover:bg-[var(--hover)] ${s.id === activeId ? 'text-[#3b82f6]' : ''}`}>
                   {s.name}
                   {s.template && <span className="text-[10px] text-[var(--muted)]">plantilla</span>}
                 </button>
@@ -141,12 +147,12 @@ export default function PineEditor() {
         <Sparkles className="h-3.5 w-3.5 text-[#ff9800]" />
         <span className="text-[11px] text-[var(--muted)]">Plantillas:</span>
         {TEMPLATE_SCRIPTS.map((t, i) => (
-          <button key={t.id} className={`${tb} border border-[var(--border)]`} onClick={() => loadTemplate(t.id)} title={`Cargar "${t.name}" y añadirla al gráfico`}>
-            {i + 1}. {['Doble EMA', 'Rango 6h', 'RSI'][i]}
+          <button key={t.id} className={tb} onClick={() => loadTemplate(t.id)} title={`Cargar "${t.name}" y añadirla al gráfico`}>
+            {['Doble EMA', 'Rango 6h', 'RSI'][i]}
           </button>
         ))}
         <div className="flex-1" />
-        <button className={`${tb} ${showDocs ? 'text-[#2962ff]' : ''}`} onClick={() => setShowDocs((v) => !v)}><BookOpen className="h-3.5 w-3.5" /> API</button>
+        <button className={`${tb} ${showDocs ? 'text-[#3b82f6]' : ''}`} onClick={() => setShowDocs((v) => !v)}><BookOpen className="h-3.5 w-3.5" /> API</button>
         <button className={tb} onClick={() => uiStore.set({ ...ui, editorOpen: false })} title="Cerrar"><X className="h-4 w-4" /></button>
       </div>
       {script ? (

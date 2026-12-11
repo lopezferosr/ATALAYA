@@ -6,7 +6,8 @@ import type { ChartRefs } from '@/components/chart/chartRefs';
 import type { Candle, PaneState, ScriptResult } from '@/types';
 import { scriptRunner } from '@/services/scriptRunner';
 import { scriptsStore } from './stores';
-import { indicatorResultsStore } from './ephemeral';
+import { indicatorResultsStore, replayStore } from './ephemeral';
+import { evaluateIndicatorAlerts } from './alerts';
 import { toLineStyle } from '@/utils/chartOptions';
 import { hexToRgba } from '@/utils/format';
 import type { TimeBox } from '@/components/chart/primitives/BoxesPrimitive';
@@ -86,6 +87,7 @@ export function useIndicatorEngine(
         for (const k of Object.keys(out)) next[k] = out[k].result;
         return next;
       });
+      if (replayStore.get()[pane.id]?.mode !== 'active') evaluateIndicatorAlerts(pane.id, pane.symbol, pane.timeframe, out);
     } finally {
       running.current = false;
       if (pending.current && id === runId.current) {

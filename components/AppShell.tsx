@@ -9,6 +9,8 @@ import ChartGrid from './chart/ChartGrid';
 import PineEditor from './pine/PineEditor';
 import RightPanel from './panels/RightPanel';
 import SettingsModal from './settings/SettingsModal';
+import AlertEngine from './alerts/AlertEngine';
+import Toasts from './alerts/Toasts';
 
 export default function AppShell() {
   const settings = settingsStore.use();
@@ -19,14 +21,20 @@ export default function AppShell() {
   // Liberar el worker de scripts al cerrar la app
   useEffect(() => () => scriptRunner.dispose(), []);
 
+  // La interfaz adopta el color del lienzo para un aspecto continuo y minimalista
   useEffect(() => {
-    document.documentElement.dataset.theme = settings.uiTheme;
-  }, [settings.uiTheme]);
+    const root = document.documentElement;
+    root.dataset.theme = settings.uiTheme;
+    const bg = settings.bgMode === 'solid' ? settings.bgColor : settings.bgTopColor;
+    root.style.setProperty('--bg', bg);
+    root.style.setProperty('--panel', bg);
+    root.style.setProperty('--border', settings.scaleBorderColor);
+  }, [settings.uiTheme, settings.bgMode, settings.bgColor, settings.bgTopColor, settings.scaleBorderColor]);
 
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-[var(--bg)] text-[var(--text)]">
       <TopBar onOpenSettings={() => setSettingsOpen(true)} />
-      <div className="flex min-h-0 flex-1">
+      <div className="relative flex min-h-0 flex-1">
         <DrawingToolbar />
         <main className="flex min-w-0 flex-1 flex-col">
           <div className="min-h-0 flex-1">
@@ -37,6 +45,8 @@ export default function AppShell() {
         <RightPanel />
       </div>
       {settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} />}
+      <AlertEngine />
+      <Toasts />
     </div>
   );
 }

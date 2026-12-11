@@ -2,7 +2,7 @@
 import { useEffect, useRef } from 'react';
 import type { RefObject } from 'react';
 import type { ChartRefs } from '@/components/chart/chartRefs';
-import { hitTest } from '@/components/chart/primitives/drawingGeometry';
+import { hitTest, setHitSlop } from '@/components/chart/primitives/drawingGeometry';
 import type { HitPart } from '@/components/chart/primitives/drawingGeometry';
 import type { Drawing, DrawingPoint } from '@/types';
 import { drawingsStore, drawingUiStore } from './stores';
@@ -35,6 +35,7 @@ export function useDrawingInteraction({ containerRef, refs, symbol, paneId, onAc
     if (!el) return;
 
     let creating: { drawing: Drawing; downX: number; downY: number; clicks: number } | null = null;
+    let touchMode = false;
     let dragging: { id: string; part: HitPart; startL: number; startP: number; orig: Drawing } | null = null;
 
     const getDrawings = () => drawingsStore.get()[symbolRef.current] ?? [];
@@ -153,7 +154,7 @@ export function useDrawingInteraction({ containerRef, refs, symbol, paneId, onAc
           id: uid('d_'),
           type: tool,
           points: [hit.pt, { ...hit.pt }],
-          color: tool === 'ruler' ? '#2962ff' : ui.color,
+          color: tool === 'ruler' ? '#3b82f6' : ui.color,
           fillColor: hexToRgba(ui.color, 0.15),
           lineWidth: 2,
         };
@@ -271,7 +272,7 @@ export function useDrawingInteraction({ containerRef, refs, symbol, paneId, onAc
         dragging = null;
         return;
       }
-      if (creating && creating.drawing.type !== 'long' && creating.drawing.type !== 'short') {
+      if (creating && (touchMode || (creating.drawing.type !== 'long' && creating.drawing.type !== 'short'))) {
         const { x, y } = local(e);
         // arrastrar para dibujar
         if (Math.hypot(x - creating.downX, y - creating.downY) > 6) commit(creating.drawing);
@@ -298,6 +299,42 @@ export function useDrawingInteraction({ containerRef, refs, symbol, paneId, onAc
       }
     };
 
+    // ── Táctil: arrastrar para dibujar, tocar dos veces para dos puntos, arrastrar para mover ──
+    const fake = (t: Touch, ev: TouchEvent) =>
+      ({
+        button: 0,
+        clientX: t.clientX,
+        clientY: t.clientY,
+        target: ev.target,
+        stopPropagation: () => ev.stopPropagation(),
+        preventDefault: () => ev.preventDefault(),
+      }) as unknown as MouseEvent;
+    const onTouchStart = (ev: TouchEvent) => {
+      if (ev.touches.length !== 1) return; // dos dedos: zoom del gráfico
+      touchMode = true;
+      setHitSlop(10);
+      onDown(fake(ev.touches[0], ev));
+    };
+    const onTouchMove = (ev: TouchEvent) => {
+      if (!creating && !dragging) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      onMove(fake(ev.touches[0], ev));
+    };
+    const onTouchEnd = (ev: TouchEvent) => {
+      const t = ev.changedTouches[0];
+      if (t) onUp(fake(t, ev));
+    };
+    const onMouseFirst = () => {
+      if (touchMode) {
+        touchMode = false;
+        setHitSlop(0);
+      }
+    };
+    el.addEventListener('touchstart', onTouchStart, { capture: true, passive: false });
+    el.addEventListener('touchmove', onTouchMove, { capture: true, passive: false });
+    el.addEventListener('touchend', onTouchEnd, true);
+    el.addEventListener('mousemove', onMouseFirst);
     el.addEventListener('mousedown', onDown, true);
     el.addEventListener('mousemove', onMove);
     window.addEventListener('mouseup', onUp);
@@ -315,6 +352,10 @@ export function useDrawingInteraction({ containerRef, refs, symbol, paneId, onAc
     refresh();
 
     return () => {
+      el.removeEventListener('touchstart', onTouchStart, true);
+      el.removeEventListener('touchmove', onTouchMove, true);
+      el.removeEventListener('touchend', onTouchEnd, true);
+      el.removeEventListener('mousemove', onMouseFirst);
       el.removeEventListener('mousedown', onDown, true);
       el.removeEventListener('mousemove', onMove);
       window.removeEventListener('mouseup', onUp);

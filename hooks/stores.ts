@@ -1,13 +1,21 @@
 'use client';
 import { createPersistentStore } from '@/utils/persistentStore';
-import { DEFAULT_LAYOUT, DEFAULT_SETTINGS, DEFAULT_SIMULATOR } from '@/utils/defaults';
+import { DEFAULT_LAYOUT, DEFAULT_SETTINGS, DEFAULT_SIMULATOR, THEME_PRESETS } from '@/utils/defaults';
 import { SYMBOL_REGISTRY } from '@/config/symbols';
 import { TEMPLATE_SCRIPTS } from '@/utils/scriptTemplates';
 import type {
-  ChartSettings, Drawing, DrawingTool, LayoutState, SimulatorState, SymbolInfo, UserScript,
+  ChartSettings, Drawing, DrawingTool, LayoutState, SimulatorState, SymbolInfo, Timeframe, UserScript,
 } from '@/types';
 
-export const settingsStore = createPersistentStore<ChartSettings>('atalaya:settings', DEFAULT_SETTINGS);
+export const settingsStore = createPersistentStore<ChartSettings>('atalaya:settings', DEFAULT_SETTINGS, (stored, d) => {
+  const s = { ...d, ...(stored as Partial<ChartSettings>) };
+  // Ajustes de la versión anterior con el tema oscuro por defecto sin tocar → tema Minimal
+  if ((stored as Partial<ChartSettings>)?.designVersion !== 2) {
+    s.designVersion = 2;
+    if (s.bgColor === '#131722' && s.bgMode === 'solid') Object.assign(s, THEME_PRESETS.minimal.values);
+  }
+  return s;
+});
 
 export const layoutStore = createPersistentStore<LayoutState>('atalaya:layout', DEFAULT_LAYOUT, (stored, d) => {
   const s = stored as Partial<LayoutState>;
@@ -48,20 +56,22 @@ export const drawingUiStore = createPersistentStore<DrawingUiState>('atalaya:dra
   magnet: false,
   locked: false,
   hidden: false,
-  color: '#2962ff',
+  color: '#3b82f6',
 });
 
 export interface UiState {
   rightPanelOpen: boolean;
-  rightTab: 'watchlist' | 'simulator';
+  rightTab: 'watchlist' | 'simulator' | 'alerts';
   editorOpen: boolean;
   editorHeight: number;
   activeScriptId: string | null;
+  favoriteTimeframes: Timeframe[];
 }
 export const uiStore = createPersistentStore<UiState>('atalaya:ui', {
-  rightPanelOpen: true,
+  rightPanelOpen: typeof window === 'undefined' || window.innerWidth >= 900,
   rightTab: 'watchlist',
   editorOpen: false,
   editorHeight: 300,
   activeScriptId: null,
+  favoriteTimeframes: ['1m', '5m', '15m', '1h', '4h', '1D'],
 });

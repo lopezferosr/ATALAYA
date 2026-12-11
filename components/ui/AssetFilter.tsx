@@ -16,7 +16,7 @@ export default function AssetFilter({ value, onChange }: { value: AssetFilterVal
         <button
           key={o.id}
           onClick={() => onChange(o.id)}
-          className={`rounded-full px-2.5 py-0.5 text-[11px] ${value === o.id ? 'bg-[#2962ff] text-white' : 'bg-[var(--hover)] text-[var(--muted)] hover:text-[var(--text)]'}`}
+          className={`rounded-full px-2.5 py-0.5 text-[11px] ${value === o.id ? 'bg-[#3b82f6] text-white' : 'bg-[var(--hover)] text-[var(--muted)] hover:text-[var(--text)]'}`}
         >
           {o.label}
         </button>

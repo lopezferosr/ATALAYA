@@ -13,14 +13,15 @@ npm run build    # compilación de producción (sin errores de tipos ni lint)
 | Módulo | Dónde |
 | --- | --- |
 | Gráfico (velas, velas huecas, barras OHLC, línea, área), paneles inferiores, cuenta atrás de cierre | `components/chart/ChartPane.tsx`, `components/chart/primitives/` |
-| Ajustes visuales con pestañas + 4 temas rápidos (Dark, AMOLED, Light, Midnight Blue) | `components/settings/SettingsModal.tsx` |
-| Pine Editor (JS en Web Worker aislado, timeout 2,5 s, 3 plantillas) | `components/pine/`, `services/scriptRunner.ts`, `services/scriptWorkerSource.ts`, `utils/scriptTemplates.ts` |
+| Ajustes visuales con pestañas + 5 temas rápidos (Minimal por defecto, Dark, AMOLED, Light, Midnight Blue) | `components/settings/SettingsModal.tsx` |
+| Pine Editor con CodeMirror 6 (resaltado, autocompletado de la API y `ta.*`), JS en Web Worker aislado, timeout 2,5 s, 3 plantillas | `components/pine/`, `services/scriptRunner.ts`, `services/scriptWorkerSource.ts`, `utils/scriptTemplates.ts` |
 | Leyenda de indicadores (ojo / engranaje / papelera) | `components/chart/ChartLegend.tsx` |
-| Dibujo: tendencia, rayo, horizontal, rectángulo, Fibonacci, largo/corto con R:R, regla, imán, candado, limpiar | `components/layout/DrawingToolbar.tsx`, `hooks/useDrawingInteraction.ts`, `components/chart/primitives/drawingGeometry.ts` |
+| Dibujo con ratón o táctil (móvil/tablet): tendencia, rayo, horizontal, rectángulo, Fibonacci, largo/corto con R:R, regla, imán, candado, limpiar | `components/layout/DrawingToolbar.tsx`, `hooks/useDrawingInteraction.ts`, `components/chart/primitives/drawingGeometry.ts` |
 | Multigráfico 1 / 2V / 2H / 4 con sincronización de crosshair y símbolo | `components/chart/ChartGrid.tsx`, `utils/crosshairBus.ts` |
 | Replay de barras | `components/chart/ReplayBar.tsx` |
 | Datos: Binance REST+WS (cripto) · `/api/market` con Twelve Data o Yahoo (Forex/metales) · generador de respaldo | `config/symbols.ts`, `services/marketData.ts`, `app/api/market/route.ts`, `services/marketServer.ts` |
 | Watchlist y simulador de riesgo con registro de operaciones | `components/panels/` |
+| Alertas de precio y de indicador (cruces de series, de un valor o señales BUY/SELL del script), con aviso, sonido y notificación del navegador | `hooks/alerts.ts`, `components/alerts/`, `components/panels/AlertsPanel.tsx` |
 
 Todo se guarda en `localStorage` (claves `atalaya:*`): ajustes, layout, indicadores por gráfico, scripts, dibujos (por símbolo), símbolos personalizados, watchlist y simulador.
 
@@ -50,17 +51,20 @@ Registro de símbolos en `config/symbols.ts`:
 - **CRYPTO** (BTCUSDT, ETHUSDT, SOLUSDT, BNBUSDT, XRPUSDT) → Binance directo desde el navegador: 1000 velas por `GET /api/v3/klines` y WebSocket público `wss://stream.binance.com:9443/ws/<symbol>@kline_<interval>` (6h → `6h` nativo). Watchlist con `@miniTicker`.
 - **FOREX & METALS** (XAUUSD, XAGUSD, EURUSD, GBPUSD, USDJPY, NAS100) → `GET /api/market` (`app/api/market/route.ts` + `services/marketServer.ts`):
   - **Con API key de Twelve Data** (Configuración → Proveedores de Datos, enviada en el header `x-twelvedata-key`; o `TWELVEDATA_API_KEY` en `.env.local`): `time_series` con XAU/USD, EUR/USD… 3m, 6h y 12h se construyen agregando 1m, 1h y 4h por tiempo UTC (6h = 00-06, 06-12, 12-18, 18-24). Precio en vivo por sondeo de `/price` (intervalo configurable, 10 s por defecto) con caché compartida en el servidor.
-  - **Sin API key** (o si Twelve Data falla o se agotan los créditos): Yahoo Finance chart v8 (XAUUSD → `GC=F`, XAGUSD → `SI=F`, EURUSD → `EURUSD=X`, USDJPY → `JPY=X`, NAS100 → `^NDX`) más un simulador ligero de ticks (1/s) que oscila alrededor del último precio real y converge a él. Con el mercado cerrado no se simula nada.
+  - **Sin API key, oro y plata spot**: precio spot real del feed público de Swissquote (`forex-data-feed.swissquote.com`, media de bid/ask), con respaldo en `api.gold-api.com`. El historial son las velas de los futuros (`GC=F`, `SI=F`) desplazadas por la base spot − futuro, para que gráfico y precio vivo cuadren. El indicador muestra «XAUUSD Live · Spot».
+  - **Sin API key, resto** (o si Twelve Data falla o se agotan los créditos): Yahoo Finance chart v8 (XAUUSD → `GC=F`, XAGUSD → `SI=F`, EURUSD → `EURUSD=X`, USDJPY → `JPY=X`, NAS100 → `^NDX`) más un simulador ligero de ticks (1/s) que oscila alrededor del último precio real y converge a él. Con el mercado cerrado no se simula nada.
   - Si todo falla, el gráfico usa el generador sintético y lo avisa.
 - Indicador de conexión en la barra superior: «Binance Live», «XAUUSD Live · Twelve Data», «XAUUSD Live · Yahoo Feed», «mercado cerrado» o «Datos sintéticos».
 - La watchlist de Forex usa Yahoo por defecto aunque haya API key, para no gastar créditos de Twelve Data (desactivable en Ajustes).
 
-Nota: el oro de Yahoo es el futuro `GC=F` (COMEX), que cotiza unos dólares por encima del spot. Para spot exacto usa Twelve Data.
+Nota: las velas históricas del oro sin key son las del futuro ajustadas por la base actual, así que su forma es la del futuro; el último precio sí es spot. Para historial spot exacto usa Twelve Data.
 
-Para pruebas sin red, `YAHOO_CHART_BASE_URL` y `TWELVEDATA_BASE_URL` permiten apuntar el endpoint a un servidor simulado.
+Para pruebas sin red, `YAHOO_CHART_BASE_URL`, `TWELVEDATA_BASE_URL`, `SWISSQUOTE_BASE_URL` y `GOLDAPI_BASE_URL` permiten apuntar el endpoint a un servidor simulado.
 
 ## Atajos
 
+- **Clic en la escala de precios** (o toque en móvil) o `Alt + R`: restablecer el gráfico (autoescala + vista por defecto de las últimas velas)
+- `Alt + A` sobre el gráfico: crear alerta al precio del cursor
 - `Esc`: cancelar dibujo / volver al cursor · `Supr`/`Retroceso`: borrar dibujo seleccionado
 - `Ctrl/Cmd + S` en el editor: guardar
 - Arrastra el borde superior del Pine Editor para cambiar su altura

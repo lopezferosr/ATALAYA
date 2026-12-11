@@ -6,12 +6,14 @@ import type { Candle, Timeframe } from '@/types';
 import { TF_SECONDS } from '@/utils/timeframes';
 import { aggregateCandles } from '@/utils/candles';
 
-export type FeedProvider = 'twelvedata' | 'yahoo';
+export type FeedProvider = 'twelvedata' | 'yahoo' | 'spot';
 
 export interface HistoryResponse {
   provider: FeedProvider;
   symbol: string;
   candles: Candle[];
+  /** origen del precio spot (Swissquote / gold-api.com) */
+  source?: string;
   warning?: string;
 }
 
@@ -22,6 +24,7 @@ export interface PriceResponse {
   prevClose: number | null;
   marketOpen: boolean;
   time: number;
+  source?: string;
   warning?: string;
 }
 
@@ -176,4 +179,61 @@ export async function yfPrice(yfSymbol: string) {
       marketOpen: Date.now() / 1000 - t < 15 * 60,
     };
   });
+}
+
+// ─── Spot real de metales sin API key ───────────────────────────────
+// Precio: feed público de Swissquote (bid/ask del spot XAU/USD), con gold-api.com
+// de respaldo. Historial: futuros de Yahoo (GC=F / SI=F) desplazados por la
+// diferencia actual spot − futuro (base), para que velas y precio vivo casen.
+const SQ = process.env.SWISSQUOTE_BASE_URL || 'https://forex-data-feed.swissquote.com/public-quotes/bboquotes/instrument';
+const GA = process.env.GOLDAPI_BASE_URL || 'https://api.gold-api.com/price';
+
+interface SqPlatform { ts?: number; spreadProfilePrices?: { bid?: number; ask?: number }[] }
+
+export async function spotPrice(sqPair: string, gaCode: string): Promise<{ price: number; source: string; ts: number }> {
+  return cached(`spot:${sqPair}`, 3_000, async () => {
+    try {
+      const res = await fetch(`${SQ}/${sqPair}`, { cache: 'no-store', headers: { 'User-Agent': 'Mozilla/5.0 (compatible; Atalaya/1.0)' } });
+      if (!res.ok) throw new Error(`Swissquote ${res.status}`);
+      const data = (await res.json()) as SqPlatform[];
+      for (const p of Array.isArray(data) ? data : []) {
+        const q = p.spreadProfilePrices?.find((x) => typeof x.bid === 'number' && typeof x.ask === 'number');
+        if (q) return { price: (q.bid! + q.ask!) / 2, source: 'Swissquote', ts: Math.floor((p.ts ?? Date.now()) / 1000) };
+      }
+      throw new Error('Swissquote: sin cotización');
+    } catch {
+      const res = await fetch(`${GA}/${gaCode}`, { cache: 'no-store' });
+      if (!res.ok) throw new Error(`gold-api ${res.status}`);
+      const j = (await res.json()) as { price?: number; updatedAt?: string };
+      if (typeof j.price !== 'number') throw new Error('gold-api: sin precio');
+      return { price: j.price, source: 'gold-api.com', ts: j.updatedAt ? Math.floor(Date.parse(j.updatedAt) / 1000) : Math.floor(Date.now() / 1000) };
+    }
+  });
+}
+
+/** Base spot − futuro (se recalcula cada minuto) */
+async function spotBasis(yfSymbol: string, sqPair: string, gaCode: string): Promise<{ basis: number; source: string }> {
+  return cached(`basis:${yfSymbol}:${sqPair}`, 60_000, async () => {
+    const [spot, fut] = await Promise.all([spotPrice(sqPair, gaCode), yfPrice(yfSymbol)]);
+    return { basis: spot.price - fut.price, source: spot.source };
+  });
+}
+
+export async function spotHistory(yfSymbol: string, sqPair: string, gaCode: string, tf: Timeframe, limit: number) {
+  const [candles, b] = await Promise.all([yfHistory(yfSymbol, tf, limit), spotBasis(yfSymbol, sqPair, gaCode)]);
+  return {
+    candles: candles.map((c) => ({ ...c, open: c.open + b.basis, high: c.high + b.basis, low: c.low + b.basis, close: c.close + b.basis })),
+    source: b.source,
+  };
+}
+
+export async function spotLive(yfSymbol: string, sqPair: string, gaCode: string) {
+  const [spot, fut, b] = await Promise.all([spotPrice(sqPair, gaCode), yfPrice(yfSymbol).catch(() => null), spotBasis(yfSymbol, sqPair, gaCode).catch(() => null)]);
+  const now = Date.now() / 1000;
+  return {
+    price: spot.price,
+    prevClose: fut?.prevClose != null && b ? fut.prevClose + b.basis : null,
+    marketOpen: now - spot.ts < 15 * 60,
+    source: spot.source,
+  };
 }
