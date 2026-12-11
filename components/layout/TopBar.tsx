@@ -2,13 +2,15 @@
 import type { ComponentType, ReactNode } from 'react';
 import {
   ChartCandlestick, ChartBar, ChartLine, ChartArea, CandlestickChart, Square, Columns2, Rows2, LayoutGrid,
-  Crosshair, Link2, History, Settings, PanelRightClose, PanelRightOpen, CodeXml, ChevronDown, Telescope, Bell, FunctionSquare, FlaskConical, NotebookPen,
+  Crosshair, Link2, History, Settings, PanelRightClose, PanelRightOpen, CodeXml, ChevronDown, Telescope, Bell, FunctionSquare,
 } from 'lucide-react';
+import { FlaskConical, NotebookPen } from 'lucide-react';
 import type { ChartType, LayoutMode } from '@/types';
 import { layoutStore, settingsStore, uiStore, scriptsStore } from '@/hooks/stores';
 import { alertsStore } from '@/hooks/alerts';
 import { updatePane, addIndicator } from '@/hooks/layoutActions';
-import { replayStore, setReplay, REPLAY_OFF, modalStore } from '@/hooks/ephemeral';
+import { replayStore, setReplay, REPLAY_OFF } from '@/hooks/ephemeral';
+import { modalStore } from '@/hooks/ephemeral';
 import SymbolSearch from './SymbolSearch';
 import FeedIndicator from './FeedIndicator';
 import TimeframePicker from './TimeframePicker';
