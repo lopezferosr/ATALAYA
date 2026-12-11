@@ -125,7 +125,7 @@ export default function AlertsPanel() {
               <span className={label}>Precio</span>
               <input className={`${field} font-mono`} value={pPrice} placeholder={prices[pSymbol] ? String(Number(prices[pSymbol].toFixed(symbols.find((x) => x.symbol === pSymbol)?.precision ?? 2))) : 'p. ej. 2700'} onChange={(e) => setPPrice(e.target.value)} />
             </label>
-            <p className="text-[11px] text-[var(--muted)]">Atajo: <kbd className="rounded bg-[var(--hover)] px-1">Alt</kbd>+<kbd className="rounded bg-[var(--hover)] px-1">A</kbd> sobre el gráfico crea una alerta al precio del cursor.</p>
+            <p className="text-[11px] text-[var(--muted)] [@media(pointer:coarse)]:hidden">Atajo: <kbd className="rounded bg-[var(--hover)] px-1">Alt</kbd>+<kbd className="rounded bg-[var(--hover)] px-1">A</kbd> sobre el gráfico crea una alerta al precio del cursor.</p>
           </>
         ) : pane.indicators.length === 0 ? (
           <p className="text-[var(--muted)]">Añade un indicador al gráfico activo ({pane.symbol} {pane.timeframe}) para crear alertas sobre él.</p>

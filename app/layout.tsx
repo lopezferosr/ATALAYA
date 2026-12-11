@@ -20,7 +20,7 @@ export const viewport: Viewport = {
   // en Android el teclado encoge la página en vez de tapar los campos
   interactiveWidget: 'resizes-content',
   themeColor: '#0e1014',
-  colorScheme: 'dark light',
+  colorScheme: 'dark',
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
@@ -28,6 +28,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="es" data-theme="dark">
       <body className="antialiased">
         {children}
+        <div aria-hidden className="edge-tint edge-tint-top" />
+        <div aria-hidden className="edge-tint edge-tint-bottom" />
         <PwaManager />
       </body>
     </html>

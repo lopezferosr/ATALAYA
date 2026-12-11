@@ -84,6 +84,10 @@ textarea {
   outline: none;
 }
 
+html {
+  background: var(--bg);
+}
+
 /* App instalada (pantalla completa): respetar notch, barra de estado y gesto de inicio */
 body {
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
@@ -134,5 +138,31 @@ select,
   scrollbar-width: none;
   &::-webkit-scrollbar {
     display: none;
+  }
+}
+
+/* Safari de iOS 26 colorea la zona de la hora (y la barra inferior) con el fondo de un elemento fijo
+   pegado al borde; si no lo hay, pone un difuminado que se ve como una sombra sobre la cabecera.
+   Estas franjas fijas, del mismo color que la barra, le dan un color sólido. */
+.edge-tint {
+  display: none;
+}
+@media (pointer: coarse) {
+  .edge-tint {
+    display: block;
+    position: fixed;
+    left: 0;
+    right: 0;
+    z-index: 45;
+    pointer-events: none;
+    background: var(--panel);
+  }
+  .edge-tint-top {
+    top: 0;
+    height: max(env(safe-area-inset-top), 12px);
+  }
+  .edge-tint-bottom {
+    bottom: 0;
+    height: env(safe-area-inset-bottom);
   }
 }
