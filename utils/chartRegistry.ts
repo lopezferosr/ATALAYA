@@ -7,6 +7,7 @@ interface Entry {
   candles: () => Candle[];
   symbol: () => string;
   timeframe: () => Timeframe;
+  precision?: () => number;
 }
 
 const charts = new Map<string, Entry>();

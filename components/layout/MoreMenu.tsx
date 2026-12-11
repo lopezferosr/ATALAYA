@@ -3,7 +3,7 @@ import { useState } from 'react';
 import type { ComponentType, ReactNode } from 'react';
 import {
   Bell, CalendarDays, ChevronLeft, CodeXml, Download, Ellipsis, FlaskConical, History, LayoutGrid, LayoutTemplate,
-  List, NotebookPen, Radio, Scale, Settings,
+  List, NotebookPen, Radio, Scale, Settings, Share2, CircleHelp,
 } from 'lucide-react';
 import { layoutStore, settingsStore, uiStore, type UiState } from '@/hooks/stores';
 import { alertsStore } from '@/hooks/alerts';
@@ -13,6 +13,8 @@ import { usePhone } from '@/hooks/useMedia';
 import Popover from '@/components/ui/Popover';
 import { TemplatesBody } from './TemplatesMenu';
 import { CHART_TYPES, LayoutBody } from './TopBar';
+import Link from 'next/link';
+import { LEGAL_LINKS } from '@/config/legal';
 
 type Icon = ComponentType<{ className?: string }>;
 
@@ -116,6 +118,7 @@ function Body({ close, onOpenSettings }: { close: () => void; onOpenSettings: ()
       )}
       <Section title="Herramientas">
         <div className="grid grid-cols-4 gap-2">
+          <Tile icon={Share2} label="Compartir" onClick={run(() => modalStore.set('share'))} />
           <Tile
             icon={History}
             label="Replay"
@@ -132,8 +135,15 @@ function Body({ close, onOpenSettings }: { close: () => void; onOpenSettings: ()
           {!pwa.standalone && (pwa.canPrompt || pwa.ios) && (
             <Tile icon={Download} label="Instalar" onClick={run(() => (pwa.canPrompt ? void promptInstall() : openInstallHelp()))} />
           )}
+          <Tile icon={CircleHelp} label="Tutorial" onClick={run(() => modalStore.set('tour'))} />
         </div>
       </Section>
+      <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 border-t border-[var(--border)] px-3 py-3 text-[11px] text-[var(--muted)]">
+        <Link href="/?inicio" onClick={close}>Inicio</Link>
+        {LEGAL_LINKS.map((l) => (
+          <Link key={l.href} href={l.href} onClick={close}>{l.label}</Link>
+        ))}
+      </div>
     </div>
   );
 }

@@ -3,10 +3,10 @@
  * - /_next/static, iconos y fuentes: caché primero (los nombres llevan hash, no caducan).
  * - /api/*, Binance y cualquier otro origen: no se tocan (los datos de mercado siempre en vivo).
  */
-const VERSION = 'v1';
+const VERSION = 'v2';
 const SHELL = `atalaya-shell-${VERSION}`;
 const STATIC = `atalaya-static-${VERSION}`;
-const PRECACHE = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'];
+const PRECACHE = ['/app', '/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -75,11 +75,13 @@ self.addEventListener('fetch', (event) => {
           const res = preload || (await fetch(req));
           if (res.ok) {
             const copy = res.clone();
-            caches.open(SHELL).then((c) => c.put('/', copy));
+            // cada página (inicio, app, directos…) guarda su propia copia
+            caches.open(SHELL).then((c) => c.put(url.pathname, copy));
           }
           return res;
         } catch {
-          const cached = (await caches.match(req)) || (await caches.match('/'));
+          const cached =
+            (await caches.match(url.pathname)) || (await caches.match(req)) || (await caches.match('/app')) || (await caches.match('/'));
           return cached || new Response('Sin conexión', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
         }
       })(),

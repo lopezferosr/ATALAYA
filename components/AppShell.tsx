@@ -17,10 +17,13 @@ import Toasts from './alerts/Toasts';
 import dynamic from 'next/dynamic';
 import { modalStore } from '@/hooks/ephemeral';
 import LiveStudio from './live/LiveStudio';
+import { onboardingStore } from '@/hooks/onboarding';
 
 // Ventanas pesadas: se descargan sólo al abrirlas
 const BacktestModal = dynamic(() => import('./backtest/BacktestModal'), { ssr: false });
 const JournalModal = dynamic(() => import('./journal/JournalModal'), { ssr: false });
+const ShareModal = dynamic(() => import('./share/ShareModal'), { ssr: false });
+const WelcomeTour = dynamic(() => import('./onboarding/WelcomeTour'), { ssr: false });
 
 export default function AppShell() {
   const settings = settingsStore.use();
@@ -38,6 +41,15 @@ export default function AppShell() {
   useEffect(() => {
     const u = uiStore.get();
     if (matches(COMPACT_QUERY) && (u.rightPanelOpen || u.editorOpen)) uiStore.set({ ...u, rightPanelOpen: false, editorOpen: false });
+  }, []);
+
+  // Tutorial de bienvenida la primera vez (cuando el gráfico ya está a la vista)
+  useEffect(() => {
+    if (onboardingStore.get().seen) return;
+    const t = setTimeout(() => {
+      if (!onboardingStore.get().seen && modalStore.get() === null) modalStore.set('tour');
+    }, 900);
+    return () => clearTimeout(t);
   }, []);
 
   // La interfaz adopta el color del lienzo para un aspecto continuo y minimalista
@@ -70,6 +82,8 @@ export default function AppShell() {
       {settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} />}
       {modal === 'backtest' && <BacktestModal onClose={closeModal} />}
       {modal === 'journal' && <JournalModal onClose={closeModal} />}
+      {modal === 'share' && <ShareModal />}
+      {modal === 'tour' && <WelcomeTour />}
       <LiveStudio />
       <AlertEngine />
       <Toasts />

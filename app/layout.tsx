@@ -1,10 +1,20 @@
 import type { Metadata, Viewport } from 'next';
 import PwaManager from '@/components/pwa/PwaManager';
+import { BRAND, SITE_URL } from '@/config/brand';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Atalaya · Análisis técnico',
-  description: 'Plataforma personal de análisis técnico estilo TradingView',
+  metadataBase: new URL(SITE_URL),
+  title: 'Atalaya · Análisis técnico gratis',
+  description: BRAND.description,
+  openGraph: {
+    type: 'website',
+    locale: 'es_ES',
+    siteName: 'Atalaya',
+    title: 'Atalaya · Análisis técnico gratis',
+    description: BRAND.description,
+  },
+  twitter: { card: 'summary_large_image', title: 'Atalaya · Análisis técnico gratis', description: BRAND.description },
   applicationName: 'Atalaya',
   appleWebApp: { capable: true, title: 'Atalaya', statusBarStyle: 'black-translucent' },
   formatDetection: { telephone: false },

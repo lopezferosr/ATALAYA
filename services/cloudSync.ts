@@ -381,7 +381,7 @@ export function humanError(msg: string): string {
   return msg;
 }
 
-const redirect = () => `${window.location.origin}/`;
+const redirect = () => `${window.location.origin}/app`;
 
 export async function signIn(email: string, password: string): Promise<string | null> {
   const sb = supabase();

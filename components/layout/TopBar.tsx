@@ -3,7 +3,7 @@ import AccountButton from '@/components/account/AccountButton';
 import type { ComponentType, ReactNode } from 'react';
 import {
   ChartCandlestick, ChartBar, ChartLine, ChartArea, CandlestickChart, Square, Columns2, Rows2, LayoutGrid,
-  Crosshair, Link2, History, Settings, PanelRightClose, PanelRightOpen, CodeXml, ChevronDown, Telescope, Bell,
+  Crosshair, Link2, History, Settings, PanelRightClose, PanelRightOpen, CodeXml, ChevronDown, Bell, Share2, CircleHelp,
 } from 'lucide-react';
 import { FlaskConical, NotebookPen, Radio } from 'lucide-react';
 import type { ChartType, LayoutMode } from '@/types';
@@ -21,6 +21,8 @@ import Popover from '@/components/ui/Popover';
 import InstallButton from '@/components/pwa/InstallButton';
 import { useCompact } from '@/hooks/useMedia';
 import MoreMenu from './MoreMenu';
+import { LogoMark } from '@/components/brand/Logo';
+import Link from 'next/link';
 
 type Icon = ComponentType<{ className?: string }>;
 export const CHART_TYPES: { id: ChartType; label: string; icon: Icon }[] = [
@@ -86,9 +88,9 @@ export default function TopBar({ onOpenSettings }: { onOpenSettings: () => void 
 
   return (
     <header className="flex h-10 shrink-0 items-center gap-0 sm:gap-0.5 border-b border-[var(--border)] bg-[var(--panel)] px-1.5 text-[var(--text)]">
-      <div className="hidden h-8 w-8 items-center justify-center sm:flex" title="Atalaya">
-        <Telescope className="h-[18px] w-[18px] text-[var(--accent)]" />
-      </div>
+      <Link href="/?inicio" className="hidden h-8 w-8 items-center justify-center rounded-md text-[var(--text)] hover:bg-[var(--hover)] sm:flex" title="Atalaya · página de inicio">
+        <LogoMark size={18} />
+      </Link>
       <SymbolSearch value={pane.symbol} onSelect={(s) => updatePane(layout.activePane, { symbol: s })} />
       <Gap />
       <TimeframePicker value={pane.timeframe} onChange={(tf) => updatePane(layout.activePane, { timeframe: tf })} />
@@ -139,6 +141,10 @@ export default function TopBar({ onOpenSettings }: { onOpenSettings: () => void 
         <Radio className="h-4 w-4" />
       </button>
 
+      <button className={iconBtn(modal === 'share')} title="Compartir análisis (imagen)" onClick={() => modalStore.set('share')}>
+        <Share2 className="h-4 w-4" />
+      </button>
+
       <div className="flex-1" />
 
       <FeedIndicator />
@@ -159,6 +165,9 @@ export default function TopBar({ onOpenSettings }: { onOpenSettings: () => void 
       <InstallButton className={iconBtn()} />
       <button className={`${iconBtn(ui.editorOpen)} max-sm:hidden`} onClick={() => uiStore.set({ ...ui, editorOpen: !ui.editorOpen })} title="Pine Editor">
         <CodeXml className="h-4 w-4" />
+      </button>
+      <button className={`${iconBtn(modal === 'tour')} max-md:hidden`} onClick={() => modalStore.set('tour')} title="Tutorial de bienvenida">
+        <CircleHelp className="h-4 w-4" />
       </button>
       <button className={iconBtn()} onClick={onOpenSettings} title="Configuración del gráfico">
         <Settings className="h-4 w-4" />
