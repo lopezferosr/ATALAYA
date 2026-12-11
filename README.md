@@ -32,6 +32,7 @@ Detalles: `app/manifest.ts` (nombre, iconos normales y *maskable*, capturas para
 | Datos: Binance REST+WS (cripto) · `/api/market` con Twelve Data o Yahoo (Forex/metales) · generador de respaldo | `config/symbols.ts`, `services/marketData.ts`, `app/api/market/route.ts`, `services/marketServer.ts` |
 | Watchlist y simulador de riesgo con registro de operaciones | `components/panels/` |
 | Alertas de precio y de indicador (cruces de series, de un valor o señales BUY/SELL del script), con aviso, sonido y notificación del navegador | `hooks/alerts.ts`, `components/alerts/`, `components/panels/AlertsPanel.tsx` |
+| Cuenta opcional con sincronización en la nube (Supabase): inicio de sesión por email, datos en todos tus dispositivos | `services/cloudSync.ts`, `components/account/`, guía en [`docs/cuenta-y-nube.md`](docs/cuenta-y-nube.md) |
 
 Todo se guarda en `localStorage` (claves `atalaya:*`): ajustes, layout, indicadores por gráfico, scripts, dibujos (por símbolo), símbolos personalizados, watchlist y simulador.
 
