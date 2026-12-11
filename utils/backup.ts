@@ -2,6 +2,8 @@
  * Copia de seguridad de Atalaya: todo lo guardado en localStorage (claves `atalaya:*`)
  * y, si se pide, las capturas del diario (IndexedDB «atalaya» / «shots»).
  */
+import { queueCloudUpload } from '@/services/cloudSync';
+
 export interface BackupFile {
   app: 'atalaya';
   version: 1;
@@ -148,4 +150,6 @@ export async function restoreBackup(file: BackupFile) {
     localStorage.setItem(k, val);
   }
   if (file.shots && Object.keys(file.shots).length) await writeShots(file.shots);
+  // con sesión iniciada, lo restaurado se sube a la nube (también tras la recarga que sigue)
+  queueCloudUpload(Object.keys(file.data));
 }
