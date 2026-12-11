@@ -8,6 +8,8 @@ export const API_REFERENCE = `// ── API disponible en tus scripts ───�
 //          buy(i, texto?, color?)  sell(i, texto?, color?)
 //          marker(i, { position:'above'|'below'|'in', shape:'arrowUp'|'arrowDown'|'circle'|'square', color, text })
 //          box({ from: i0, to: i1, top, bottom, color, fill, label, extend })
+// Probador: strategy.entry(i, 'long'|'short', { sl, tp, price, nextOpen, comment })
+//          strategy.close(i, { price, fraction: 0.5, comment })  (sin fraction cierra todo; buy/sell también sirven)
 // TA:      ta.sma ta.ema ta.rma ta.wma ta.stdev ta.highest ta.lowest ta.change ta.rsi ta.atr ta.tr
 //          ta.macd ta.bb ta.vwap ta.dmi → {plus,minus,adx}  ta.supertrend → {value,direction}
 //          ta.pivothigh ta.pivotlow ta.barssince ta.valuewhen ta.stoch ta.percentile_linear_interpolation

@@ -1,11 +1,13 @@
 'use client';
 import { useEffect, useRef } from 'react';
-import { AreaSeries, LineSeries, createChart } from 'lightweight-charts';
+import { AreaSeries, HistogramSeries, LineSeries, createChart } from 'lightweight-charts';
 import type { UTCTimestamp } from 'lightweight-charts';
 import { settingsStore } from '@/hooks/stores';
 
 /** Curva de capital de la estrategia frente a comprar y mantener */
-export default function EquityChart({ equity, buyHold }: { equity: { time: number; value: number }[]; buyHold: { time: number; value: number }[] }) {
+type Pt = { time: number; value: number };
+
+export default function EquityChart({ equity, buyHold, drawdown }: { equity: Pt[]; buyHold: Pt[]; drawdown?: Pt[] }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = ref.current;
@@ -30,8 +32,15 @@ export default function EquityChart({ equity, buyHold }: { equity: { time: numbe
     const bh = chart.addSeries(LineSeries, { color: '#787b86', lineWidth: 1, lineStyle: 2, priceLineVisible: false, title: 'Comprar y mantener' });
     eq.setData(equity.map((p) => ({ time: p.time as UTCTimestamp, value: p.value })));
     bh.setData(buyHold.map((p) => ({ time: p.time as UTCTimestamp, value: p.value })));
+    if (drawdown && drawdown.length) {
+      // drawdown en % en un panel inferior
+      const dd = chart.addSeries(HistogramSeries, { color: 'rgba(247,82,95,0.55)', priceLineVisible: false, lastValueVisible: false, title: 'Drawdown %', priceFormat: { type: 'percent' } }, 1);
+      dd.setData(drawdown.map((p) => ({ time: p.time as UTCTimestamp, value: p.value })));
+      chart.panes()[0]?.setStretchFactor(3);
+      chart.panes()[1]?.setStretchFactor(1);
+    }
     chart.timeScale().fitContent();
     return () => chart.remove();
-  }, [equity, buyHold]);
-  return <div ref={ref} className="h-56 w-full" />;
+  }, [equity, buyHold, drawdown]);
+  return <div ref={ref} className={`${drawdown?.length ? 'h-72' : 'h-56'} w-full`} />;
 }

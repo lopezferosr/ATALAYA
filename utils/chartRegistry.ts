@@ -1,5 +1,6 @@
 import type { IChartApi } from 'lightweight-charts';
-import type { Candle, Timeframe } from '@/types';
+import type { Candle, SymbolInfo, Timeframe } from '@/types';
+import type { FeedConfig } from '@/services/marketData';
 
 /** Gráficos montados por panel: para capturas (diario) y datos del probador de estrategias */
 interface Entry {
@@ -8,6 +9,8 @@ interface Entry {
   symbol: () => string;
   timeframe: () => Timeframe;
   precision?: () => number;
+  /** fuente de datos (para cargar otras temporalidades en el probador de estrategias) */
+  feed?: () => { sym: SymbolInfo; cfg: FeedConfig } | null;
 }
 
 const charts = new Map<string, Entry>();
