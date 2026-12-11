@@ -60,7 +60,7 @@ export default function IndicatorSettingsModal({ paneIndex, instance, result, on
                 <label key={inp.name} className="flex items-center justify-between gap-3 text-xs">
                   <span>{inp.name}</span>
                   {typeof inp.defaultValue === 'boolean' ? (
-                    <input type="checkbox" checked={Boolean(v)} onChange={(e) => setParams({ ...params, [inp.name]: e.target.checked })} className="h-4 w-4 accent-[#2962ff]" />
+                    <input type="checkbox" checked={Boolean(v)} onChange={(e) => setParams({ ...params, [inp.name]: e.target.checked })} className="h-4 w-4 accent-[#3b82f6]" />
                   ) : typeof inp.defaultValue === 'number' ? (
                     <input
                       type="number"

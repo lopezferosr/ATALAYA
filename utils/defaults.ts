@@ -3,6 +3,17 @@ import type { ChartSettings, LayoutState, PaneState, SimulatorState } from '@/ty
 export { SYMBOL_REGISTRY as DEFAULT_SYMBOLS } from '@/config/symbols';
 
 export const THEME_PRESETS: Record<string, { label: string; values: Partial<ChartSettings> }> = {
+  minimal: {
+    label: 'Minimal (por defecto)',
+    values: {
+      uiTheme: 'dark', bgMode: 'solid', bgColor: '#0e1014', bgTopColor: '#0e1014', bgBottomColor: '#0e1014',
+      vertGridVisible: false, horzGridVisible: true,
+      vertGridColor: '#15181e', horzGridColor: '#14171c', textColor: '#6b7080', scaleBorderColor: '#1b1e25',
+      crosshairColor: '#4b5263', crosshairStyle: 'dashed',
+      upColor: '#22ab94', downColor: '#f7525f', wickUpColor: '#22ab94', wickDownColor: '#f7525f',
+      borderUpColor: '#22ab94', borderDownColor: '#f7525f', lineColor: '#3b82f6',
+    },
+  },
   dark: {
     label: 'Dark Classic',
     values: {
@@ -39,31 +50,32 @@ export const THEME_PRESETS: Record<string, { label: string; values: Partial<Char
 
 export const DEFAULT_SETTINGS: ChartSettings = {
   chartType: 'candles',
-  upColor: '#26a69a',
-  downColor: '#ef5350',
-  wickUpColor: '#26a69a',
-  wickDownColor: '#ef5350',
-  borderUpColor: '#26a69a',
-  borderDownColor: '#ef5350',
-  lineColor: '#2962ff',
+  upColor: '#22ab94',
+  downColor: '#f7525f',
+  wickUpColor: '#22ab94',
+  wickDownColor: '#f7525f',
+  borderUpColor: '#22ab94',
+  borderDownColor: '#f7525f',
+  lineColor: '#3b82f6',
   bgMode: 'solid',
-  bgColor: '#131722',
-  bgTopColor: '#131722',
-  bgBottomColor: '#131722',
-  vertGridVisible: true,
-  vertGridColor: '#1f2433',
+  bgColor: '#0e1014',
+  bgTopColor: '#0e1014',
+  bgBottomColor: '#0e1014',
+  vertGridVisible: false,
+  vertGridColor: '#15181e',
   horzGridVisible: true,
-  horzGridColor: '#1f2433',
-  textColor: '#b2b5be',
-  scaleBorderColor: '#2a2e39',
+  horzGridColor: '#14171c',
+  textColor: '#6b7080',
+  scaleBorderColor: '#1b1e25',
   crosshairStyle: 'dashed',
-  crosshairColor: '#758696',
+  crosshairColor: '#4b5263',
   timezone: 'Europe/Madrid',
   showCountdown: true,
   uiTheme: 'dark',
   twelveDataApiKey: '',
   marketPollMs: 10000,
   watchlistViaYahoo: true,
+  designVersion: 2,
 };
 
 const pane = (id: string, symbol: string, timeframe: PaneState['timeframe']): PaneState => ({
@@ -90,6 +102,6 @@ export const DEFAULT_SIMULATOR: SimulatorState = {
 };
 
 export const COLOR_PRESETS = [
-  '#26a69a', '#089981', '#22c55e', '#2962ff', '#3b82f6', '#06b6d4', '#a855f7', '#e91e63',
+  '#26a69a', '#089981', '#22c55e', '#3b82f6', '#3b82f6', '#06b6d4', '#a855f7', '#e91e63',
   '#ef5350', '#f23645', '#ff9800', '#facc15', '#ffffff', '#b2b5be', '#787b86', '#000000',
 ];

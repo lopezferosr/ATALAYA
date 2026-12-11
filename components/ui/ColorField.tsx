@@ -32,7 +32,7 @@ export default function ColorField({ label, value, onChange, presets = true }: P
               key={c}
               title={c}
               onClick={() => onChange(c)}
-              className={`h-4 w-4 rounded-sm border ${c.toLowerCase() === value.toLowerCase() ? 'border-[#2962ff] ring-1 ring-[#2962ff]' : 'border-[var(--border)]'}`}
+              className={`h-4 w-4 rounded-sm border ${c.toLowerCase() === value.toLowerCase() ? 'border-[#3b82f6] ring-1 ring-[#3b82f6]' : 'border-[var(--border)]'}`}
               style={{ background: c }}
             />
           ))}

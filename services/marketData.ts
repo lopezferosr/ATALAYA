@@ -16,12 +16,13 @@ import { TF_SECONDS, alignTime, nowSec } from '@/utils/timeframes';
 import { toTwelveDataSymbol, toYahooSymbol } from '@/config/symbols';
 
 /** Fuente real de los datos (para el indicador de conexión) */
-export type FeedKind = 'binance' | 'twelvedata' | 'yahoo' | 'synthetic';
+export type FeedKind = 'binance' | 'twelvedata' | 'yahoo' | 'spot' | 'synthetic';
 
 export const FEED_LABEL: Record<FeedKind, string> = {
   binance: 'Binance',
   twelvedata: 'Twelve Data',
   yahoo: 'Yahoo Feed',
+  spot: 'Spot (Swissquote)',
   synthetic: 'Sintético',
 };
 
@@ -366,7 +367,7 @@ class SyntheticAdapter implements MarketDataAdapter {
 
 // ─── Forex / Metales vía /api/market ────────────────────────────────
 interface PriceMsg {
-  provider: 'twelvedata' | 'yahoo';
+  provider: 'twelvedata' | 'yahoo' | 'spot';
   price: number;
   prevClose: number | null;
   marketOpen: boolean;
@@ -440,7 +441,8 @@ class MarketProxyAdapter implements MarketDataAdapter {
   constructor(private cfg: FeedConfig) {}
 
   private params(sym: SymbolInfo) {
-    return `symbol=${encodeURIComponent(sym.symbol)}&td=${encodeURIComponent(toTwelveDataSymbol(sym))}&yf=${encodeURIComponent(toYahooSymbol(sym))}`;
+    const spot = sym.spot ? `&sq=${encodeURIComponent(sym.spot.swissquote)}&ga=${encodeURIComponent(sym.spot.goldApi)}` : '';
+    return `symbol=${encodeURIComponent(sym.symbol)}&td=${encodeURIComponent(toTwelveDataSymbol(sym))}&yf=${encodeURIComponent(toYahooSymbol(sym))}${spot}`;
   }
 
   private headers(): HeadersInit | undefined {
@@ -454,7 +456,7 @@ class MarketProxyAdapter implements MarketDataAdapter {
       signal,
       cache: 'no-store',
     });
-    const json = (await res.json()) as { provider?: 'twelvedata' | 'yahoo'; candles?: Candle[]; warning?: string; error?: string };
+    const json = (await res.json()) as { provider?: 'twelvedata' | 'yahoo' | 'spot'; candles?: Candle[]; warning?: string; error?: string };
     if (!res.ok || json.error || !json.candles?.length) throw new Error(json.error ?? `/api/market respondió ${res.status}`);
     return { candles: json.candles, feed: json.provider ?? 'yahoo', warning: json.warning };
   }
@@ -482,8 +484,8 @@ class MarketProxyAdapter implements MarketDataAdapter {
     const unsub = this.subscribePrice(sym, false, this.cfg.marketPollMs, (m) => {
       onUpdate({ kind: 'status', feed: m.provider, marketOpen: m.marketOpen, warning: m.warning });
       real = m.price;
-      // Yahoo actualiza cada pocos segundos: animamos ticks ligeros sobre el precio real
-      simulate = m.provider === 'yahoo' && m.marketOpen;
+      // Modo gratuito (Yahoo / spot): animamos ticks ligeros sobre el último precio real
+      simulate = m.provider !== 'twelvedata' && m.marketOpen;
       shown = m.price;
       onUpdate({ kind: 'tick', time: nowSec(), price: m.price, volume: 0 });
     });

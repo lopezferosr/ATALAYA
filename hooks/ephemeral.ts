@@ -28,7 +28,7 @@ export const selectedDrawingStore = createStore<{ symbol: string; id: string } |
 
 export interface FeedStatus {
   symbol: string;
-  feed: 'binance' | 'twelvedata' | 'yahoo' | 'synthetic';
+  feed: 'binance' | 'twelvedata' | 'yahoo' | 'spot' | 'synthetic';
   marketOpen: boolean;
   /** ms epoch del último tick recibido */
   lastUpdate: number;

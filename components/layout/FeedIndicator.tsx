@@ -29,19 +29,19 @@ export default function FeedIndicator() {
     text = fresh ? 'Binance Live' : 'Binance · reconectando…';
     color = fresh ? '#26a69a' : '#ff9800';
   } else {
-    const prov = st.feed === 'twelvedata' ? 'Twelve Data' : 'Yahoo Feed';
+    const prov = st.feed === 'twelvedata' ? 'Twelve Data' : st.feed === 'spot' ? 'Spot' : 'Yahoo Feed';
     if (!st.marketOpen) {
       text = `${st.symbol} · ${prov} · mercado cerrado`;
       color = '#787b86';
     } else {
       text = fresh ? `${st.symbol} Live · ${prov}` : `${st.symbol} · ${prov} · sin datos recientes`;
-      color = fresh ? (st.feed === 'twelvedata' ? '#26a69a' : '#2196f3') : '#ff9800';
+      color = fresh ? (st.feed === 'yahoo' ? '#3b82f6' : '#22ab94') : '#ff9800';
     }
   }
 
   return (
     <div
-      className="flex items-center gap-1.5 rounded-full border border-[var(--border)] px-2.5 py-1 text-[11px] text-[var(--muted)]"
+      className="flex items-center gap-1.5 px-2 text-[11px] text-[var(--muted)]"
       title={st.warning ?? text}
     >
       <span className="relative flex h-2 w-2">
@@ -50,7 +50,7 @@ export default function FeedIndicator() {
         )}
         <span className="relative inline-flex h-2 w-2 rounded-full" style={{ background: color }} />
       </span>
-      <span style={{ color }}>{text}</span>
+      <span className="hidden sm:inline">{text}</span>
     </div>
   );
 }

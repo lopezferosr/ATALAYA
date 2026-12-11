@@ -14,8 +14,8 @@ export const CRYPTO_SYMBOLS: SymbolInfo[] = [
 ];
 
 export const FOREX_METAL_SYMBOLS: SymbolInfo[] = [
-  { symbol: 'XAUUSD', name: 'Oro Spot / Dólar', provider: 'market', providerSymbol: 'XAU/USD', yahooSymbol: 'GC=F', category: 'metal', precision: 2, basePrice: 2650, dailyVol: 0.009, contractSize: 100 },
-  { symbol: 'XAGUSD', name: 'Plata / Dólar', provider: 'market', providerSymbol: 'XAG/USD', yahooSymbol: 'SI=F', category: 'metal', precision: 3, basePrice: 31, dailyVol: 0.015, contractSize: 5000 },
+  { symbol: 'XAUUSD', name: 'Oro Spot / Dólar', provider: 'market', providerSymbol: 'XAU/USD', yahooSymbol: 'GC=F', spot: { swissquote: 'XAU/USD', goldApi: 'XAU' }, category: 'metal', precision: 2, basePrice: 2650, dailyVol: 0.009, contractSize: 100 },
+  { symbol: 'XAGUSD', name: 'Plata / Dólar', provider: 'market', providerSymbol: 'XAG/USD', yahooSymbol: 'SI=F', spot: { swissquote: 'XAG/USD', goldApi: 'XAG' }, category: 'metal', precision: 3, basePrice: 31, dailyVol: 0.015, contractSize: 5000 },
   { symbol: 'EURUSD', name: 'Euro / Dólar', provider: 'market', providerSymbol: 'EUR/USD', yahooSymbol: 'EURUSD=X', category: 'forex', precision: 5, basePrice: 1.085, dailyVol: 0.0045, contractSize: 100000 },
   { symbol: 'GBPUSD', name: 'Libra / Dólar', provider: 'market', providerSymbol: 'GBP/USD', yahooSymbol: 'GBPUSD=X', category: 'forex', precision: 5, basePrice: 1.27, dailyVol: 0.005, contractSize: 100000 },
   { symbol: 'USDJPY', name: 'Dólar / Yen', provider: 'market', providerSymbol: 'USD/JPY', yahooSymbol: 'JPY=X', category: 'forex', precision: 3, basePrice: 152, dailyVol: 0.006, contractSize: 100000 },

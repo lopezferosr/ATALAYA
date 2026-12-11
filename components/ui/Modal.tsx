@@ -19,9 +19,9 @@ export default function Modal({ title, onClose, children, footer, width = 'max-w
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onMouseDown={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-[2px]" onMouseDown={onClose}>
       <div
-        className={`flex max-h-[90vh] w-full ${width} flex-col overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--panel)] text-[var(--text)] shadow-2xl`}
+        className={`flex max-h-[90vh] w-full ${width} flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--elev)] text-[var(--text)] shadow-2xl`}
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-[var(--border)] px-4 py-3">

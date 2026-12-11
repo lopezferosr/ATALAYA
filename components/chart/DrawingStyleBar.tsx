@@ -24,13 +24,13 @@ export default function DrawingStyleBar({ symbol }: { symbol: string }) {
     drawingsStore.set((a) => ({ ...a, [symbol]: (a[symbol] ?? []).map((x) => (x.id === d.id ? { ...x, ...p } : x)) }));
 
   return (
-    <div className="absolute left-1/2 top-2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--panel)] px-2 py-1 text-xs text-[var(--text)] shadow-lg">
+    <div className="absolute left-1/2 top-2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--elev)] px-2 py-1 text-xs text-[var(--text)] shadow-lg">
       <span className="text-[var(--muted)]">{NAMES[d.type]}</span>
       {d.type !== 'long' && d.type !== 'short' && (
         <label className="flex items-center gap-1" title="Color de línea">
           <input
             type="color"
-            value={/^#[0-9a-f]{6}$/i.test(d.color) ? d.color : '#2962ff'}
+            value={/^#[0-9a-f]{6}$/i.test(d.color) ? d.color : '#3b82f6'}
             disabled={locked}
             onChange={(e) => patch({ color: e.target.value, fillColor: hexToRgba(e.target.value, 0.15) })}
             className="h-5 w-6 cursor-pointer border-0 bg-transparent p-0"
@@ -44,7 +44,7 @@ export default function DrawingStyleBar({ symbol }: { symbol: string }) {
             type="range" min={0} max={0.6} step={0.05} disabled={locked}
             defaultValue={Number(/,\s*([\d.]+)\)$/.exec(d.fillColor)?.[1] ?? 0.15)}
             onChange={(e) => patch({ fillColor: hexToRgba(d.color, Number(e.target.value)) })}
-            className="w-16 accent-[#2962ff]"
+            className="w-16 accent-[#3b82f6]"
           />
         </label>
       )}

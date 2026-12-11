@@ -171,7 +171,7 @@ export function renderDrawing(ctx: Ctx, d: Drawing, c: CoordConverter, selected:
     }
     case 'ruler': {
       const up = y2 <= y1;
-      const col = up ? '#2962ff' : '#f23645';
+      const col = up ? '#3b82f6' : '#f23645';
       ctx.fillStyle = hexToRgba(col, 0.15);
       ctx.fillRect(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1));
       ctx.strokeStyle = col;
@@ -211,14 +211,20 @@ function distToSegment(px: number, py: number, x1: number, y1: number, x2: numbe
   return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
 }
 
-const near = (ax: number, ay: number, bx: number, by: number, r = HANDLE_R + 3) => Math.hypot(ax - bx, ay - by) <= r;
+/** Tolerancia extra para dedos (pantallas táctiles) */
+let SLOP = 0;
+export function setHitSlop(v: number) {
+  SLOP = v;
+}
+
+const near = (ax: number, ay: number, bx: number, by: number) => Math.hypot(ax - bx, ay - by) <= HANDLE_R + 3 + SLOP;
 
 export function hitTest(d: Drawing, x: number, y: number, c: CoordConverter): HitPart | null {
   const p = pts(d, c);
   if (!p) return null;
   const { x1, y1, x2, y2 } = p;
   const W = c.width();
-  const T = 6;
+  const T = 6 + SLOP;
   switch (d.type) {
     case 'trendline':
     case 'fib':

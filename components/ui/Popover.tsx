@@ -30,7 +30,7 @@ export default function Popover({ trigger, children, align = 'left', className =
       <div onClick={() => setOpen((o) => !o)}>{trigger(open)}</div>
       {open && (
         <div
-          className={`absolute top-full z-50 mt-1 rounded-md border border-[var(--border)] bg-[var(--panel)] text-[var(--text)] shadow-2xl ${
+          className={`absolute top-full z-50 mt-1 rounded-lg border border-[var(--border)] bg-[var(--elev)] text-[var(--text)] shadow-xl shadow-black/30 ${
             align === 'right' ? 'right-0' : 'left-0'
           } ${className}`}
         >

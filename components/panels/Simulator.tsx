@@ -9,7 +9,7 @@ import { formatNumber, formatPrice } from '@/utils/format';
 import { uid } from '@/utils/id';
 import Button from '@/components/ui/Button';
 
-const input = 'w-full rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-xs font-mono outline-none focus:border-[#2962ff]';
+const input = 'w-full rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-xs font-mono outline-none focus:border-[#3b82f6]';
 
 export default function Simulator() {
   const sim = simulatorStore.use();
@@ -117,7 +117,7 @@ export default function Simulator() {
           <label><span className="mb-0.5 block text-[10px] text-[var(--muted)]">Stop Loss</span><input className={input} value={stop} onChange={(ev) => setStop(ev.target.value)} /></label>
           <label><span className="mb-0.5 block text-[10px] text-[var(--muted)]">Take Profit</span><input className={input} value={target} onChange={(ev) => setTarget(ev.target.value)} /></label>
         </div>
-        <button onClick={fillDefaults} className="flex items-center gap-1 text-[11px] text-[#2962ff] hover:underline">
+        <button onClick={fillDefaults} className="flex items-center gap-1 text-[11px] text-[#3b82f6] hover:underline">
           <Crosshair className="h-3 w-3" /> Usar precio actual (SL 0,5% · TP 2R)
         </button>
         <div className="space-y-1 rounded border border-[var(--border)] p-2 font-mono">

@@ -21,7 +21,7 @@ const slowLen = input('EMA lenta', 21);
 const fast = ta.ema(close, fastLen);
 const slow = ta.ema(close, slowLen);
 
-plot(fast, { title: 'EMA rápida', color: '#2962ff', lineWidth: 2 });
+plot(fast, { title: 'EMA rápida', color: '#3b82f6', lineWidth: 2 });
 plot(slow, { title: 'EMA lenta', color: '#ff9800', lineWidth: 2 });
 
 for (let i = 1; i < bar_count; i++) {

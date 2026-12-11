@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import type { Timeframe } from '@/types';
 import { TIMEFRAMES } from '@/utils/timeframes';
-import { tdHistory, tdPrice, yfHistory, yfPrice } from '@/services/marketServer';
+import { spotHistory, spotLive, tdHistory, tdPrice, yfHistory, yfPrice } from '@/services/marketServer';
 import type { HistoryResponse, PriceResponse } from '@/services/marketServer';
 
 export const dynamic = 'force-dynamic';
@@ -10,7 +10,7 @@ export const runtime = 'nodejs';
 
 /**
  * GET /api/market?action=history&symbol=XAUUSD&td=XAU/USD&yf=GC=F&tf=6h&limit=1000
- * GET /api/market?action=price&symbol=XAUUSD&td=XAU/USD&yf=GC=F
+ * GET /api/market?action=price&symbol=XAUUSD&td=XAU/USD&yf=GC=F&sq=XAU/USD&ga=XAU
  * GET /api/market?action=status
  *
  * La API key de Twelve Data llega en el header `x-twelvedata-key` (guardada en el
@@ -32,7 +32,33 @@ export async function GET(req: NextRequest) {
   const yf = (p.get('yf') ?? symbol).slice(0, 20);
   if (!symbol) return NextResponse.json({ error: 'Falta symbol' }, { status: 400 });
 
+  const sq = (p.get('sq') ?? '').slice(0, 12);
+  const ga = (p.get('ga') ?? '').slice(0, 6);
   const key = req.headers.get('x-twelvedata-key')?.trim() || envKey;
+
+  /** Sin API key: metales con spot real (Swissquote) y, si falla, futuros de Yahoo */
+  const freeHistory = async (tf: Timeframe, limit: number): Promise<HistoryResponse> => {
+    if (sq) {
+      try {
+        const r = await spotHistory(yf, sq, ga, tf, limit);
+        return { provider: 'spot', symbol, candles: r.candles, source: r.source };
+      } catch {
+        /* sin spot: seguimos con Yahoo */
+      }
+    }
+    return { provider: 'yahoo', symbol, candles: await yfHistory(yf, tf, limit) };
+  };
+  const freePrice = async (now: number): Promise<PriceResponse> => {
+    if (sq) {
+      try {
+        const r = await spotLive(yf, sq, ga);
+        return { provider: 'spot', symbol, time: now, price: r.price, prevClose: r.prevClose, marketOpen: r.marketOpen, source: r.source };
+      } catch {
+        /* sin spot */
+      }
+    }
+    return { provider: 'yahoo', symbol, time: now, ...(await yfPrice(yf)) };
+  };
   const useTd = key.length > 0 && p.get('prefer') !== 'yahoo';
 
   try {
@@ -45,10 +71,10 @@ export async function GET(req: NextRequest) {
         try {
           body = { provider: 'twelvedata', symbol, candles: await tdHistory(td, tf, limit, key) };
         } catch (e) {
-          body = { provider: 'yahoo', symbol, candles: await yfHistory(yf, tf, limit), warning: `${(e as Error).message} → usando Yahoo Finance` };
+          body = { ...(await freeHistory(tf, limit)), warning: `${(e as Error).message} → usando datos gratuitos` };
         }
       } else {
-        body = { provider: 'yahoo', symbol, candles: await yfHistory(yf, tf, limit) };
+        body = await freeHistory(tf, limit);
       }
       return NextResponse.json(body, { headers: { 'Cache-Control': 'no-store' } });
     }
@@ -61,10 +87,10 @@ export async function GET(req: NextRequest) {
         try {
           body = { provider: 'twelvedata', symbol, time: now, ...(await tdPrice(td, key, pollMs - 500)) };
         } catch (e) {
-          body = { provider: 'yahoo', symbol, time: now, ...(await yfPrice(yf)), warning: (e as Error).message };
+          body = { ...(await freePrice(now)), warning: (e as Error).message };
         }
       } else {
-        body = { provider: 'yahoo', symbol, time: now, ...(await yfPrice(yf)) };
+        body = await freePrice(now);
       }
       return NextResponse.json(body, { headers: { 'Cache-Control': 'no-store' } });
     }

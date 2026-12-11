@@ -27,6 +27,8 @@ export interface SymbolInfo {
   providerSymbol?: string;
   /** Símbolo en Yahoo Finance (respaldo sin API key, p. ej. "GC=F") */
   yahooSymbol?: string;
+  /** Spot real sin API key (metales): par en Swissquote y código en gold-api.com */
+  spot?: { swissquote: string; goldApi: string };
   category: SymbolCategory;
   precision: number;
   /** Para el generador sintético */
@@ -82,6 +84,8 @@ export interface ChartSettings {
   marketPollMs: number;
   /** La watchlist usa Yahoo para Forex aunque haya API key (ahorra créditos de Twelve Data) */
   watchlistViaYahoo: boolean;
+  /** Versión del diseño (para migrar ajustes antiguos al tema Minimal) */
+  designVersion: number;
 }
 
 // ─── Layout multigráfico ────────────────────────────────────────────
@@ -221,4 +225,51 @@ export interface SimulatorState {
   initialCapital: number;
   riskPct: number;
   trades: SimTrade[];
+}
+
+// ─── Alertas ────────────────────────────────────────────────────────
+export type CrossCondition = 'crossUp' | 'crossDown' | 'cross';
+
+export interface PriceAlert {
+  id: string;
+  kind: 'price';
+  symbol: string;
+  condition: CrossCondition;
+  price: number;
+  /** true = se desactiva al dispararse; false = cada vez que cruce */
+  once: boolean;
+  active: boolean;
+  note: string;
+  createdAt: number;
+  triggeredAt?: number;
+}
+
+export interface IndicatorAlert {
+  id: string;
+  kind: 'indicator';
+  paneId: string;
+  symbol: string;
+  timeframe: Timeframe;
+  instanceId: string;
+  scriptName: string;
+  /** cross*: cruce de plotA con plotB o con un valor · buy/sell/signal: marcadores del script */
+  condition: CrossCondition | 'buy' | 'sell' | 'signal';
+  plotA: string;
+  target: { type: 'plot'; plot: string } | { type: 'value'; value: number };
+  once: boolean;
+  active: boolean;
+  note: string;
+  createdAt: number;
+  triggeredAt?: number;
+  /** tiempo de la última vela que la disparó (una vez por vela cerrada) */
+  lastBarTime?: number;
+}
+
+export type Alert = PriceAlert | IndicatorAlert;
+
+export interface AlertLogEntry {
+  id: string;
+  alertId: string;
+  message: string;
+  time: number;
 }

@@ -40,7 +40,7 @@ export default function Watchlist() {
             <div
               key={s.symbol}
               onClick={() => setActiveSymbol(s.symbol)}
-              className={`group grid cursor-pointer grid-cols-[1fr_auto_auto] items-center gap-x-3 px-3 py-2 text-xs hover:bg-[var(--hover)] ${active === s.symbol ? 'bg-[#2962ff]/10' : ''}`}
+              className={`group grid cursor-pointer grid-cols-[1fr_auto_auto] items-center gap-x-3 px-3 py-2 text-xs hover:bg-[var(--hover)] ${active === s.symbol ? 'bg-[#3b82f6]/10' : ''}`}
             >
               <div className="flex min-w-0 items-center gap-1.5">
                 <button
