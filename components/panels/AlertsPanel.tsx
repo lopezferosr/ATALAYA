@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Bell, BellOff, Trash2, Plus } from 'lucide-react';
 import type { CrossCondition, IndicatorAlert, PriceAlert } from '@/types';
 import { alertsStore, alertLogStore, CONDITION_LABEL, requestNotificationPermission } from '@/hooks/alerts';
-import { layoutStore, scriptsStore } from '@/hooks/stores';
+import { layoutStore, useAllScripts } from '@/hooks/stores';
 import { indicatorResultsStore, lastPriceStore } from '@/hooks/ephemeral';
 import { useSymbols, findSymbol } from '@/hooks/useSymbols';
 import { formatPrice } from '@/utils/format';
@@ -25,7 +25,7 @@ export default function AlertsPanel() {
   const alerts = alertsStore.use();
   const log = alertLogStore.use();
   const layout = layoutStore.use();
-  const scripts = scriptsStore.use();
+  const scripts = useAllScripts();
   const results = indicatorResultsStore.use();
   const prices = lastPriceStore.use();
   const symbols = useSymbols();

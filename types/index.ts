@@ -123,6 +123,10 @@ export interface UserScript {
   code: string;
   updatedAt: number;
   template?: boolean;
+  /** Indicador integrado (sólo lectura, ver utils/builtinIndicators.ts) */
+  builtin?: boolean;
+  category?: string;
+  description?: string;
 }
 
 export interface ScriptInputDef {

@@ -25,6 +25,12 @@ npm run build    # compilación de producción (sin errores de tipos ni lint)
 
 Todo se guarda en `localStorage` (claves `atalaya:*`): ajustes, layout, indicadores por gráfico, scripts, dibujos (por símbolo), símbolos personalizados, watchlist y simulador.
 
+## Indicadores integrados
+
+Botón **Indicadores** de la barra superior (con buscador): SMA, EMA, VWAP de sesión con bandas, Supertrend, Bandas de Bollinger, Canal de Donchian, ATR, MACD, RSI, Estocástico, Volumen y Perfil de volumen (POC y área de valor, anclado a la derecha). Se añaden con un clic y sus parámetros se cambian con el engranaje de la leyenda.
+
+Son scripts normales del mismo motor (`utils/builtinIndicators.ts`), de sólo lectura y siempre en su última versión; el icono de copiar los duplica como script propio y los abre en el Pine Editor.
+
 ## API de scripts
 
 ```js
