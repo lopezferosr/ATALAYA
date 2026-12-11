@@ -16,6 +16,7 @@ import AlertEngine from './alerts/AlertEngine';
 import Toasts from './alerts/Toasts';
 import dynamic from 'next/dynamic';
 import { modalStore } from '@/hooks/ephemeral';
+import LiveStudio from './live/LiveStudio';
 
 // Ventanas pesadas: se descargan sólo al abrirlas
 const BacktestModal = dynamic(() => import('./backtest/BacktestModal'), { ssr: false });
@@ -69,6 +70,7 @@ export default function AppShell() {
       {settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} />}
       {modal === 'backtest' && <BacktestModal onClose={closeModal} />}
       {modal === 'journal' && <JournalModal onClose={closeModal} />}
+      <LiveStudio />
       <AlertEngine />
       <Toasts />
     </div>

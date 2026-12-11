@@ -83,3 +83,8 @@ Si otras personas van a crear cuentas, tienes dos opciones:
 - **Al cerrar sesión**, primero se sube lo pendiente. Los datos se quedan en el dispositivo.
 
 Código: `lib/supabase.ts` (cliente), `services/cloudSync.ts` (sincronización y cuenta), `components/account/AccountButton.tsx` (interfaz) y `utils/persistentStore.ts` (avisa de cada guardado y relee claves que llegan de la nube).
+
+## Directos
+
+Las salas en directo usan las tablas de `supabase/migrations/0002_live.sql` (salas, operaciones, chat, bloqueos y nombres).
+Ejecútalo una vez en Supabase → SQL Editor si usas otro proyecto. Todo funciona con el plan gratuito: el vídeo, si lo hay, lo emite YouTube, Twitch o Kick y se incrusta en la sala.

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import type { ComponentType, ReactNode } from 'react';
 import {
   Bell, CalendarDays, ChevronLeft, CodeXml, Download, Ellipsis, FlaskConical, History, LayoutGrid, LayoutTemplate,
-  List, NotebookPen, Scale, Settings,
+  List, NotebookPen, Radio, Scale, Settings,
 } from 'lucide-react';
 import { layoutStore, settingsStore, uiStore, type UiState } from '@/hooks/stores';
 import { alertsStore } from '@/hooks/alerts';
@@ -124,6 +124,7 @@ function Body({ close, onOpenSettings }: { close: () => void; onOpenSettings: ()
           />
           <Tile icon={FlaskConical} label="Probador" onClick={run(() => modalStore.set('backtest'))} />
           <Tile icon={NotebookPen} label="Diario" onClick={run(() => modalStore.set('journal'))} />
+          <Tile icon={Radio} label="Directo" onClick={run(() => modalStore.set('live'))} />
           <Tile icon={CodeXml} label="Editor" active={ui.editorOpen} onClick={run(() => uiStore.set({ ...uiStore.get(), editorOpen: !ui.editorOpen, rightPanelOpen: false }))} />
           <Tile icon={LayoutTemplate} label="Plantillas" onClick={() => setView('templates')} />
           <Tile icon={LayoutGrid} label="Diseño" onClick={() => setView('layout')} />
