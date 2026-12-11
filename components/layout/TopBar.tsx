@@ -1,4 +1,5 @@
 'use client';
+import AccountButton from '@/components/account/AccountButton';
 import type { ComponentType, ReactNode } from 'react';
 import {
   ChartCandlestick, ChartBar, ChartLine, ChartArea, CandlestickChart, Square, Columns2, Rows2, LayoutGrid,
@@ -187,6 +188,7 @@ export default function TopBar({ onOpenSettings }: { onOpenSettings: () => void 
       <button className={iconBtn()} onClick={() => uiStore.set({ ...ui, rightPanelOpen: !ui.rightPanelOpen })} title="Panel derecho">
         {ui.rightPanelOpen ? <PanelRightClose className="h-4 w-4" /> : <PanelRightOpen className="h-4 w-4" />}
       </button>
+      <AccountButton className={iconBtn()} />
     </header>
   );
 }

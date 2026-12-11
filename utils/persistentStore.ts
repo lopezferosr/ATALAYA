@@ -12,6 +12,26 @@ export interface PersistentStore<T> {
   use: () => T;
 }
 
+/* ─── Enganches para la sincronización en la nube ─────────────────────
+ * Cada guardado avisa con la clave escrita, y la nube puede pedir a un
+ * store que vuelva a leer su clave cuando llegan datos de otro dispositivo. */
+type PersistListener = (key: string) => void;
+const persistListeners = new Set<PersistListener>();
+const reloaders = new Map<string, () => void>();
+
+/** Avisa cada vez que una clave se guarda en localStorage */
+export function onPersist(fn: PersistListener): () => void {
+  persistListeners.add(fn);
+  return () => {
+    persistListeners.delete(fn);
+  };
+}
+
+/** Relee la clave desde localStorage (si su store ya existe) y avisa a los componentes */
+export function reloadPersistentKey(key: string) {
+  reloaders.get(key)?.();
+}
+
 export function createPersistentStore<T>(
   key: string,
   defaults: T,
@@ -46,6 +66,7 @@ export function createPersistentStore<T>(
     saveTimer = setTimeout(() => {
       try {
         window.localStorage.setItem(key, JSON.stringify(state));
+        persistListeners.forEach((l) => l(key));
       } catch {
         /* cuota llena: ignoramos */
       }
@@ -73,6 +94,16 @@ export function createPersistentStore<T>(
 
   // eslint-disable-next-line react-hooks/rules-of-hooks
   const use = () => useSyncExternalStore(subscribe, get, () => defaults);
+
+  reloaders.set(key, () => {
+    if (typeof window === 'undefined') return;
+    loaded = false;
+    state = defaults;
+    if (saveTimer) clearTimeout(saveTimer); // lo remoto manda sobre un guardado pendiente
+    saveTimer = null;
+    load();
+    listeners.forEach((l) => l());
+  });
 
   return { get, set, subscribe, use };
 }
