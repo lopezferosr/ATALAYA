@@ -236,6 +236,21 @@ async function pull() {
   }
 }
 
+/**
+ * Marca claves escritas directamente en localStorage (p. ej. al importar una copia) para
+ * subirlas a la nube. Quedan pendientes aunque la página se recargue justo después.
+ */
+export function queueCloudUpload(keys: string[]) {
+  if (typeof window === 'undefined') return;
+  const m = started ? meta : readMeta();
+  if (!m.userId) return; // sin cuenta vinculada en este dispositivo no hay nada que subir
+  for (const k of keys) if (syncable(k)) dirty.add(k);
+  for (const k of m.dirty) dirty.add(k);
+  meta = m;
+  saveMeta();
+  if (user) schedulePush(500);
+}
+
 /** Sube lo pendiente y baja lo nuevo */
 export async function syncNow() {
   await push();
