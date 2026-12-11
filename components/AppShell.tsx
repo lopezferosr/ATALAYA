@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { settingsStore, uiStore } from '@/hooks/stores';
 import { useSimulatorAutoClose } from '@/hooks/useSimulator';
+import { useCalendarFeed } from '@/hooks/calendar';
 import { scriptRunner } from '@/services/scriptRunner';
 import TopBar from './layout/TopBar';
 import DrawingToolbar from './layout/DrawingToolbar';
@@ -25,6 +26,7 @@ export default function AppShell() {
   const modal = modalStore.use();
   const closeModal = () => modalStore.set(null);
   useSimulatorAutoClose();
+  useCalendarFeed();
 
   // Liberar el worker de scripts al cerrar la app
   useEffect(() => () => scriptRunner.dispose(), []);

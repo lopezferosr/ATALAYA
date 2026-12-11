@@ -4,17 +4,19 @@ import type { ReactNode } from 'react';
 import type { ChartSettings, ChartType, LineStyleName, TimezoneId } from '@/types';
 import { settingsStore } from '@/hooks/stores';
 import { DEFAULT_SETTINGS, THEME_PRESETS } from '@/utils/defaults';
+import BackupTab from './BackupTab';
 import Modal from '@/components/ui/Modal';
 import ColorField from '@/components/ui/ColorField';
 import Button from '@/components/ui/Button';
 
-type Tab = 'candles' | 'canvas' | 'scale' | 'themes' | 'data';
+type Tab = 'candles' | 'canvas' | 'scale' | 'themes' | 'data' | 'backup';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'candles', label: 'Velas' },
   { id: 'canvas', label: 'Lienzo / Fondo' },
   { id: 'scale', label: 'Crosshair y Escala' },
   { id: 'themes', label: 'Temas rápidos' },
   { id: 'data', label: 'Proveedores de Datos' },
+  { id: 'backup', label: 'Copia de seguridad' },
 ];
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -168,6 +170,7 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
             </div>
           )}
           {tab === 'data' && <DataProvidersTab s={s} set={set} />}
+          {tab === 'backup' && <BackupTab />}
         </div>
       </div>
     </Modal>

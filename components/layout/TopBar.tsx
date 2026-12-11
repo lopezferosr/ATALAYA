@@ -13,6 +13,7 @@ import { replayStore, setReplay, REPLAY_OFF } from '@/hooks/ephemeral';
 import { modalStore } from '@/hooks/ephemeral';
 import SymbolSearch from './SymbolSearch';
 import FeedIndicator from './FeedIndicator';
+import TemplatesMenu from './TemplatesMenu';
 import TimeframePicker from './TimeframePicker';
 import IndicatorsMenu from './IndicatorsMenu';
 import Popover from '@/components/ui/Popover';
@@ -113,6 +114,7 @@ export default function TopBar({ onOpenSettings }: { onOpenSettings: () => void 
 
       <FeedIndicator />
       <Gap />
+      <span className="max-sm:hidden"><TemplatesMenu buttonClass={iconBtn()} /></span>
       <Popover
         align="right"
         className="w-60 p-1"

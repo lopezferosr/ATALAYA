@@ -3,11 +3,13 @@ import { uiStore } from '@/hooks/stores';
 import Watchlist from './Watchlist';
 import Simulator from './Simulator';
 import AlertsPanel from './AlertsPanel';
+import CalendarPanel from '@/components/calendar/CalendarPanel';
 
 const TABS = [
   { id: 'watchlist', label: 'Watchlist' },
   { id: 'simulator', label: 'Riesgo' },
   { id: 'alerts', label: 'Alertas' },
+  { id: 'calendar', label: 'Agenda' },
 ] as const;
 
 export default function RightPanel() {
@@ -30,7 +32,7 @@ export default function RightPanel() {
         ))}
       </div>
       <div className="min-h-0 flex-1">
-        {ui.rightTab === 'watchlist' ? <Watchlist /> : ui.rightTab === 'simulator' ? <Simulator /> : <AlertsPanel />}
+        {ui.rightTab === 'watchlist' ? <Watchlist /> : ui.rightTab === 'simulator' ? <Simulator /> : ui.rightTab === 'calendar' ? <CalendarPanel /> : <AlertsPanel />}
       </div>
     </aside>
   );

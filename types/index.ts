@@ -88,6 +88,29 @@ export interface ChartSettings {
   designVersion: number;
 }
 
+// ─── Plantillas de gráfico ──────────────────────────────────────────
+export interface ChartTemplate {
+  id: string;
+  name: string;
+  indicators: Omit<IndicatorInstance, 'id'>[];
+  /** estilo opcional: tipo de gráfico y colores de velas */
+  style?: Partial<ChartSettings>;
+  createdAt: number;
+}
+
+// ─── Calendario económico ──────────────────────────────────────────
+export type EventImpact = 'high' | 'medium' | 'low' | 'holiday';
+export interface EconomicEvent {
+  id: string;
+  /** epoch en segundos */
+  time: number;
+  currency: string;
+  title: string;
+  impact: EventImpact;
+  forecast: string;
+  previous: string;
+}
+
 // ─── Layout multigráfico ────────────────────────────────────────────
 export type LayoutMode = '1' | '2v' | '2h' | '4';
 
