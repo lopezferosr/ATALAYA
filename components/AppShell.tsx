@@ -43,6 +43,9 @@ export default function AppShell() {
   useEffect(() => {
     const root = document.documentElement;
     root.dataset.theme = settings.uiTheme;
+    // controles nativos y barras del navegador en claro u oscuro según el tema
+    root.style.colorScheme = settings.uiTheme;
+    document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', settings.uiTheme);
     const bg = settings.bgMode === 'solid' ? settings.bgColor : settings.bgTopColor;
     root.style.setProperty('--bg', bg);
     root.style.setProperty('--panel', bg);
