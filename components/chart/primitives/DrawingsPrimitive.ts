@@ -2,7 +2,8 @@ import type { IPrimitivePaneView, ISeriesPrimitiveAxisView } from 'lightweight-c
 import type { Drawing } from '@/types';
 import { BasePrimitive } from './BasePrimitive';
 import { renderDrawing } from './drawingGeometry';
-import type { DrawTarget } from './types';
+import type { CoordConverter, DrawTarget } from './types';
+import type { Logical } from 'lightweight-charts';
 
 /** Renderiza todos los dibujos del usuario sincronizados con zoom/scroll */
 export class DrawingsPrimitive extends BasePrimitive {
@@ -17,6 +18,27 @@ export class DrawingsPrimitive extends BasePrimitive {
     this.selectedId = selectedId;
     this.hidden = hidden;
     this.requestUpdate?.();
+  }
+
+  /**
+   * Los dibujos se anclan a la vela que contiene cada punto, en cualquier temporalidad;
+   * el pincel (trazo continuo) usa la posición interpolada.
+   */
+  override converter(): CoordConverter | null {
+    const base = super.converter();
+    const chart = this.chart;
+    if (!base || !chart) return base;
+    const ts = chart.timeScale();
+    const mapper = this.mapper;
+    return {
+      ...base,
+      timeToXRaw: base.timeToX,
+      timeToX: (t) => {
+        const l = mapper.timeToLogicalSnapped(t);
+        return l === null ? null : ts.logicalToCoordinate(l as Logical);
+      },
+      timeToLogical: (t) => mapper.timeToLogicalSnapped(t),
+    };
   }
 
   private readonly view: IPrimitivePaneView = {
