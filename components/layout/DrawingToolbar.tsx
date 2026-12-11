@@ -1,30 +1,129 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ComponentType, ReactNode } from 'react';
 import {
   Crosshair, TrendingUp, MoveRight, Minus, Square, Ruler, Magnet, Lock, LockOpen, Trash2, Eye, EyeOff,
-  ArrowUpFromLine, ArrowDownFromLine, AlignVerticalSpaceAround,
+  ArrowUpFromLine, ArrowDownFromLine, AlignVerticalSpaceAround, MoveUpRight, Equal, Brush, Type, Waypoints,
+  Anchor, ChartBarBig,
 } from 'lucide-react';
 import type { DrawingTool } from '@/types';
 import { drawingUiStore, drawingsStore, layoutStore } from '@/hooks/stores';
 import { selectedDrawingStore } from '@/hooks/ephemeral';
 
 type Icon = ComponentType<{ className?: string }>;
-const GROUPS: { id: DrawingTool; label: string; icon: Icon }[][] = [
-  [{ id: 'cursor', label: 'Cursor en cruz / selección (Esc)', icon: Crosshair }],
-  [
-    { id: 'trendline', label: 'Línea de tendencia', icon: TrendingUp },
-    { id: 'hray', label: 'Rayo horizontal', icon: MoveRight },
-    { id: 'hline', label: 'Línea horizontal (soporte / resistencia)', icon: Minus },
-    { id: 'rect', label: 'Rectángulo / zona de oferta y demanda', icon: Square },
-    { id: 'fib', label: 'Retroceso de Fibonacci', icon: AlignVerticalSpaceAround },
-  ],
-  [
-    { id: 'long', label: 'Posición larga', icon: ArrowUpFromLine },
-    { id: 'short', label: 'Posición corta', icon: ArrowDownFromLine },
-    { id: 'ruler', label: 'Regla de medición', icon: Ruler },
-  ],
+type ToolDef = { id: DrawingTool; label: string; icon: Icon; iconClass?: string };
+const GROUPS: { name: string; tools: ToolDef[] }[] = [
+  { name: 'Cursor', tools: [{ id: 'cursor', label: 'Cursor en cruz / selección (Esc)', icon: Crosshair }] },
+  {
+    name: 'Líneas',
+    tools: [
+      { id: 'trendline', label: 'Línea de tendencia', icon: TrendingUp },
+      { id: 'arrow', label: 'Flecha', icon: MoveUpRight },
+      { id: 'hray', label: 'Rayo horizontal', icon: MoveRight },
+      { id: 'hline', label: 'Línea horizontal (soporte / resistencia)', icon: Minus },
+      { id: 'channel', label: 'Canal paralelo', icon: Equal, iconClass: '-rotate-[30deg]' },
+    ],
+  },
+  {
+    name: 'Formas y notas',
+    tools: [
+      { id: 'rect', label: 'Rectángulo / zona de oferta y demanda', icon: Square },
+      { id: 'brush', label: 'Pincel (mano alzada)', icon: Brush },
+      { id: 'text', label: 'Texto / nota', icon: Type },
+    ],
+  },
+  {
+    name: 'Fibonacci',
+    tools: [
+      { id: 'fib', label: 'Retroceso de Fibonacci', icon: AlignVerticalSpaceAround },
+      { id: 'fibext', label: 'Extensión de Fibonacci (3 puntos)', icon: Waypoints },
+    ],
+  },
+  {
+    name: 'Posiciones y medición',
+    tools: [
+      { id: 'long', label: 'Posición larga', icon: ArrowUpFromLine },
+      { id: 'short', label: 'Posición corta', icon: ArrowDownFromLine },
+      { id: 'ruler', label: 'Regla de medición', icon: Ruler },
+    ],
+  },
+  {
+    name: 'Volumen',
+    tools: [
+      { id: 'avwap', label: 'VWAP anclado', icon: Anchor },
+      { id: 'vprofile', label: 'Perfil de volumen de rango fijo', icon: ChartBarBig },
+    ],
+  },
 ];
+
+/**
+ * Grupo de herramientas al estilo TradingView: muestra la última usada del grupo;
+ * la flecha de la esquina (o un segundo clic sobre la herramienta activa) abre el resto.
+ */
+function ToolGroup({ name, tools, current, onPick }: { name: string; tools: ToolDef[]; current: DrawingTool; onPick: (t: DrawingTool) => void }) {
+  const [last, setLast] = useState<DrawingTool>(tools[0].id);
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const inGroup = tools.some((t) => t.id === current);
+  const shown = tools.find((t) => t.id === (inGroup ? current : last)) ?? tools[0];
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent | TouchEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('mousedown', close);
+    document.addEventListener('touchstart', close);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('touchstart', close);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [open]);
+
+  const pick = (t: DrawingTool) => {
+    setLast(t);
+    setOpen(false);
+    onPick(t);
+  };
+
+  return (
+    <div ref={ref} className="relative">
+      <Btn
+        title={tools.length > 1 && inGroup ? `${shown.label} · pulsa otra vez para ver más` : shown.label}
+        active={inGroup}
+        onClick={() => (tools.length > 1 && inGroup ? setOpen((o) => !o) : pick(shown.id))}
+      >
+        <shown.icon className={`h-4 w-4 ${shown.iconClass ?? ''}`} />
+      </Btn>
+      {tools.length > 1 && (
+        <button
+          aria-label={`Más herramientas: ${name}`}
+          onClick={() => setOpen((o) => !o)}
+          className="absolute bottom-0 right-0 h-3 w-3 text-[var(--muted)] hover:text-[var(--text)]"
+        >
+          <svg viewBox="0 0 6 6" className="h-full w-full"><path d="M6 1v5H1z" fill="currentColor" /></svg>
+        </button>
+      )}
+      {open && (
+        <div className="absolute left-10 top-0 z-50 w-60 rounded-lg border border-[var(--border)] bg-[var(--elev)] p-1 text-[var(--text)] shadow-xl shadow-black/30">
+          <div className="px-2 pb-1 pt-1 text-[10px] uppercase tracking-wider text-[var(--muted)]">{name}</div>
+          {tools.map((t) => (
+            <button
+              key={t.id}
+              onClick={() => pick(t.id)}
+              className={`flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-[12px] hover:bg-[var(--hover)] ${current === t.id ? 'text-[var(--accent)]' : ''}`}
+            >
+              <t.icon className={`h-4 w-4 ${t.iconClass ?? ''}`} /> {t.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 function Btn({ active, danger, title, onClick, disabled, children }: { active?: boolean; danger?: boolean; title: string; onClick?: () => void; disabled?: boolean; children: ReactNode }) {
   return (
@@ -54,12 +153,8 @@ export default function DrawingToolbar() {
   return (
     <aside className="flex w-10 shrink-0 flex-col items-center gap-0.5 border-r border-[var(--border)] bg-[var(--panel)] py-1.5">
       {GROUPS.map((g, gi) => (
-        <div key={gi} className={`flex flex-col gap-0.5 ${gi > 0 ? 'mt-2' : ''}`}>
-          {g.map((t) => (
-            <Btn key={t.id} title={t.label} active={ui.tool === t.id} onClick={() => drawingUiStore.set({ ...ui, tool: t.id })}>
-              <t.icon className={ic} />
-            </Btn>
-          ))}
+        <div key={g.name} className={gi === 1 ? 'mt-2' : ''}>
+          <ToolGroup name={g.name} tools={g.tools} current={ui.tool} onPick={(t) => drawingUiStore.set({ ...drawingUiStore.get(), tool: t })} />
         </div>
       ))}
       <div className="mt-auto flex flex-col gap-0.5">

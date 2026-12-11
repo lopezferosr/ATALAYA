@@ -63,6 +63,8 @@ export abstract class BasePrimitive implements ISeriesPrimitive<Time> {
       precision: this.precision,
       interval: this.interval,
       timeToLogical: (t) => mapper.timeToLogical(t),
+      logicalToX: (l) => ts.logicalToCoordinate(l as Logical),
+      candles: () => mapper.all,
     };
   }
 }
