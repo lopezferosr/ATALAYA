@@ -61,7 +61,7 @@ export const drawingUiStore = createPersistentStore<DrawingUiState>('atalaya:dra
 
 export interface UiState {
   rightPanelOpen: boolean;
-  rightTab: 'watchlist' | 'simulator' | 'alerts';
+  rightTab: 'watchlist' | 'simulator' | 'alerts' | 'calendar';
   editorOpen: boolean;
   editorHeight: number;
   activeScriptId: string | null;

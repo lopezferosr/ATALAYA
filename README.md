@@ -68,3 +68,9 @@ Para pruebas sin red, `YAHOO_CHART_BASE_URL`, `TWELVEDATA_BASE_URL`, `SWISSQUOTE
 - `Esc`: cancelar dibujo / volver al cursor · `Supr`/`Retroceso`: borrar dibujo seleccionado
 - `Ctrl/Cmd + S` en el editor: guardar
 - Arrastra el borde superior del Pine Editor para cambiar su altura
+
+## Plantillas, copia de seguridad y agenda
+
+- **Plantillas**: botón de plantillas en la barra superior. Guarda los indicadores del gráfico activo (y, si quieres, el estilo de velas) y aplícalos a cualquier otro gráfico con un clic.
+- **Copia de seguridad**: Ajustes → Copia de seguridad. Exporta todo (dibujos, indicadores, scripts, alertas, diario, plantillas, ajustes) a un `.json` y vuelve a importarlo en otro navegador. La API key de Twelve Data no se incluye salvo que lo marques.
+- **Agenda económica**: pestaña «Agenda» del panel derecho, con las noticias de esta semana y la siguiente (Forex Factory vía `nfs.faireconomy.media`, caché de 30 min en `/api/calendar`). Puedes filtrar por impacto y por las divisas del símbolo, y ver las noticias como líneas verticales en el gráfico. `CALENDAR_BASE_URL` permite apuntar a otra fuente con el mismo formato.

@@ -8,6 +8,7 @@ import { settingsStore, layoutStore } from '@/hooks/stores';
 import { useSymbols, findSymbol } from '@/hooks/useSymbols';
 import { useMarketData } from '@/hooks/useMarketData';
 import { useIndicatorEngine } from '@/hooks/useIndicatorEngine';
+import { useCalendarOverlay } from '@/hooks/useCalendarOverlay';
 import { useDrawingInteraction } from '@/hooks/useDrawingInteraction';
 import { replayStore, REPLAY_OFF, lastPriceStore } from '@/hooks/ephemeral';
 import { alertsStore, requestNotificationPermission, pushToast } from '@/hooks/alerts';
@@ -327,6 +328,7 @@ export default function ChartPane({ pane, index, active, showBorder }: Props) {
   }, [refs, index, pane.symbol, seriesVersion]);
 
   const indicatorResults = useIndicatorEngine(refs, pane, display, dataKey, seriesVersion);
+  useCalendarOverlay(refs, sym, seriesVersion, dataKey);
 
   useDrawingInteraction({
     containerRef,
