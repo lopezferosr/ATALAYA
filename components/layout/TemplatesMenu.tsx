@@ -17,12 +17,12 @@ export default function TemplatesMenu({ buttonClass }: { buttonClass: string }) 
         </button>
       )}
     >
-      {(close) => <Body close={close} />}
+      {(close) => <TemplatesBody close={close} />}
     </Popover>
   );
 }
 
-function Body({ close }: { close: () => void }) {
+export function TemplatesBody({ close }: { close: () => void }) {
   const templates = templatesStore.use();
   const layout = layoutStore.use();
   const pane = layout.panes[layout.activePane];
@@ -37,7 +37,7 @@ function Body({ close }: { close: () => void }) {
       <div className="max-h-60 overflow-y-auto px-1">
         {templates.map((t) => (
           <div key={t.id} className="group flex items-center rounded-md hover:bg-[var(--hover)]">
-            <button onClick={() => { applyTemplate(t.id); close(); }} className="min-w-0 flex-1 px-2 py-1.5 text-left">
+            <button onClick={() => { applyTemplate(t.id); close(); }} className="min-w-0 flex-1 px-2 py-1.5 text-left compact:py-3">
               <div className="truncate text-[12px]">{t.name}</div>
               <div className="text-[10.5px] text-[var(--muted)]">{t.indicators.length} indicadores{t.style ? ' · estilo de velas' : ''}</div>
             </button>

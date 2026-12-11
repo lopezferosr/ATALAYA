@@ -67,7 +67,7 @@ function MenuBody({ close }: { close: () => void }) {
               <div key={s.id} className="group flex items-center rounded-md hover:bg-[var(--hover)]">
                 <button
                   onClick={() => { addIndicator(layout.activePane, s.id); close(); }}
-                  className="flex min-w-0 flex-1 flex-col items-start px-2.5 py-1.5 text-left"
+                  className="flex min-w-0 flex-1 flex-col items-start px-2.5 py-1.5 text-left compact:py-2.5"
                 >
                   <span className="flex items-center gap-1.5 text-[12px]">
                     {s.name}
@@ -94,7 +94,7 @@ function MenuBody({ close }: { close: () => void }) {
               <button
                 key={s.id}
                 onClick={() => { addIndicator(layout.activePane, s.id); close(); }}
-                className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[12px] hover:bg-[var(--hover)]"
+                className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[12px] compact:py-3 hover:bg-[var(--hover)]"
               >
                 <span className="flex-1">{s.name}</span>
                 {added(s.id) && <Check className="h-3 w-3 text-[var(--accent)]" />}
@@ -108,7 +108,7 @@ function MenuBody({ close }: { close: () => void }) {
       <div className="border-t border-[var(--border)] p-1">
         <button
           onClick={() => { uiStore.set({ ...uiStore.get(), editorOpen: true }); close(); }}
-          className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[12px] hover:bg-[var(--hover)]"
+          className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[12px] compact:py-3 hover:bg-[var(--hover)]"
         >
           <CodeXml className="h-4 w-4 text-[var(--accent)]" /> Abrir Pine Editor
         </button>

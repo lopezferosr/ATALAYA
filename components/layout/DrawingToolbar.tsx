@@ -9,6 +9,8 @@ import {
 import type { DrawingTool } from '@/types';
 import { drawingUiStore, drawingsStore, layoutStore } from '@/hooks/stores';
 import { selectedDrawingStore } from '@/hooks/ephemeral';
+import { useCompact } from '@/hooks/useMedia';
+import Sheet from '@/components/ui/Sheet';
 
 type Icon = ComponentType<{ className?: string }>;
 type ToolDef = { id: DrawingTool; label: string; icon: Icon; iconClass?: string };
@@ -143,6 +145,115 @@ function Btn({ active, danger, title, onClick, disabled, children }: { active?: 
 }
 
 export default function DrawingToolbar() {
+  return useCompact() ? <CompactDrawingBar /> : <DesktopDrawingBar />;
+}
+
+const ALL_TOOLS = GROUPS.flatMap((g) => g.tools);
+
+/**
+ * Móvil: la barra lateral se pliega en un botón flotante sobre el gráfico.
+ * Al tocarlo sale una hoja con todas las herramientas; al elegir una se cierra sola.
+ */
+function CompactDrawingBar() {
+  const ui = drawingUiStore.use();
+  const layout = layoutStore.use();
+  const [open, setOpen] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const symbol = layout.panes[layout.activePane].symbol;
+  const count = (drawingsStore.use()[symbol] ?? []).length;
+  const current = ALL_TOOLS.find((t) => t.id === ui.tool) ?? ALL_TOOLS[0];
+  const drawing = ui.tool !== 'cursor';
+  const pick = (t: DrawingTool) => {
+    drawingUiStore.set({ ...drawingUiStore.get(), tool: t });
+    setOpen(false);
+  };
+  const fab = 'flex h-11 w-11 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--elev)] shadow-lg shadow-black/30';
+  const toggle = (on: boolean) =>
+    `flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border text-[11px] ${on ? 'border-[var(--accent)] text-[var(--accent)]' : 'border-[var(--border)] text-[var(--muted)]'}`;
+
+  return (
+    <>
+      <div className="absolute bottom-24 left-2 z-20 flex flex-col gap-2">
+        {drawing && (
+          <button aria-label="Volver al cursor" title="Volver al cursor" onClick={() => pick('cursor')} className={`${fab} text-[var(--muted)]`}>
+            <Crosshair className="h-5 w-5" />
+          </button>
+        )}
+        <button
+          aria-label="Herramientas de dibujo"
+          title={`Dibujo: ${current.label}`}
+          onClick={() => setOpen(true)}
+          className={`${fab} ${drawing ? 'text-[var(--accent)]' : 'text-[var(--muted)]'}`}
+        >
+          {drawing ? <current.icon className={`h-5 w-5 ${current.iconClass ?? ''}`} /> : <Brush className="h-5 w-5" />}
+        </button>
+      </div>
+      {open && (
+        <Sheet onClose={() => setOpen(false)} title="Dibujo">
+          <div className="space-y-3 px-3 pb-3">
+            {GROUPS.slice(1).map((g) => (
+              <div key={g.name}>
+                <div className="px-1 pb-1.5 text-[10px] uppercase tracking-wider text-[var(--muted)]">{g.name}</div>
+                <div className="grid grid-cols-3 gap-2">
+                  {g.tools.map((t) => (
+                    <button
+                      key={t.id}
+                      onClick={() => pick(t.id)}
+                      className={`flex h-[60px] flex-col items-center justify-center gap-1 rounded-xl border px-1 text-center text-[10.5px] leading-tight ${
+                        ui.tool === t.id ? 'border-[var(--accent)] text-[var(--accent)]' : 'border-[var(--border)]'
+                      }`}
+                    >
+                      <t.icon className={`h-5 w-5 shrink-0 ${t.iconClass ?? ''}`} />
+                      <span className="line-clamp-2">{t.label.split(' (')[0].split(' / ')[0]}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+            <div>
+              <div className="px-1 pb-1.5 text-[10px] uppercase tracking-wider text-[var(--muted)]">Opciones</div>
+              <div className="flex gap-2">
+                <label className={`${toggle(false)} relative cursor-pointer`}>
+                  <span className="h-4 w-4 rounded-full ring-1 ring-[var(--border)]" style={{ background: ui.color }} />
+                  <input type="color" value={ui.color} onChange={(e) => drawingUiStore.set({ ...ui, color: e.target.value })} className="absolute inset-0 h-full w-full opacity-0" />
+                </label>
+                <button aria-label="Imán OHLC" className={toggle(ui.magnet)} onClick={() => drawingUiStore.set({ ...ui, magnet: !ui.magnet })}>
+                  <Magnet className="h-4 w-4" />
+                </button>
+                <button aria-label={ui.locked ? 'Desbloquear dibujos' : 'Bloquear dibujos'} className={toggle(ui.locked)} onClick={() => drawingUiStore.set({ ...ui, locked: !ui.locked })}>
+                  {ui.locked ? <Lock className="h-4 w-4" /> : <LockOpen className="h-4 w-4" />}
+                </button>
+                <button aria-label={ui.hidden ? 'Mostrar dibujos' : 'Ocultar dibujos'} className={toggle(ui.hidden)} onClick={() => drawingUiStore.set({ ...ui, hidden: !ui.hidden })}>
+                  {ui.hidden ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+                <button
+                  aria-label={`Limpiar dibujos de ${symbol}`}
+                  disabled={count === 0}
+                  className={`${toggle(false)} disabled:opacity-30 ${confirm ? '!border-[#f7525f] !text-[#f7525f]' : ''}`}
+                  onClick={() => {
+                    if (!confirm) {
+                      setConfirm(true);
+                      setTimeout(() => setConfirm(false), 2500);
+                      return;
+                    }
+                    drawingsStore.set((a) => ({ ...a, [symbol]: [] }));
+                    selectedDrawingStore.set(null);
+                    setConfirm(false);
+                  }}
+                >
+                  <Trash2 className="h-4 w-4" />
+                  {confirm && <span>¿{count}?</span>}
+                </button>
+              </div>
+            </div>
+          </div>
+        </Sheet>
+      )}
+    </>
+  );
+}
+
+function DesktopDrawingBar() {
   const ui = drawingUiStore.use();
   const layout = layoutStore.use();
   const [confirm, setConfirm] = useState(false);

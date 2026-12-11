@@ -9,6 +9,8 @@ import DrawingToolbar from './layout/DrawingToolbar';
 import ChartGrid from './chart/ChartGrid';
 import PineEditor from './pine/PineEditor';
 import RightPanel from './panels/RightPanel';
+import BottomNav from './layout/BottomNav';
+import { COMPACT_QUERY, matches } from '@/hooks/useMedia';
 import SettingsModal from './settings/SettingsModal';
 import AlertEngine from './alerts/AlertEngine';
 import Toasts from './alerts/Toasts';
@@ -30,6 +32,12 @@ export default function AppShell() {
 
   // Liberar el worker de scripts al cerrar la app
   useEffect(() => () => scriptRunner.dispose(), []);
+
+  // En el móvil se abre siempre en el gráfico (paneles y editor taparían la pantalla entera)
+  useEffect(() => {
+    const u = uiStore.get();
+    if (matches(COMPACT_QUERY) && (u.rightPanelOpen || u.editorOpen)) uiStore.set({ ...u, rightPanelOpen: false, editorOpen: false });
+  }, []);
 
   // La interfaz adopta el color del lienzo para un aspecto continuo y minimalista
   useEffect(() => {
@@ -54,6 +62,7 @@ export default function AppShell() {
         </main>
         <RightPanel />
       </div>
+      <BottomNav />
       {settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} />}
       {modal === 'backtest' && <BacktestModal onClose={closeModal} />}
       {modal === 'journal' && <JournalModal onClose={closeModal} />}

@@ -27,7 +27,7 @@ export default function DrawingStyleBar({ symbol }: { symbol: string }) {
     drawingsStore.set((a) => ({ ...a, [symbol]: (a[symbol] ?? []).map((x) => (x.id === d.id ? { ...x, ...p } : x)) }));
 
   return (
-    <div className="absolute left-1/2 top-2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--elev)] px-2 py-1 text-xs text-[var(--text)] shadow-lg">
+    <div className="no-scrollbar absolute left-1/2 top-2 z-20 flex max-w-[calc(100%-1rem)] -translate-x-1/2 items-center gap-2 overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--elev)] px-2 py-1 text-xs text-[var(--text)] shadow-lg">
       <span className="text-[var(--muted)]">{NAMES[d.type]}</span>
       {d.type !== 'long' && d.type !== 'short' && (
         <label className="flex items-center gap-1" title="Color de línea">
@@ -51,7 +51,7 @@ export default function DrawingStyleBar({ symbol }: { symbol: string }) {
           onFocus={(e) => e.target.select()}
           onChange={(e) => patch({ text: e.target.value })}
           onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-          className="w-44 rounded border border-[var(--border)] bg-[var(--bg)] px-1.5 py-0.5 outline-none focus:border-[var(--accent)]"
+          className="w-44 shrink-0 rounded border border-[var(--border)] bg-[var(--bg)] px-1.5 py-0.5 outline-none compact:w-36 focus:border-[var(--accent)]"
         />
       )}
       {(d.type === 'rect' || d.type === 'channel') && (
@@ -73,7 +73,7 @@ export default function DrawingStyleBar({ symbol }: { symbol: string }) {
       <button
         title="Duplicar"
         disabled={locked}
-        className="rounded p-1 hover:bg-[var(--hover)] disabled:opacity-30"
+        className="rounded p-1 compact:p-2.5 hover:bg-[var(--hover)] disabled:opacity-30"
         onClick={() => {
           const copy: Drawing = { ...structuredClone(d), id: uid('d_') };
           copy.points = copy.points.map((p) => ({ ...p, price: p.price * 1.002 }));
@@ -86,7 +86,7 @@ export default function DrawingStyleBar({ symbol }: { symbol: string }) {
       <button
         title="Eliminar (Supr)"
         disabled={locked}
-        className="rounded p-1 hover:bg-[var(--hover)] hover:text-[#f23645] disabled:opacity-30"
+        className="rounded p-1 compact:p-2.5 hover:bg-[var(--hover)] hover:text-[#f23645] disabled:opacity-30"
         onClick={() => {
           drawingsStore.set((a) => ({ ...a, [symbol]: (a[symbol] ?? []).filter((x) => x.id !== d.id) }));
           selectedDrawingStore.set(null);

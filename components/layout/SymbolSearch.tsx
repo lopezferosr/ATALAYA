@@ -64,7 +64,7 @@ export default function SymbolSearch({ value, onSelect }: Props) {
     <Popover
       className="w-[360px]"
       trigger={() => (
-        <button className="flex h-8 items-center gap-1.5 rounded-md px-2 text-[13px] font-semibold tracking-tight hover:bg-[var(--hover)]">
+        <button className="flex h-8 items-center gap-1.5 rounded-md px-2 text-[13px] compact:h-11 font-semibold tracking-tight hover:bg-[var(--hover)]">
           <Search className="h-3.5 w-3.5 text-[var(--muted)]" />
           {value}
           <ChevronDown className="h-3 w-3 text-[var(--muted)]" />
@@ -85,7 +85,7 @@ export default function SymbolSearch({ value, onSelect }: Props) {
                 }
               }}
               placeholder="Buscar símbolo…"
-              className="w-full rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1.5 text-sm outline-none focus:border-[#3b82f6]"
+              className="w-full rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1.5 text-sm outline-none focus:border-[#3b82f6] compact:py-2.5"
             />
             <div className="mt-2"><AssetFilter value={filter} onChange={setFilter} /></div>
           </div>
@@ -97,7 +97,7 @@ export default function SymbolSearch({ value, onSelect }: Props) {
                   onSelect(s.symbol);
                   close();
                 }}
-                className={`group flex cursor-pointer items-center justify-between px-3 py-1.5 text-xs hover:bg-[var(--hover)] ${s.symbol === value ? 'bg-[#3b82f6]/10' : ''}`}
+                className={`group flex cursor-pointer items-center justify-between px-3 py-1.5 text-xs compact:py-3 compact:text-[13px] hover:bg-[var(--hover)] ${s.symbol === value ? 'bg-[#3b82f6]/10' : ''}`}
               >
                 <div>
                   <div className="flex items-center gap-1.5 font-semibold">{s.symbol} <AssetBadge cls={assetClassOf(s)} /></div>

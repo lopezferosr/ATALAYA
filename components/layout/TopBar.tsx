@@ -19,9 +19,11 @@ import TimeframePicker from './TimeframePicker';
 import IndicatorsMenu from './IndicatorsMenu';
 import Popover from '@/components/ui/Popover';
 import InstallButton from '@/components/pwa/InstallButton';
+import { useCompact } from '@/hooks/useMedia';
+import MoreMenu from './MoreMenu';
 
 type Icon = ComponentType<{ className?: string }>;
-const CHART_TYPES: { id: ChartType; label: string; icon: Icon }[] = [
+export const CHART_TYPES: { id: ChartType; label: string; icon: Icon }[] = [
   { id: 'candles', label: 'Velas japonesas', icon: ChartCandlestick },
   { id: 'hollow', label: 'Velas huecas', icon: CandlestickChart },
   { id: 'bars', label: 'Barras OHLC', icon: ChartBar },
@@ -35,15 +37,15 @@ const LAYOUTS: { id: LayoutMode; label: string; icon: Icon }[] = [
   { id: '4', label: 'Cuadrícula 2×2', icon: LayoutGrid },
 ];
 
-const iconBtn = (active = false) =>
-  `relative flex h-8 min-w-8 items-center justify-center gap-1.5 rounded-md px-2 text-[12px] transition-colors ${
+export const iconBtn = (active = false) =>
+  `relative flex h-8 min-w-8 compact:h-11 compact:min-w-11 items-center justify-center gap-1.5 rounded-md px-2 text-[12px] transition-colors ${
     active ? 'text-[var(--accent)]' : 'text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--text)]'
   }`;
 const Gap = () => <div className="mx-1 hidden h-4 w-px bg-[var(--border)] sm:block" />;
 
-function MenuItem({ active, onClick, children }: { active?: boolean; onClick: () => void; children: ReactNode }) {
+export function MenuItem({ active, onClick, children }: { active?: boolean; onClick: () => void; children: ReactNode }) {
   return (
-    <button onClick={onClick} className={`flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[12px] hover:bg-[var(--hover)] ${active ? 'text-[var(--accent)]' : ''}`}>
+    <button onClick={onClick} className={`flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[12px] compact:py-3 compact:text-[13px] hover:bg-[var(--hover)] ${active ? 'text-[var(--accent)]' : ''}`}>
       {children}
     </button>
   );
@@ -59,6 +61,27 @@ export default function TopBar({ onOpenSettings }: { onOpenSettings: () => void 
   const replayOn = (replays[pane.id] ?? REPLAY_OFF).mode !== 'off';
   const ct = CHART_TYPES.find((c) => c.id === settings.chartType) ?? CHART_TYPES[0];
   const lt = LAYOUTS.find((l) => l.id === layout.mode) ?? LAYOUTS[0];
+  const compact = useCompact();
+
+  if (compact) {
+    // Móvil: sólo lo esencial a la vista; el resto va en la hoja «Más»
+    return (
+      <header className="flex h-12 shrink-0 items-center border-b border-[var(--border)] bg-[var(--panel)] px-1 text-[var(--text)]">
+        <SymbolSearch value={pane.symbol} onSelect={(s) => updatePane(layout.activePane, { symbol: s })} />
+        <TimeframePicker value={pane.timeframe} onChange={(tf) => updatePane(layout.activePane, { timeframe: tf })} />
+        <IndicatorsMenu buttonClass={iconBtn()} />
+        {replayOn && (
+          <button className={iconBtn(true)} title="Salir del replay" onClick={() => replayStore.set((s) => ({ ...s, [pane.id]: REPLAY_OFF }))}>
+            <History className="h-4 w-4" />
+          </button>
+        )}
+        <div className="flex-1" />
+        <FeedIndicator />
+        <AccountButton className={iconBtn()} />
+        <MoreMenu buttonClass={iconBtn()} onOpenSettings={onOpenSettings} />
+      </header>
+    );
+  }
 
   return (
     <header className="flex h-10 shrink-0 items-center gap-0 sm:gap-0.5 border-b border-[var(--border)] bg-[var(--panel)] px-1.5 text-[var(--text)]">
@@ -127,43 +150,7 @@ export default function TopBar({ onOpenSettings }: { onOpenSettings: () => void 
           </button>
         )}
       >
-        {(close) => (
-          <div>
-            {LAYOUTS.map((l) => (
-              <MenuItem
-                key={l.id}
-                active={l.id === layout.mode}
-                onClick={() => {
-                  layoutStore.set({ ...layout, mode: l.id, activePane: Math.min(layout.activePane, l.id === '1' ? 0 : l.id === '4' ? 3 : 1) });
-                  close();
-                }}
-              >
-                <l.icon className="h-4 w-4" /> {l.label}
-              </MenuItem>
-            ))}
-            <div className="mt-1 space-y-1.5 border-t border-[var(--border)] px-2.5 py-2 text-[12px]">
-              <label className="flex cursor-pointer items-center justify-between gap-2">
-                <span className="flex items-center gap-1.5"><Crosshair className="h-3.5 w-3.5" /> Sincronizar crosshair</span>
-                <input type="checkbox" checked={layout.syncCrosshair} onChange={(e) => layoutStore.set({ ...layout, syncCrosshair: e.target.checked })} className="accent-[var(--accent)]" />
-              </label>
-              <label className="flex cursor-pointer items-center justify-between gap-2">
-                <span className="flex items-center gap-1.5"><Link2 className="h-3.5 w-3.5" /> Sincronizar símbolo</span>
-                <input
-                  type="checkbox"
-                  checked={layout.syncSymbol}
-                  onChange={(e) =>
-                    layoutStore.set({
-                      ...layout,
-                      syncSymbol: e.target.checked,
-                      panes: e.target.checked ? layout.panes.map((p) => ({ ...p, symbol: pane.symbol })) : layout.panes,
-                    })
-                  }
-                  className="accent-[var(--accent)]"
-                />
-              </label>
-            </div>
-          </div>
-        )}
+        {(close) => <LayoutBody close={close} />}
       </Popover>
       <InstallButton className={iconBtn()} />
       <button className={`${iconBtn(ui.editorOpen)} max-sm:hidden`} onClick={() => uiStore.set({ ...ui, editorOpen: !ui.editorOpen })} title="Pine Editor">
@@ -177,5 +164,48 @@ export default function TopBar({ onOpenSettings }: { onOpenSettings: () => void 
       </button>
       <AccountButton className={iconBtn()} />
     </header>
+  );
+}
+
+/** Elegir cuántos gráficos y qué sincronizar (menú de la barra y hoja «Más» del móvil) */
+export function LayoutBody({ close }: { close: () => void }) {
+  const layout = layoutStore.use();
+  const pane = layout.panes[layout.activePane];
+  return (
+    <div>
+      {LAYOUTS.map((l) => (
+        <MenuItem
+          key={l.id}
+          active={l.id === layout.mode}
+          onClick={() => {
+            layoutStore.set({ ...layout, mode: l.id, activePane: Math.min(layout.activePane, l.id === '1' ? 0 : l.id === '4' ? 3 : 1) });
+            close();
+          }}
+        >
+          <l.icon className="h-4 w-4" /> {l.label}
+        </MenuItem>
+      ))}
+      <div className="mt-1 space-y-1.5 border-t border-[var(--border)] px-2.5 py-2 text-[12px]">
+        <label className="flex cursor-pointer items-center justify-between gap-2 compact:py-2">
+          <span className="flex items-center gap-1.5"><Crosshair className="h-3.5 w-3.5" /> Sincronizar crosshair</span>
+          <input type="checkbox" checked={layout.syncCrosshair} onChange={(e) => layoutStore.set({ ...layout, syncCrosshair: e.target.checked })} className="accent-[var(--accent)]" />
+        </label>
+        <label className="flex cursor-pointer items-center justify-between gap-2 compact:py-2">
+          <span className="flex items-center gap-1.5"><Link2 className="h-3.5 w-3.5" /> Sincronizar símbolo</span>
+          <input
+            type="checkbox"
+            checked={layout.syncSymbol}
+            onChange={(e) =>
+              layoutStore.set({
+                ...layout,
+                syncSymbol: e.target.checked,
+                panes: e.target.checked ? layout.panes.map((p) => ({ ...p, symbol: pane.symbol })) : layout.panes,
+              })
+            }
+            className="accent-[var(--accent)]"
+          />
+        </label>
+      </div>
+    </div>
   );
 }

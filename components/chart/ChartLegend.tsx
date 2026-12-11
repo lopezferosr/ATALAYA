@@ -32,12 +32,12 @@ export default function ChartLegend({ pane, paneIndex, sym, candle, prev, precis
       <div className="pointer-events-none absolute left-2 top-1.5 z-10 flex max-w-[calc(100%-90px)] flex-col gap-0.5 text-[11px]">
         <div className="flex flex-wrap items-center gap-x-2">
           <span className="font-semibold text-[var(--text)]">{sym.symbol}</span>
-          <span className="text-[var(--muted)]">· {pane.timeframe} · {source}</span>
+          <span className="text-[var(--muted)] phone:hidden">· {pane.timeframe} · {source}</span>
           {candle && (
             <span className="flex gap-2 font-mono">
-              <span className="text-[var(--muted)]">O<span className={col}>{formatPrice(candle.open, precision)}</span></span>
-              <span className="text-[var(--muted)]">H<span className={col}>{formatPrice(candle.high, precision)}</span></span>
-              <span className="text-[var(--muted)]">L<span className={col}>{formatPrice(candle.low, precision)}</span></span>
+              <span className="text-[var(--muted)] phone:hidden">O<span className={col}>{formatPrice(candle.open, precision)}</span></span>
+              <span className="text-[var(--muted)] phone:hidden">H<span className={col}>{formatPrice(candle.high, precision)}</span></span>
+              <span className="text-[var(--muted)] phone:hidden">L<span className={col}>{formatPrice(candle.low, precision)}</span></span>
               <span className="text-[var(--muted)]">C<span className={col}>{formatPrice(candle.close, precision)}</span></span>
               {chg !== null && <span className={col}>{chg >= 0 ? '+' : ''}{chg.toFixed(2)}%</span>}
             </span>
@@ -69,13 +69,13 @@ export default function ChartLegend({ pane, paneIndex, sym, candle, prev, precis
                 </span>
               )}
               <span className="flex items-center gap-0.5 opacity-60 group-hover:opacity-100">
-                <button className="rounded p-0.5 hover:bg-[var(--hover)]" title={inst.visible ? 'Ocultar' : 'Mostrar'} onClick={() => updateIndicator(paneIndex, inst.id, { visible: !inst.visible })}>
+                <button className="rounded p-0.5 compact:p-1.5 hover:bg-[var(--hover)]" title={inst.visible ? 'Ocultar' : 'Mostrar'} onClick={() => updateIndicator(paneIndex, inst.id, { visible: !inst.visible })}>
                   {inst.visible ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
                 </button>
-                <button className="rounded p-0.5 hover:bg-[var(--hover)]" title="Parámetros y colores" onClick={() => setEditing(inst.id)}>
+                <button className="rounded p-0.5 compact:p-1.5 hover:bg-[var(--hover)]" title="Parámetros y colores" onClick={() => setEditing(inst.id)}>
                   <Settings2 className="h-3.5 w-3.5" />
                 </button>
-                <button className="rounded p-0.5 hover:bg-[var(--hover)] hover:text-[#ef5350]" title="Eliminar" onClick={() => removeIndicator(paneIndex, inst.id)}>
+                <button className="rounded p-0.5 compact:p-1.5 hover:bg-[var(--hover)] hover:text-[#ef5350]" title="Eliminar" onClick={() => removeIndicator(paneIndex, inst.id)}>
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
               </span>
