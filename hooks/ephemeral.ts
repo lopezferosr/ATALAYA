@@ -25,3 +25,14 @@ export const lastPriceStore = createStore<Record<string, number>>({});
 
 /** Dibujo seleccionado actualmente (global, sólo uno a la vez) */
 export const selectedDrawingStore = createStore<{ symbol: string; id: string } | null>(null);
+
+export interface FeedStatus {
+  symbol: string;
+  feed: 'binance' | 'twelvedata' | 'yahoo' | 'synthetic';
+  marketOpen: boolean;
+  /** ms epoch del último tick recibido */
+  lastUpdate: number;
+  warning: string | null;
+}
+/** Estado de conexión por panel (indicador de la barra superior) */
+export const feedStatusStore = createStore<Record<string, FeedStatus>>({});

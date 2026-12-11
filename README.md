@@ -19,7 +19,7 @@ npm run build    # compilación de producción (sin errores de tipos ni lint)
 | Dibujo: tendencia, rayo, horizontal, rectángulo, Fibonacci, largo/corto con R:R, regla, imán, candado, limpiar | `components/layout/DrawingToolbar.tsx`, `hooks/useDrawingInteraction.ts`, `components/chart/primitives/drawingGeometry.ts` |
 | Multigráfico 1 / 2V / 2H / 4 con sincronización de crosshair y símbolo | `components/chart/ChartGrid.tsx`, `utils/crosshairBus.ts` |
 | Replay de barras | `components/chart/ReplayBar.tsx` |
-| Datos: Binance REST+WS, Twelve Data (API key), generador realista | `services/marketData.ts` |
+| Datos: Binance REST+WS (cripto) · `/api/market` con Twelve Data o Yahoo (Forex/metales) · generador de respaldo | `config/symbols.ts`, `services/marketData.ts`, `app/api/market/route.ts`, `services/marketServer.ts` |
 | Watchlist y simulador de riesgo con registro de operaciones | `components/panels/` |
 
 Todo se guarda en `localStorage` (claves `atalaya:*`): ajustes, layout, indicadores por gráfico, scripts, dibujos (por símbolo), símbolos personalizados, watchlist y simulador.
@@ -45,8 +45,19 @@ Pulsa **API** en el editor para ver la referencia completa.
 
 ## Datos de mercado
 
-- **Cripto (Binance):** 1000 velas por REST + WebSocket `kline` en vivo y `miniTicker` para la watchlist. Si Binance no responde (por ejemplo, bloqueo geográfico), el gráfico cae al generador sintético y muestra un aviso.
-- **XAUUSD / EURUSD / NAS100:** sin API key, generador OHLCV realista (random walk con clustering de volatilidad, estacionalidad intradía y precio vivo compartido entre gráficos). Con API key de Twelve Data (Ajustes → Datos) usa `time_series` y sondea `/price` cada 15 s (3m, 6h y 12h se agregan desde 1m/1h/4h).
+Registro de símbolos en `config/symbols.ts`:
+
+- **CRYPTO** (BTCUSDT, ETHUSDT, SOLUSDT, BNBUSDT, XRPUSDT) → Binance directo desde el navegador: 1000 velas por `GET /api/v3/klines` y WebSocket público `wss://stream.binance.com:9443/ws/<symbol>@kline_<interval>` (6h → `6h` nativo). Watchlist con `@miniTicker`.
+- **FOREX & METALS** (XAUUSD, XAGUSD, EURUSD, GBPUSD, USDJPY, NAS100) → `GET /api/market` (`app/api/market/route.ts` + `services/marketServer.ts`):
+  - **Con API key de Twelve Data** (Configuración → Proveedores de Datos, enviada en el header `x-twelvedata-key`; o `TWELVEDATA_API_KEY` en `.env.local`): `time_series` con XAU/USD, EUR/USD… 3m, 6h y 12h se construyen agregando 1m, 1h y 4h por tiempo UTC (6h = 00-06, 06-12, 12-18, 18-24). Precio en vivo por sondeo de `/price` (intervalo configurable, 10 s por defecto) con caché compartida en el servidor.
+  - **Sin API key** (o si Twelve Data falla o se agotan los créditos): Yahoo Finance chart v8 (XAUUSD → `GC=F`, XAGUSD → `SI=F`, EURUSD → `EURUSD=X`, USDJPY → `JPY=X`, NAS100 → `^NDX`) más un simulador ligero de ticks (1/s) que oscila alrededor del último precio real y converge a él. Con el mercado cerrado no se simula nada.
+  - Si todo falla, el gráfico usa el generador sintético y lo avisa.
+- Indicador de conexión en la barra superior: «Binance Live», «XAUUSD Live · Twelve Data», «XAUUSD Live · Yahoo Feed», «mercado cerrado» o «Datos sintéticos».
+- La watchlist de Forex usa Yahoo por defecto aunque haya API key, para no gastar créditos de Twelve Data (desactivable en Ajustes).
+
+Nota: el oro de Yahoo es el futuro `GC=F` (COMEX), que cotiza unos dólares por encima del spot. Para spot exacto usa Twelve Data.
+
+Para pruebas sin red, `YAHOO_CHART_BASE_URL` y `TWELVEDATA_BASE_URL` permiten apuntar el endpoint a un servidor simulado.
 
 ## Atajos
 

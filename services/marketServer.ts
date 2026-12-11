@@ -1,0 +1,179 @@
+/**
+ * Lógica de servidor de /api/market: Twelve Data (con API key) y Yahoo Finance
+ * (respaldo gratuito sin configuración). Sólo se importa desde la API Route.
+ */
+import type { Candle, Timeframe } from '@/types';
+import { TF_SECONDS } from '@/utils/timeframes';
+import { aggregateCandles } from '@/utils/candles';
+
+export type FeedProvider = 'twelvedata' | 'yahoo';
+
+export interface HistoryResponse {
+  provider: FeedProvider;
+  symbol: string;
+  candles: Candle[];
+  warning?: string;
+}
+
+export interface PriceResponse {
+  provider: FeedProvider;
+  symbol: string;
+  price: number;
+  prevClose: number | null;
+  marketOpen: boolean;
+  time: number;
+  warning?: string;
+}
+
+// ─── Caché en memoria (compartida por todas las pestañas/gráficos) ──
+const cache = new Map<string, { exp: number; value: unknown }>();
+const inflight = new Map<string, Promise<unknown>>();
+
+async function cached<T>(key: string, ttlMs: number, fn: () => Promise<T>): Promise<T> {
+  const hit = cache.get(key);
+  if (hit && hit.exp > Date.now()) return hit.value as T;
+  const running = inflight.get(key);
+  if (running) return running as Promise<T>;
+  const p = fn()
+    .then((v) => {
+      cache.set(key, { exp: Date.now() + ttlMs, value: v });
+      if (cache.size > 500) {
+        const now = Date.now();
+        for (const [k, e] of cache) if (e.exp < now) cache.delete(k);
+      }
+      return v;
+    })
+    .finally(() => inflight.delete(key));
+  inflight.set(key, p);
+  return p;
+}
+
+// ─── Twelve Data ────────────────────────────────────────────────────
+// Las URLs base se pueden sobrescribir por entorno (útil para tests con un servidor simulado)
+const TD = process.env.TWELVEDATA_BASE_URL || 'https://api.twelvedata.com';
+/** [intervalo nativo, temporalidad nativa] — 3m, 6h y 12h se agregan */
+const TD_INTERVAL: Record<Timeframe, [string, Timeframe]> = {
+  '1m': ['1min', '1m'], '3m': ['1min', '1m'], '5m': ['5min', '5m'], '15m': ['15min', '15m'],
+  '30m': ['30min', '30m'], '1h': ['1h', '1h'], '2h': ['2h', '2h'], '4h': ['4h', '4h'],
+  '6h': ['1h', '1h'], '12h': ['4h', '4h'], '1D': ['1day', '1D'], '1W': ['1week', '1W'],
+};
+
+interface TdError { status?: string; code?: number; message?: string }
+
+async function tdFetch<T>(path: string, key: string): Promise<T> {
+  const res = await fetch(`${TD}${path}${path.includes('?') ? '&' : '?'}apikey=${encodeURIComponent(key)}`, { cache: 'no-store' });
+  const json = (await res.json()) as T & TdError;
+  if (json.status === 'error' || (json.code && json.code >= 400)) {
+    throw new Error(`Twelve Data ${json.code ?? res.status}: ${json.message ?? 'error'}`);
+  }
+  return json;
+}
+
+function parseTdDate(s: string): number {
+  return Math.floor(Date.parse(s.length <= 10 ? `${s}T00:00:00Z` : `${s.replace(' ', 'T')}Z`) / 1000);
+}
+
+export async function tdHistory(tdSymbol: string, tf: Timeframe, limit: number, key: string): Promise<Candle[]> {
+  const [interval, nativeTf] = TD_INTERVAL[tf];
+  const factor = TF_SECONDS[tf] / TF_SECONDS[nativeTf];
+  const size = Math.min(5000, Math.ceil(limit * factor) + Math.ceil(factor));
+  return cached(`td:h:${tdSymbol}:${tf}:${size}:${key.slice(-6)}`, 20_000, async () => {
+    const json = await tdFetch<{ values?: { datetime: string; open: string; high: string; low: string; close: string; volume?: string }[] }>(
+      `/time_series?symbol=${encodeURIComponent(tdSymbol)}&interval=${interval}&outputsize=${size}&timezone=UTC&order=ASC`,
+      key,
+    );
+    const candles: Candle[] = (json.values ?? []).map((v) => ({
+      time: parseTdDate(v.datetime),
+      open: +v.open, high: +v.high, low: +v.low, close: +v.close,
+      volume: v.volume ? +v.volume : 0,
+    }));
+    if (candles.length === 0) throw new Error('Twelve Data: sin velas');
+    // agregamos siempre: alinea a la temporalidad y une 6×1h → 6h, 3×4h → 12h, 3×1m → 3m
+    return aggregateCandles(candles, tf).slice(-limit);
+  });
+}
+
+export async function tdPrice(tdSymbol: string, key: string, ttlMs: number) {
+  const price = await cached(`td:p:${tdSymbol}:${key.slice(-6)}`, ttlMs, async () => {
+    const j = await tdFetch<{ price?: string }>(`/price?symbol=${encodeURIComponent(tdSymbol)}`, key);
+    if (!j.price) throw new Error('Twelve Data: sin precio');
+    return +j.price;
+  });
+  // cierre previo y estado del mercado: cambian poco, caché larga (ahorra créditos)
+  const quote = await cached(`td:q:${tdSymbol}:${key.slice(-6)}`, 10 * 60_000, async () => {
+    const j = await tdFetch<{ previous_close?: string; is_market_open?: boolean }>(`/quote?symbol=${encodeURIComponent(tdSymbol)}`, key);
+    return { prevClose: j.previous_close ? +j.previous_close : null, open: j.is_market_open ?? true };
+  }).catch(() => ({ prevClose: null, open: true }));
+  return { price, prevClose: quote.prevClose, marketOpen: quote.open };
+}
+
+// ─── Yahoo Finance (gratuito, sin API key) ──────────────────────────
+const YF = process.env.YAHOO_CHART_BASE_URL || 'https://query1.finance.yahoo.com/v8/finance/chart';
+/** [intervalo Yahoo, rango, temporalidad nativa] */
+const YF_INTERVAL: Record<Timeframe, [string, string, Timeframe]> = {
+  '1m': ['1m', '5d', '1m'], '3m': ['1m', '5d', '1m'], '5m': ['5m', '10d', '5m'], '15m': ['15m', '30d', '15m'],
+  '30m': ['30m', '60d', '30m'], '1h': ['60m', '90d', '1h'], '2h': ['60m', '180d', '1h'], '4h': ['60m', '1y', '1h'],
+  '6h': ['60m', '1y', '1h'], '12h': ['60m', '2y', '1h'], '1D': ['1d', '5y', '1D'], '1W': ['1wk', '20y', '1W'],
+};
+
+interface YahooChart {
+  chart: {
+    result?: {
+      meta: { regularMarketPrice?: number; chartPreviousClose?: number; previousClose?: number; regularMarketTime?: number };
+      timestamp?: number[];
+      indicators: { quote: { open: (number | null)[]; high: (number | null)[]; low: (number | null)[]; close: (number | null)[]; volume?: (number | null)[] }[] };
+    }[];
+    error?: { description?: string } | null;
+  };
+}
+
+async function yfFetch(symbol: string, interval: string, range: string): Promise<NonNullable<YahooChart['chart']['result']>[number]> {
+  const res = await fetch(`${YF}/${encodeURIComponent(symbol)}?interval=${interval}&range=${range}&includePrePost=false`, {
+    cache: 'no-store',
+    headers: { 'User-Agent': 'Mozilla/5.0 (compatible; Atalaya/1.0)', Accept: 'application/json' },
+  });
+  if (!res.ok) throw new Error(`Yahoo Finance respondió ${res.status}`);
+  const json = (await res.json()) as YahooChart;
+  const r = json.chart.result?.[0];
+  if (!r) throw new Error(`Yahoo Finance: ${json.chart.error?.description ?? 'sin datos'}`);
+  return r;
+}
+
+export async function yfHistory(yfSymbol: string, tf: Timeframe, limit: number): Promise<Candle[]> {
+  const [interval, range, nativeTf] = YF_INTERVAL[tf];
+  return cached(`yf:h:${yfSymbol}:${tf}`, 30_000, async () => {
+    const r = await yfFetch(yfSymbol, interval, range);
+    const q = r.indicators.quote[0];
+    const ts = r.timestamp ?? [];
+    const raw: Candle[] = [];
+    for (let i = 0; i < ts.length; i++) {
+      const o = q.open[i], h = q.high[i], l = q.low[i], c = q.close[i];
+      if (o == null || h == null || l == null || c == null) continue;
+      raw.push({ time: ts[i], open: o, high: h, low: l, close: c, volume: q.volume?.[i] ?? 0 });
+    }
+    if (raw.length === 0) throw new Error('Yahoo Finance: sin velas');
+    // Velas D/W de Yahoo empiezan a las 22-23h UTC del día anterior: desplazamos 6h antes de alinear
+    const shift = nativeTf === '1D' || nativeTf === '1W' ? 6 * 3600 : 0;
+    return aggregateCandles(raw, tf, shift).slice(-limit);
+  });
+}
+
+export async function yfPrice(yfSymbol: string) {
+  return cached(`yf:p:${yfSymbol}`, 4_000, async () => {
+    const r = await yfFetch(yfSymbol, '1m', '1d');
+    const q = r.indicators.quote[0];
+    let last: number | null = r.meta.regularMarketPrice ?? null;
+    // el último cierre de 1m suele ser más reciente que regularMarketPrice
+    for (let i = q.close.length - 1; i >= 0; i--) {
+      if (q.close[i] != null) { last = q.close[i]; break; }
+    }
+    if (last == null) throw new Error('Yahoo Finance: sin precio');
+    const t = r.meta.regularMarketTime ?? 0;
+    return {
+      price: last,
+      prevClose: r.meta.previousClose ?? r.meta.chartPreviousClose ?? null,
+      // si no hay cotizaciones en 15 min consideramos el mercado cerrado (fines de semana, festivos)
+      marketOpen: Date.now() / 1000 - t < 15 * 60,
+    };
+  });
+}

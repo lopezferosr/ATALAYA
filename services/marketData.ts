@@ -1,30 +1,58 @@
 /**
  * Arquitectura de datos de mercado con adaptadores intercambiables.
  *
- *  - BinanceAdapter:   REST (1000 velas) + WebSocket kline/miniTicker en vivo.
- *  - TwelveDataAdapter: REST time_series + sondeo de /price (requiere API key).
- *  - SyntheticAdapter: motor OHLCV realista (random walk con régimen de
- *    volatilidad, estacionalidad intradía y precio vivo compartido).
+ *  - BinanceAdapter (CRYPTO): REST /api/v3/klines (1000 velas) + WebSocket
+ *    público kline/miniTicker directamente desde el navegador (Binance permite CORS).
+ *  - MarketProxyAdapter (FOREX & METALES): pasa por /api/market (Next.js), que usa
+ *    Twelve Data si hay API key y Yahoo Finance si no, evitando CORS y sin exponer
+ *    la clave a terceros. Precio en vivo por sondeo compartido + simulador ligero
+ *    de ticks sobre el precio real en modo Yahoo.
+ *  - SyntheticAdapter: motor OHLCV realista, último respaldo si todo falla.
  *
  * `resolveAdapter()` decide qué adaptador usar para un símbolo.
  */
 import type { Candle, ProviderId, SymbolInfo, TickerData, Timeframe } from '@/types';
 import { TF_SECONDS, alignTime, nowSec } from '@/utils/timeframes';
+import { toTwelveDataSymbol, toYahooSymbol } from '@/config/symbols';
+
+/** Fuente real de los datos (para el indicador de conexión) */
+export type FeedKind = 'binance' | 'twelvedata' | 'yahoo' | 'synthetic';
+
+export const FEED_LABEL: Record<FeedKind, string> = {
+  binance: 'Binance',
+  twelvedata: 'Twelve Data',
+  yahoo: 'Yahoo Feed',
+  synthetic: 'Sintético',
+};
 
 export type LiveUpdate =
   | { kind: 'candle'; candle: Candle }
-  | { kind: 'tick'; time: number; price: number; volume: number };
+  | { kind: 'tick'; time: number; price: number; volume: number }
+  | { kind: 'status'; feed: FeedKind; marketOpen: boolean; warning?: string };
+
+export interface HistoryResult {
+  candles: Candle[];
+  feed: FeedKind;
+  warning?: string;
+}
+
+export interface FeedConfig {
+  twelveDataApiKey: string;
+  marketPollMs: number;
+  watchlistViaYahoo: boolean;
+}
 
 export interface MarketDataAdapter {
   readonly id: ProviderId;
   readonly label: string;
-  fetchHistory(sym: SymbolInfo, tf: Timeframe, limit?: number, signal?: AbortSignal): Promise<Candle[]>;
+  fetchHistory(sym: SymbolInfo, tf: Timeframe, limit?: number, signal?: AbortSignal): Promise<HistoryResult>;
   subscribeLive(sym: SymbolInfo, tf: Timeframe, onUpdate: (u: LiveUpdate) => void): () => void;
   subscribeTicker(sym: SymbolInfo, onTicker: (t: TickerData) => void): () => void;
 }
 
 /** Aplica una actualización en vivo a la serie de velas (devuelve un array nuevo) */
 export function applyLiveUpdate(candles: Candle[], u: LiveUpdate, tf: Timeframe): Candle[] {
+  if (u.kind === 'status') return candles;
   if (candles.length === 0) {
     if (u.kind === 'candle') return [u.candle];
     return [];
@@ -164,12 +192,13 @@ class BinanceAdapter implements MarketDataAdapter {
   readonly id = 'binance' as const;
   readonly label = 'Binance';
 
-  async fetchHistory(sym: SymbolInfo, tf: Timeframe, limit = 1000, signal?: AbortSignal): Promise<Candle[]> {
+  async fetchHistory(sym: SymbolInfo, tf: Timeframe, limit = 1000, signal?: AbortSignal): Promise<HistoryResult> {
     const s = (sym.providerSymbol ?? sym.symbol).toUpperCase();
+    // 6h → '6h' nativo de Binance (todas las temporalidades de Atalaya existen en Binance)
     const res = await fetch(`${BINANCE_REST}/klines?symbol=${encodeURIComponent(s)}&interval=${binanceInterval(tf)}&limit=${limit}`, { signal });
     if (!res.ok) throw new Error(`Binance respondió ${res.status}`);
     const rows = (await res.json()) as [number, string, string, string, string, string][];
-    return rows.map((r) => ({
+    const candles = rows.map((r) => ({
       time: Math.floor(r[0] / 1000),
       open: +r[1],
       high: +r[2],
@@ -177,10 +206,12 @@ class BinanceAdapter implements MarketDataAdapter {
       close: +r[4],
       volume: +r[5],
     }));
+    return { candles, feed: 'binance' };
   }
 
   subscribeLive(sym: SymbolInfo, tf: Timeframe, onUpdate: (u: LiveUpdate) => void): () => void {
     const s = (sym.providerSymbol ?? sym.symbol).toLowerCase();
+    onUpdate({ kind: 'status', feed: 'binance', marketOpen: true });
     return subscribeSocket(`${BINANCE_WS}/${s}@kline_${binanceInterval(tf)}`, (data) => {
       const k = (data as { k?: { t: number; o: string; h: string; l: string; c: string; v: string } }).k;
       if (!k) return;
@@ -315,11 +346,12 @@ class SyntheticAdapter implements MarketDataAdapter {
   readonly id = 'synthetic' as const;
   readonly label = 'Generador realista';
 
-  async fetchHistory(sym: SymbolInfo, tf: Timeframe, limit = 1000): Promise<Candle[]> {
-    return generateSyntheticHistory(sym, tf, limit);
+  async fetchHistory(sym: SymbolInfo, tf: Timeframe, limit = 1000): Promise<HistoryResult> {
+    return { candles: generateSyntheticHistory(sym, tf, limit), feed: 'synthetic' };
   }
 
   subscribeLive(sym: SymbolInfo, _tf: Timeframe, onUpdate: (u: LiveUpdate) => void): () => void {
+    onUpdate({ kind: 'status', feed: 'synthetic', marketOpen: true });
     return subscribeSim(sym, (price, volume) => onUpdate({ kind: 'tick', time: nowSec(), price, volume }));
   }
 
@@ -332,139 +364,172 @@ class SyntheticAdapter implements MarketDataAdapter {
   }
 }
 
-// ─── Twelve Data ────────────────────────────────────────────────────
-const TD_REST = 'https://api.twelvedata.com';
-
-/** Intervalo nativo de Twelve Data y factor de agregación */
-const TD_INTERVAL: Record<Timeframe, [string, Timeframe]> = {
-  '1m': ['1min', '1m'], '3m': ['1min', '1m'], '5m': ['5min', '5m'], '15m': ['15min', '15m'],
-  '30m': ['30min', '30m'], '1h': ['1h', '1h'], '2h': ['2h', '2h'], '4h': ['4h', '4h'],
-  '6h': ['1h', '1h'], '12h': ['4h', '4h'], '1D': ['1day', '1D'], '1W': ['1week', '1W'],
-};
-
-export function aggregateCandles(candles: Candle[], tf: Timeframe): Candle[] {
-  const out: Candle[] = [];
-  for (const c of candles) {
-    const t = alignTime(c.time, tf);
-    const last = out[out.length - 1];
-    if (last && last.time === t) {
-      last.high = Math.max(last.high, c.high);
-      last.low = Math.min(last.low, c.low);
-      last.close = c.close;
-      last.volume += c.volume;
-    } else {
-      out.push({ ...c, time: t });
-    }
-  }
-  return out;
+// ─── Forex / Metales vía /api/market ────────────────────────────────
+interface PriceMsg {
+  provider: 'twelvedata' | 'yahoo';
+  price: number;
+  prevClose: number | null;
+  marketOpen: boolean;
+  warning?: string;
 }
 
-interface PricePoller {
-  listeners: Set<(price: number) => void>;
-  timer: ReturnType<typeof setInterval> | null;
-}
-const pollers = new Map<string, PricePoller>();
+type PriceListener = (m: PriceMsg) => void;
 
-class TwelveDataAdapter implements MarketDataAdapter {
-  readonly id = 'twelvedata' as const;
-  readonly label = 'Twelve Data';
-  constructor(private apiKey: string) {}
+/**
+ * Sondeo compartido por símbolo y modo: el gráfico y la watchlist reutilizan la
+ * misma petición. El intervalo es el mínimo pedido por los suscriptores, y el
+ * servidor además cachea las respuestas para no gastar créditos de Twelve Data.
+ */
+class PricePoller {
+  private listeners = new Map<PriceListener, number>();
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private last: PriceMsg | null = null;
+  private failures = 0;
 
-  private sym(s: SymbolInfo) {
-    return s.providerSymbol ?? s.symbol;
-  }
+  constructor(private url: string, private apiKey: string, private onEmpty: () => void) {}
 
-  async fetchHistory(sym: SymbolInfo, tf: Timeframe, limit = 1000, signal?: AbortSignal): Promise<Candle[]> {
-    const [interval, nativeTf] = TD_INTERVAL[tf];
-    const factor = TF_SECONDS[tf] / TF_SECONDS[nativeTf];
-    const size = Math.min(5000, Math.ceil(limit * factor));
-    const url = `${TD_REST}/time_series?symbol=${encodeURIComponent(this.sym(sym))}&interval=${interval}&outputsize=${size}&timezone=UTC&order=ASC&apikey=${encodeURIComponent(this.apiKey)}`;
-    const res = await fetch(url, { signal });
-    const json = (await res.json()) as {
-      status: string;
-      message?: string;
-      values?: { datetime: string; open: string; high: string; low: string; close: string; volume?: string }[];
-    };
-    if (json.status !== 'ok' || !json.values) throw new Error(json.message || 'Twelve Data: respuesta inválida');
-    const candles = json.values.map((v) => ({
-      time: Math.floor(Date.parse(v.datetime.length <= 10 ? `${v.datetime}T00:00:00Z` : `${v.datetime.replace(' ', 'T')}Z`) / 1000),
-      open: +v.open,
-      high: +v.high,
-      low: +v.low,
-      close: +v.close,
-      volume: v.volume ? +v.volume : 0,
-    }));
-    return (factor > 1 ? aggregateCandles(candles, tf) : candles).slice(-limit);
-  }
-
-  private subscribePrice(sym: SymbolInfo, fn: (price: number) => void): () => void {
-    const key = this.sym(sym) + '|' + this.apiKey;
-    let p = pollers.get(key);
-    if (!p) {
-      p = { listeners: new Set(), timer: null };
-      pollers.set(key, p);
-    }
-    const poller = p;
-    poller.listeners.add(fn);
-    if (!poller.timer) {
-      const poll = () =>
-        fetch(`${TD_REST}/price?symbol=${encodeURIComponent(this.sym(sym))}&apikey=${encodeURIComponent(this.apiKey)}`)
-          .then((r) => r.json())
-          .then((d: { price?: string }) => {
-            if (d.price) poller.listeners.forEach((l) => l(+d.price!));
-          })
-          .catch(() => {});
-      poll();
-      // El plan gratuito permite ~8 peticiones/minuto: sondeamos cada 15 s por símbolo
-      poller.timer = setInterval(poll, 15000);
-    }
+  add(fn: PriceListener, intervalMs: number): () => void {
+    this.listeners.set(fn, intervalMs);
+    if (this.last) fn(this.last);
+    if (!this.timer) this.poll();
+    let done = false;
     return () => {
-      poller.listeners.delete(fn);
-      if (poller.listeners.size === 0) {
-        if (poller.timer) clearInterval(poller.timer);
-        pollers.delete(key);
+      if (done) return;
+      done = true;
+      this.listeners.delete(fn);
+      if (this.listeners.size === 0) {
+        if (this.timer) clearTimeout(this.timer);
+        this.timer = null;
+        this.onEmpty();
       }
     };
   }
 
+  private interval() {
+    return Math.min(...this.listeners.values());
+  }
+
+  private poll = async () => {
+    this.timer = null;
+    try {
+      const res = await fetch(`${this.url}&poll=${this.interval()}`, {
+        headers: this.apiKey ? { 'x-twelvedata-key': this.apiKey } : undefined,
+        cache: 'no-store',
+      });
+      const json = (await res.json()) as PriceMsg & { error?: string };
+      if (!res.ok || json.error) throw new Error(json.error ?? String(res.status));
+      this.failures = 0;
+      this.last = json;
+      this.listeners.forEach((_, l) => l(json));
+    } catch {
+      this.failures++;
+    }
+    if (this.listeners.size > 0) {
+      // backoff suave si el servidor/proveedor falla
+      const wait = this.interval() * Math.min(6, 1 + this.failures);
+      this.timer = setTimeout(this.poll, wait);
+    }
+  };
+}
+
+const pollers = new Map<string, PricePoller>();
+
+class MarketProxyAdapter implements MarketDataAdapter {
+  readonly id = 'market' as const;
+  readonly label = 'Twelve Data / Yahoo';
+  constructor(private cfg: FeedConfig) {}
+
+  private params(sym: SymbolInfo) {
+    return `symbol=${encodeURIComponent(sym.symbol)}&td=${encodeURIComponent(toTwelveDataSymbol(sym))}&yf=${encodeURIComponent(toYahooSymbol(sym))}`;
+  }
+
+  private headers(): HeadersInit | undefined {
+    const k = this.cfg.twelveDataApiKey.trim();
+    return k ? { 'x-twelvedata-key': k } : undefined;
+  }
+
+  async fetchHistory(sym: SymbolInfo, tf: Timeframe, limit = 1000, signal?: AbortSignal): Promise<HistoryResult> {
+    const res = await fetch(`/api/market?action=history&${this.params(sym)}&tf=${tf}&limit=${limit}`, {
+      headers: this.headers(),
+      signal,
+      cache: 'no-store',
+    });
+    const json = (await res.json()) as { provider?: 'twelvedata' | 'yahoo'; candles?: Candle[]; warning?: string; error?: string };
+    if (!res.ok || json.error || !json.candles?.length) throw new Error(json.error ?? `/api/market respondió ${res.status}`);
+    return { candles: json.candles, feed: json.provider ?? 'yahoo', warning: json.warning };
+  }
+
+  private subscribePrice(sym: SymbolInfo, preferYahoo: boolean, intervalMs: number, fn: PriceListener) {
+    const key = this.cfg.twelveDataApiKey.trim();
+    const mode = preferYahoo ? 'yahoo' : 'auto';
+    const id = `${sym.symbol}|${mode}|${key.slice(-6)}`;
+    let p = pollers.get(id);
+    if (!p) {
+      const url = `/api/market?action=price&${this.params(sym)}${preferYahoo ? '&prefer=yahoo' : ''}`;
+      p = new PricePoller(url, preferYahoo ? '' : key, () => pollers.delete(id));
+      pollers.set(id, p);
+    }
+    return p.add(fn, intervalMs);
+  }
+
   subscribeLive(sym: SymbolInfo, _tf: Timeframe, onUpdate: (u: LiveUpdate) => void): () => void {
-    return this.subscribePrice(sym, (price) => onUpdate({ kind: 'tick', time: nowSec(), price, volume: 0 }));
+    let real: number | null = null;
+    let shown: number | null = null;
+    let simulate = false;
+    const rand = mulberry32(hashString(sym.symbol) ^ Date.now());
+    const sigma = (sym.dailyVol ?? 0.01) / Math.sqrt(86400) * 1.2;
+
+    const unsub = this.subscribePrice(sym, false, this.cfg.marketPollMs, (m) => {
+      onUpdate({ kind: 'status', feed: m.provider, marketOpen: m.marketOpen, warning: m.warning });
+      real = m.price;
+      // Yahoo actualiza cada pocos segundos: animamos ticks ligeros sobre el precio real
+      simulate = m.provider === 'yahoo' && m.marketOpen;
+      shown = m.price;
+      onUpdate({ kind: 'tick', time: nowSec(), price: m.price, volume: 0 });
+    });
+
+    // Simulador ligero: 1 tick/s que oscila alrededor del último precio real y converge a él
+    const sim = setInterval(() => {
+      if (!simulate || real === null || shown === null) return;
+      let next = shown + (real - shown) * 0.25 + gaussian(rand) * sigma * real;
+      const band = real * 0.0004;
+      next = Math.min(real + band, Math.max(real - band, next));
+      shown = next;
+      onUpdate({ kind: 'tick', time: nowSec(), price: next, volume: 0 });
+    }, 1000);
+
+    return () => {
+      clearInterval(sim);
+      unsub();
+    };
   }
 
   subscribeTicker(sym: SymbolInfo, onTicker: (t: TickerData) => void): () => void {
-    let prevClose: number | null = null;
-    let alive = true;
-    fetch(`${TD_REST}/quote?symbol=${encodeURIComponent(this.sym(sym))}&apikey=${encodeURIComponent(this.apiKey)}`)
-      .then((r) => r.json())
-      .then((d: { close?: string; previous_close?: string; percent_change?: string }) => {
-        if (!alive || !d.close) return;
-        prevClose = d.previous_close ? +d.previous_close : null;
-        onTicker({ symbol: sym.symbol, price: +d.close, changePct: d.percent_change ? +d.percent_change : 0 });
-      })
-      .catch(() => {});
-    const unsub = this.subscribePrice(sym, (price) => {
-      onTicker({ symbol: sym.symbol, price, changePct: prevClose ? ((price - prevClose) / prevClose) * 100 : 0 });
+    const preferYahoo = this.cfg.watchlistViaYahoo || !this.cfg.twelveDataApiKey.trim();
+    const interval = preferYahoo ? Math.max(this.cfg.marketPollMs, 10_000) : Math.max(this.cfg.marketPollMs, 60_000);
+    return this.subscribePrice(sym, preferYahoo, interval, (m) => {
+      onTicker({
+        symbol: sym.symbol,
+        price: m.price,
+        changePct: m.prevClose ? ((m.price - m.prevClose) / m.prevClose) * 100 : 0,
+      });
     });
-    return () => {
-      alive = false;
-      unsub();
-    };
   }
 }
 
 // ─── Resolución de adaptadores ──────────────────────────────────────
 const binance = new BinanceAdapter();
 export const syntheticAdapter = new SyntheticAdapter();
-const tdCache = new Map<string, TwelveDataAdapter>();
+const proxyCache = new Map<string, MarketProxyAdapter>();
 
-export function resolveAdapter(sym: SymbolInfo, twelveDataApiKey: string): MarketDataAdapter {
+export function resolveAdapter(sym: SymbolInfo, cfg: FeedConfig): MarketDataAdapter {
   if (sym.provider === 'binance') return binance;
-  if (sym.provider === 'twelvedata' && twelveDataApiKey.trim()) {
-    const k = twelveDataApiKey.trim();
-    let a = tdCache.get(k);
+  if (sym.provider === 'market') {
+    const k = `${cfg.twelveDataApiKey.trim()}|${cfg.marketPollMs}|${cfg.watchlistViaYahoo}`;
+    let a = proxyCache.get(k);
     if (!a) {
-      a = new TwelveDataAdapter(k);
-      tdCache.set(k, a);
+      a = new MarketProxyAdapter(cfg);
+      proxyCache.set(k, a);
     }
     return a;
   }

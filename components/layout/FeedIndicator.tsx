@@ -1,0 +1,56 @@
+'use client';
+import { useEffect, useState } from 'react';
+import { feedStatusStore } from '@/hooks/ephemeral';
+import { layoutStore, settingsStore } from '@/hooks/stores';
+
+/** Indicador discreto del estado de la conexión del gráfico activo */
+export default function FeedIndicator() {
+  const layout = layoutStore.use();
+  const pollMs = settingsStore.use().marketPollMs;
+  const all = feedStatusStore.use();
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 2000);
+    return () => clearInterval(id);
+  }, []);
+
+  const pane = layout.panes[layout.activePane];
+  const st = all[pane.id];
+  if (!st) return null;
+
+  const staleAfter = st.feed === 'binance' ? 30_000 : Math.max(45_000, pollMs * 4);
+  const fresh = st.lastUpdate > 0 && now - st.lastUpdate < staleAfter;
+  let text: string;
+  let color: string;
+  if (st.feed === 'synthetic') {
+    text = `${st.symbol} · Datos sintéticos`;
+    color = '#ff9800';
+  } else if (st.feed === 'binance') {
+    text = fresh ? 'Binance Live' : 'Binance · reconectando…';
+    color = fresh ? '#26a69a' : '#ff9800';
+  } else {
+    const prov = st.feed === 'twelvedata' ? 'Twelve Data' : 'Yahoo Feed';
+    if (!st.marketOpen) {
+      text = `${st.symbol} · ${prov} · mercado cerrado`;
+      color = '#787b86';
+    } else {
+      text = fresh ? `${st.symbol} Live · ${prov}` : `${st.symbol} · ${prov} · sin datos recientes`;
+      color = fresh ? (st.feed === 'twelvedata' ? '#26a69a' : '#2196f3') : '#ff9800';
+    }
+  }
+
+  return (
+    <div
+      className="flex items-center gap-1.5 rounded-full border border-[var(--border)] px-2.5 py-1 text-[11px] text-[var(--muted)]"
+      title={st.warning ?? text}
+    >
+      <span className="relative flex h-2 w-2">
+        {fresh && st.marketOpen && st.feed !== 'synthetic' && (
+          <span className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-60" style={{ background: color }} />
+        )}
+        <span className="relative inline-flex h-2 w-2 rounded-full" style={{ background: color }} />
+      </span>
+      <span style={{ color }}>{text}</span>
+    </div>
+  );
+}

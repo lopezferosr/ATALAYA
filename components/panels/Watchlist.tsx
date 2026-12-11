@@ -6,27 +6,34 @@ import { useSymbols, findSymbol } from '@/hooks/useSymbols';
 import { useTickers } from '@/hooks/useTickers';
 import { setActiveSymbol } from '@/hooks/layoutActions';
 import { formatPrice } from '@/utils/format';
+import AssetFilter, { AssetBadge } from '@/components/ui/AssetFilter';
+import type { AssetFilterValue } from '@/components/ui/AssetFilter';
+import { assetClassOf } from '@/config/symbols';
 
 export default function Watchlist() {
   const list = watchlistStore.use();
   const symbols = useSymbols();
-  const apiKey = settingsStore.use().twelveDataApiKey;
+  const settings = settingsStore.use();
+  const [filter, setFilter] = useState<AssetFilterValue>('all');
   const layout = layoutStore.use();
   const active = layout.panes[layout.activePane].symbol;
   const infos = list.map((s) => findSymbol(symbols, s));
-  const tickers = useTickers(infos, apiKey);
+  // Se suscribe a todos (no sólo a los filtrados) para que el cambio de filtro sea instantáneo
+  const tickers = useTickers(infos, settings);
+  const shown = infos.filter((s) => filter === 'all' || assetClassOf(s) === filter);
   const [adding, setAdding] = useState(false);
   const available = symbols.filter((s) => !list.includes(s.symbol));
 
   return (
     <div className="flex h-full flex-col">
+      <div className="border-b border-[var(--border)] px-3 py-2"><AssetFilter value={filter} onChange={setFilter} /></div>
       <div className="grid grid-cols-[1fr_auto_auto] gap-x-3 border-b border-[var(--border)] px-3 py-1.5 text-[10px] uppercase tracking-wider text-[var(--muted)]">
         <span>Símbolo</span>
         <span className="text-right">Último</span>
         <span className="w-16 text-right">24h %</span>
       </div>
       <div className="flex-1 overflow-y-auto">
-        {infos.map((s) => {
+        {shown.map((s) => {
           const t = tickers[s.symbol];
           const up = (t?.changePct ?? 0) >= 0;
           return (
@@ -47,7 +54,7 @@ export default function Watchlist() {
                   <X className="h-3 w-3" />
                 </button>
                 <div className="min-w-0">
-                  <div className="truncate font-semibold">{s.symbol}</div>
+                  <div className="flex items-center gap-1.5 truncate font-semibold">{s.symbol} <AssetBadge cls={assetClassOf(s)} /></div>
                   <div className="truncate text-[10px] text-[var(--muted)]">{s.name}</div>
                 </div>
               </div>

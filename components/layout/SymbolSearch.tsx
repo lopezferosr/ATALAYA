@@ -6,12 +6,15 @@ import { useSymbols } from '@/hooks/useSymbols';
 import { customSymbolsStore, watchlistStore } from '@/hooks/stores';
 import Popover from '@/components/ui/Popover';
 import Button from '@/components/ui/Button';
+import AssetFilter, { AssetBadge } from '@/components/ui/AssetFilter';
+import type { AssetFilterValue } from '@/components/ui/AssetFilter';
+import { assetClassOf } from '@/config/symbols';
 
 const CAT_LABEL: Record<SymbolCategory, string> = {
   crypto: 'Cripto', forex: 'Forex', metal: 'Metales', index: 'Índices', custom: 'Personalizado',
 };
 const PROVIDER_LABEL: Record<ProviderId, string> = {
-  binance: 'Binance', twelvedata: 'Twelve Data / sintético', synthetic: 'Sintético',
+  binance: 'Binance', market: 'Twelve Data / Yahoo', synthetic: 'Sintético',
 };
 
 interface Props {
@@ -23,12 +26,15 @@ export default function SymbolSearch({ value, onSelect }: Props) {
   const symbols = useSymbols();
   const [q, setQ] = useState('');
   const [adding, setAdding] = useState(false);
-  const [form, setForm] = useState({ symbol: '', provider: 'binance' as ProviderId, providerSymbol: '', basePrice: '100', precision: '2' });
+  const [filter, setFilter] = useState<AssetFilterValue>('all');
+  const [form, setForm] = useState({ symbol: '', provider: 'binance' as ProviderId, providerSymbol: '', yahooSymbol: '', basePrice: '100', precision: '2' });
 
   const filtered = useMemo(() => {
     const s = q.trim().toUpperCase();
-    return symbols.filter((x) => !s || x.symbol.includes(s) || x.name.toUpperCase().includes(s));
-  }, [symbols, q]);
+    return symbols.filter(
+      (x) => (filter === 'all' || assetClassOf(x) === filter) && (!s || x.symbol.includes(s) || x.name.toUpperCase().includes(s)),
+    );
+  }, [symbols, q, filter]);
 
   const add = (close: () => void) => {
     const symbol = form.symbol.trim().toUpperCase();
@@ -38,7 +44,8 @@ export default function SymbolSearch({ value, onSelect }: Props) {
       name: symbol,
       provider: form.provider,
       providerSymbol: form.providerSymbol.trim() || undefined,
-      category: form.provider === 'binance' ? 'crypto' : 'custom',
+      yahooSymbol: form.yahooSymbol.trim() || undefined,
+      category: form.provider === 'binance' ? 'crypto' : form.provider === 'market' ? 'forex' : 'custom',
       precision: Math.max(0, Math.min(8, Number(form.precision) || 2)),
       basePrice: Number(form.basePrice) || 100,
       dailyVol: 0.02,
@@ -48,7 +55,7 @@ export default function SymbolSearch({ value, onSelect }: Props) {
     customSymbolsStore.set((l) => [...l.filter((x) => x.symbol !== symbol), info]);
     watchlistStore.set((w) => (w.includes(symbol) ? w : [...w, symbol]));
     setAdding(false);
-    setForm({ ...form, symbol: '', providerSymbol: '' });
+    setForm({ ...form, symbol: '', providerSymbol: '', yahooSymbol: '' });
     onSelect(symbol);
     close();
   };
@@ -80,6 +87,7 @@ export default function SymbolSearch({ value, onSelect }: Props) {
               placeholder="Buscar símbolo…"
               className="w-full rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1.5 text-sm outline-none focus:border-[#2962ff]"
             />
+            <div className="mt-2"><AssetFilter value={filter} onChange={setFilter} /></div>
           </div>
           <div className="flex-1 overflow-y-auto py-1">
             {filtered.map((s) => (
@@ -92,11 +100,11 @@ export default function SymbolSearch({ value, onSelect }: Props) {
                 className={`group flex cursor-pointer items-center justify-between px-3 py-1.5 text-xs hover:bg-[var(--hover)] ${s.symbol === value ? 'bg-[#2962ff]/10' : ''}`}
               >
                 <div>
-                  <div className="font-semibold">{s.symbol}</div>
+                  <div className="flex items-center gap-1.5 font-semibold">{s.symbol} <AssetBadge cls={assetClassOf(s)} /></div>
                   <div className="text-[var(--muted)]">{s.name}</div>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="rounded bg-[var(--hover)] px-1.5 py-0.5 text-[10px] text-[var(--muted)]">{CAT_LABEL[s.category]}</span>
+                  <span className="text-[10px] text-[var(--muted)]">{CAT_LABEL[s.category]}</span>
                   <span className="text-[10px] text-[var(--muted)]">{PROVIDER_LABEL[s.provider]}</span>
                   {s.custom && (
                     <button
@@ -127,11 +135,14 @@ export default function SymbolSearch({ value, onSelect }: Props) {
                   <input placeholder="Símbolo (p. ej. DOGEUSDT)" value={form.symbol} onChange={(e) => setForm({ ...form, symbol: e.target.value })} className="rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1" />
                   <select value={form.provider} onChange={(e) => setForm({ ...form, provider: e.target.value as ProviderId })} className="rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1">
                     <option value="binance">Binance (cripto)</option>
-                    <option value="twelvedata">Twelve Data</option>
+                    <option value="market">Forex/Metal (Twelve Data / Yahoo)</option>
                     <option value="synthetic">Sintético</option>
                   </select>
-                  {form.provider === 'twelvedata' && (
-                    <input placeholder="Símbolo en Twelve Data (p. ej. GBP/USD)" value={form.providerSymbol} onChange={(e) => setForm({ ...form, providerSymbol: e.target.value })} className="col-span-2 rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1" />
+                  {form.provider === 'market' && (
+                    <>
+                      <input placeholder="Twelve Data (p. ej. AUD/USD)" value={form.providerSymbol} onChange={(e) => setForm({ ...form, providerSymbol: e.target.value })} className="rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1" />
+                      <input placeholder="Yahoo (p. ej. AUDUSD=X)" value={form.yahooSymbol} onChange={(e) => setForm({ ...form, yahooSymbol: e.target.value })} className="rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1" />
+                    </>
                   )}
                   {form.provider !== 'binance' && (
                     <>

@@ -32,7 +32,7 @@ export default function ChartPane({ pane, index, active, showBorder }: Props) {
   const syncCrosshair = layoutStore.use().syncCrosshair;
   const symbols = useSymbols();
   const sym = findSymbol(symbols, pane.symbol);
-  const { candles, loading, error, source } = useMarketData(sym, pane.timeframe, settings.twelveDataApiKey);
+  const { candles, loading, error, source } = useMarketData(sym, pane.timeframe, settings, pane.id);
   const replay = replayStore.use()[pane.id] ?? REPLAY_OFF;
 
   const containerRef = useRef<HTMLDivElement>(null);

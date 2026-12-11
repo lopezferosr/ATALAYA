@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { ChartSettings, ChartType, LineStyleName, TimezoneId } from '@/types';
 import { settingsStore } from '@/hooks/stores';
@@ -14,7 +14,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'canvas', label: 'Lienzo / Fondo' },
   { id: 'scale', label: 'Crosshair y Escala' },
   { id: 'themes', label: 'Temas rápidos' },
-  { id: 'data', label: 'Datos' },
+  { id: 'data', label: 'Proveedores de Datos' },
 ];
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -167,31 +167,89 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
               })}
             </div>
           )}
-          {tab === 'data' && (
-            <div className="space-y-3 text-xs">
-              <p className="text-[var(--muted)]">
-                Las criptomonedas usan la API pública de Binance (REST + WebSocket). Para Forex, metales e índices
-                (XAUUSD, EURUSD, NAS100) puedes pegar tu API Key de <span className="text-[var(--text)]">Twelve Data</span>.
-                Sin clave se usa un generador OHLCV realista para que todo funcione al instante.
-              </p>
-              <label className="block">
-                <span className="mb-1 block text-[var(--muted)]">API Key de Twelve Data</span>
-                <input
-                  type="password"
-                  value={s.twelveDataApiKey}
-                  onChange={(e) => set({ twelveDataApiKey: e.target.value })}
-                  placeholder="Pega aquí tu API Key"
-                  className="w-full rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1.5 font-mono"
-                />
-              </label>
-              <p className="text-[var(--muted)]">
-                Plan gratuito: ~8 peticiones/minuto. El precio en vivo se consulta cada 15 s por símbolo. Si la petición
-                falla, el gráfico vuelve automáticamente al generador sintético y muestra un aviso.
-              </p>
-            </div>
-          )}
+          {tab === 'data' && <DataProvidersTab s={s} set={set} />}
         </div>
       </div>
     </Modal>
+  );
+}
+
+function DataProvidersTab({ s, set }: { s: ChartSettings; set: (p: Partial<ChartSettings>) => void }) {
+  const [envKey, setEnvKey] = useState<boolean | null>(null);
+  const [test, setTest] = useState<string | null>(null);
+  useEffect(() => {
+    fetch('/api/market?action=status')
+      .then((r) => r.json())
+      .then((d: { envKey: boolean }) => setEnvKey(d.envKey))
+      .catch(() => setEnvKey(null));
+  }, []);
+
+  const runTest = async () => {
+    setTest('Probando…');
+    try {
+      const res = await fetch('/api/market?action=price&symbol=XAUUSD&td=XAU%2FUSD&yf=GC%3DF', {
+        headers: s.twelveDataApiKey.trim() ? { 'x-twelvedata-key': s.twelveDataApiKey.trim() } : undefined,
+        cache: 'no-store',
+      });
+      const j = (await res.json()) as { provider?: string; price?: number; warning?: string; error?: string };
+      if (j.error) setTest(`Error: ${j.error}`);
+      else setTest(`XAUUSD ${j.price} vía ${j.provider === 'twelvedata' ? 'Twelve Data' : 'Yahoo Finance'}${j.warning ? ` (aviso: ${j.warning})` : ''}`);
+    } catch (e) {
+      setTest(`Error: ${(e as Error).message}`);
+    }
+  };
+
+  return (
+    <div className="space-y-4 text-xs">
+      <section className="space-y-1">
+        <h3 className="font-semibold">Crypto · Binance</h3>
+        <p className="text-[var(--muted)]">
+          BTCUSDT, ETHUSDT, SOLUSDT, BNBUSDT, XRPUSDT: 1000 velas por REST y WebSocket público kline para la vela
+          viva, sin API key. Si Binance no responde, se usa el generador sintético y se avisa en el gráfico.
+        </p>
+      </section>
+      <section className="space-y-2">
+        <h3 className="font-semibold">Forex y metales · Twelve Data / Yahoo Finance</h3>
+        <p className="text-[var(--muted)]">
+          Las peticiones pasan por el endpoint <code className="text-[var(--text)]">/api/market</code> de Next.js (sin CORS).
+          Con API key se usa Twelve Data; sin ella, Yahoo Finance (XAUUSD → GC=F, EURUSD → EURUSD=X…) con un simulador
+          ligero de ticks sobre el precio real mientras el mercado está abierto.
+        </p>
+        <label className="block">
+          <span className="mb-1 block text-[var(--muted)]">Twelve Data API Key</span>
+          <input
+            type="password"
+            value={s.twelveDataApiKey}
+            onChange={(e) => set({ twelveDataApiKey: e.target.value })}
+            placeholder={envKey ? 'Usando TWELVEDATA_API_KEY del servidor' : 'Pega aquí tu API Key'}
+            className="w-full rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1.5 font-mono"
+          />
+          <span className="mt-1 block text-[var(--muted)]">
+            Se guarda en localStorage y viaja sólo a tu servidor Next.js en el header <code>x-twelvedata-key</code>.
+            {envKey === true && ' El servidor también tiene TWELVEDATA_API_KEY configurada (se usa si este campo está vacío).'}
+          </span>
+        </label>
+        <Row label="Sondeo del precio en vivo">
+          <select className={selectCls} value={s.marketPollMs} onChange={(e) => set({ marketPollMs: Number(e.target.value) })}>
+            <option value={5000}>cada 5 s</option>
+            <option value={10000}>cada 10 s</option>
+            <option value={15000}>cada 15 s (recomendado plan gratuito)</option>
+            <option value={30000}>cada 30 s</option>
+            <option value={60000}>cada 60 s</option>
+          </select>
+        </Row>
+        <Row label="Watchlist de Forex vía Yahoo (ahorra créditos de Twelve Data)">
+          <Toggle checked={s.watchlistViaYahoo} onChange={(v) => set({ watchlistViaYahoo: v })} />
+        </Row>
+        <p className="text-[var(--muted)]">
+          Plan gratuito de Twelve Data: ~8 créditos/minuto y ~800/día. Cada consulta de precio de un símbolo gasta 1
+          crédito (el servidor cachea y comparte las respuestas). Si se agotan, el endpoint cae automáticamente a Yahoo.
+        </p>
+        <div className="flex items-center gap-2">
+          <Button onClick={runTest}>Probar conexión (XAUUSD)</Button>
+          {test && <span className="text-[var(--muted)]">{test}</span>}
+        </div>
+      </section>
+    </div>
   );
 }

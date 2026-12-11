@@ -1,8 +1,9 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { applyLiveUpdate, resolveAdapter, syntheticAdapter } from '@/services/marketData';
-import type { LiveUpdate } from '@/services/marketData';
+import { applyLiveUpdate, resolveAdapter, syntheticAdapter, FEED_LABEL } from '@/services/marketData';
+import type { FeedConfig, FeedKind, LiveUpdate } from '@/services/marketData';
 import type { Candle, SymbolInfo, Timeframe } from '@/types';
+import { feedStatusStore } from './ephemeral';
 
 export interface MarketDataState {
   candles: Candle[];
@@ -13,15 +14,18 @@ export interface MarketDataState {
 
 /**
  * Descarga el historial y mantiene la última vela viva.
- * Las actualizaciones se agrupan en un frame de animación para no
- * re-renderizar más de ~60 veces por segundo. Al desmontar o cambiar de
- * símbolo/temporalidad se cancela la petición y se cierra la suscripción.
+ * Las actualizaciones se agrupan por frame de animación. Al desmontar o cambiar
+ * de símbolo/temporalidad se cancela la petición y se cierra la suscripción.
+ * Publica el estado de la conexión en `feedStatusStore` (indicador de la barra superior).
  */
-export function useMarketData(sym: SymbolInfo, tf: Timeframe, apiKey: string): MarketDataState {
+export function useMarketData(sym: SymbolInfo, tf: Timeframe, cfg: FeedConfig, paneId: string): MarketDataState {
   const [state, setState] = useState<MarketDataState>({ candles: [], loading: true, error: null, source: '' });
-  const symKey = `${sym.symbol}|${sym.provider}|${sym.providerSymbol ?? ''}`;
+  const symKey = `${sym.symbol}|${sym.provider}|${sym.providerSymbol ?? ''}|${sym.yahooSymbol ?? ''}`;
+  const cfgKey = `${cfg.twelveDataApiKey}|${cfg.marketPollMs}|${cfg.watchlistViaYahoo}`;
   const symRef = useRef(sym);
   symRef.current = sym;
+  const cfgRef = useRef(cfg);
+  cfgRef.current = cfg;
 
   useEffect(() => {
     const s = symRef.current;
@@ -31,32 +35,71 @@ export function useMarketData(sym: SymbolInfo, tf: Timeframe, apiKey: string): M
     let candles: Candle[] = [];
     let raf = 0;
     const pending: LiveUpdate[] = [];
+    let feed: FeedKind = 'synthetic';
+    let warning: string | null = null;
+
+    const publish = (patch: { feed?: FeedKind; marketOpen?: boolean; live?: boolean }) => {
+      feedStatusStore.set((all) => {
+        const prev = all[paneId];
+        return {
+          ...all,
+          [paneId]: {
+            symbol: s.symbol,
+            feed: patch.feed ?? prev?.feed ?? feed,
+            marketOpen: patch.marketOpen ?? prev?.marketOpen ?? true,
+            lastUpdate: patch.live ? Date.now() : prev?.symbol === s.symbol ? prev.lastUpdate : 0,
+            warning,
+          },
+        };
+      });
+    };
 
     const flush = () => {
       raf = 0;
       if (disposed) return;
-      for (const u of pending) candles = applyLiveUpdate(candles, u, tf);
+      let ticked = false;
+      for (const u of pending) {
+        if (u.kind === 'status') {
+          if (u.feed !== feed || u.warning) {
+            feed = u.feed;
+            if (u.warning) warning = u.warning;
+            setState((st) => ({ ...st, source: FEED_LABEL[feed], error: warning }));
+          }
+          publish({ feed: u.feed, marketOpen: u.marketOpen });
+        } else {
+          ticked = true;
+          candles = applyLiveUpdate(candles, u, tf);
+        }
+      }
       pending.length = 0;
-      setState((st) => ({ ...st, candles }));
+      if (ticked) {
+        publish({ live: true });
+        setState((st) => ({ ...st, candles }));
+      }
     };
 
     setState({ candles: [], loading: true, error: null, source: '' });
-    let adapter = resolveAdapter(s, apiKey);
+    feedStatusStore.set((all) => ({ ...all, [paneId]: { symbol: s.symbol, feed: 'synthetic', marketOpen: true, lastUpdate: 0, warning: null } }));
+    let adapter = resolveAdapter(s, cfgRef.current);
 
     const start = async () => {
-      let warning: string | null = null;
       try {
-        candles = await adapter.fetchHistory(s, tf, 1000, controller.signal);
-        if (candles.length === 0) throw new Error('Sin datos');
+        const h = await adapter.fetchHistory(s, tf, 1000, controller.signal);
+        candles = h.candles;
+        feed = h.feed;
+        warning = h.warning ?? null;
       } catch (e) {
         if (disposed || controller.signal.aborted) return;
         // Respaldo: generador sintético para que el gráfico nunca quede vacío
         warning = `${adapter.label}: ${(e as Error).message}. Usando datos sintéticos.`;
         adapter = syntheticAdapter;
-        candles = await adapter.fetchHistory(s, tf, 1000);
+        const h = await adapter.fetchHistory(s, tf, 1000);
+        candles = h.candles;
+        feed = h.feed;
       }
       if (disposed) return;
-      setState({ candles, loading: false, error: warning, source: adapter.label });
+      setState({ candles, loading: false, error: warning, source: FEED_LABEL[feed] });
+      publish({ feed, live: true });
       unsub = adapter.subscribeLive(s, tf, (u) => {
         pending.push(u);
         if (!raf) raf = requestAnimationFrame(flush);
@@ -70,7 +113,7 @@ export function useMarketData(sym: SymbolInfo, tf: Timeframe, apiKey: string): M
       if (raf) cancelAnimationFrame(raf);
       unsub?.();
     };
-  }, [symKey, tf, apiKey]);
+  }, [symKey, tf, cfgKey, paneId]);
 
   return state;
 }

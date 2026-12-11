@@ -1,6 +1,7 @@
 'use client';
 import { createPersistentStore } from '@/utils/persistentStore';
 import { DEFAULT_LAYOUT, DEFAULT_SETTINGS, DEFAULT_SIMULATOR } from '@/utils/defaults';
+import { SYMBOL_REGISTRY } from '@/config/symbols';
 import { TEMPLATE_SCRIPTS } from '@/utils/scriptTemplates';
 import type {
   ChartSettings, Drawing, DrawingTool, LayoutState, SimulatorState, SymbolInfo, UserScript,
@@ -27,8 +28,8 @@ export const customSymbolsStore = createPersistentStore<SymbolInfo[]>('atalaya:c
 );
 
 export const watchlistStore = createPersistentStore<string[]>(
-  'atalaya:watchlist',
-  ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'XAUUSD', 'EURUSD', 'NAS100'],
+  'atalaya:watchlist:v2',
+  SYMBOL_REGISTRY.map((s) => s.symbol),
   (s, d) => (Array.isArray(s) ? (s as string[]) : d),
 );
 

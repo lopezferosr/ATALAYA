@@ -14,15 +14,19 @@ export type Timeframe =
   | '1h' | '2h' | '4h' | '6h' | '12h'
   | '1D' | '1W';
 
-export type ProviderId = 'binance' | 'twelvedata' | 'synthetic';
+/** binance = cripto directo · market = /api/market (Twelve Data o Yahoo) · synthetic = generador */
+export type ProviderId = 'binance' | 'market' | 'synthetic';
+export type AssetClass = 'crypto' | 'forex';
 export type SymbolCategory = 'crypto' | 'forex' | 'metal' | 'index' | 'custom';
 
 export interface SymbolInfo {
   symbol: string;            // Identificador visible (BTCUSDT, XAUUSD…)
   name: string;
   provider: ProviderId;
-  /** Símbolo en el proveedor (p. ej. "XAU/USD" en Twelve Data) */
+  /** Símbolo en el proveedor (Binance o Twelve Data, p. ej. "XAU/USD") */
   providerSymbol?: string;
+  /** Símbolo en Yahoo Finance (respaldo sin API key, p. ej. "GC=F") */
+  yahooSymbol?: string;
   category: SymbolCategory;
   precision: number;
   /** Para el generador sintético */
@@ -74,6 +78,10 @@ export interface ChartSettings {
   /** Tema de la UI que rodea al gráfico */
   uiTheme: 'dark' | 'light';
   twelveDataApiKey: string;
+  /** Intervalo de sondeo del precio en vivo para Forex/metales (ms) */
+  marketPollMs: number;
+  /** La watchlist usa Yahoo para Forex aunque haya API key (ahorra créditos de Twelve Data) */
+  watchlistViaYahoo: boolean;
 }
 
 // ─── Layout multigráfico ────────────────────────────────────────────

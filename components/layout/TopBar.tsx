@@ -10,6 +10,7 @@ import { updatePane, addIndicator } from '@/hooks/layoutActions';
 import { replayStore, setReplay, REPLAY_OFF } from '@/hooks/ephemeral';
 import { TIMEFRAMES } from '@/utils/timeframes';
 import SymbolSearch from './SymbolSearch';
+import FeedIndicator from './FeedIndicator';
 import Popover from '@/components/ui/Popover';
 
 type Icon = ComponentType<{ className?: string }>;
@@ -184,6 +185,7 @@ export default function TopBar({ onOpenSettings }: { onOpenSettings: () => void 
         <History className="h-4 w-4" /> Replay
       </button>
       <div className="flex-1" />
+      <FeedIndicator />
       <button className={iconBtn()} onClick={onOpenSettings} title="Configuración del gráfico">
         <Settings className="h-4 w-4" />
       </button>

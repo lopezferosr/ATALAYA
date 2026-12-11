@@ -1,13 +1,6 @@
-import type { ChartSettings, LayoutState, PaneState, SimulatorState, SymbolInfo } from '@/types';
+import type { ChartSettings, LayoutState, PaneState, SimulatorState } from '@/types';
 
-export const DEFAULT_SYMBOLS: SymbolInfo[] = [
-  { symbol: 'BTCUSDT', name: 'Bitcoin / Tether', provider: 'binance', category: 'crypto', precision: 2, contractSize: 1 },
-  { symbol: 'ETHUSDT', name: 'Ethereum / Tether', provider: 'binance', category: 'crypto', precision: 2, contractSize: 1 },
-  { symbol: 'SOLUSDT', name: 'Solana / Tether', provider: 'binance', category: 'crypto', precision: 3, contractSize: 1 },
-  { symbol: 'XAUUSD', name: 'Oro / Dólar', provider: 'twelvedata', providerSymbol: 'XAU/USD', category: 'metal', precision: 2, basePrice: 2650, dailyVol: 0.009, contractSize: 100 },
-  { symbol: 'EURUSD', name: 'Euro / Dólar', provider: 'twelvedata', providerSymbol: 'EUR/USD', category: 'forex', precision: 5, basePrice: 1.0850, dailyVol: 0.0045, contractSize: 100000 },
-  { symbol: 'NAS100', name: 'Nasdaq 100', provider: 'twelvedata', providerSymbol: 'NDX', category: 'index', precision: 2, basePrice: 21000, dailyVol: 0.012, contractSize: 1 },
-];
+export { SYMBOL_REGISTRY as DEFAULT_SYMBOLS } from '@/config/symbols';
 
 export const THEME_PRESETS: Record<string, { label: string; values: Partial<ChartSettings> }> = {
   dark: {
@@ -69,6 +62,8 @@ export const DEFAULT_SETTINGS: ChartSettings = {
   showCountdown: true,
   uiTheme: 'dark',
   twelveDataApiKey: '',
+  marketPollMs: 10000,
+  watchlistViaYahoo: true,
 };
 
 const pane = (id: string, symbol: string, timeframe: PaneState['timeframe']): PaneState => ({
