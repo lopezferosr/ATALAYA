@@ -44,6 +44,7 @@ const API: Completion[] = [
   fn('formatTime', "(t, 'dd/MM HH:mm', zona)", 'Fecha/hora formateada'),
   fn('fmt', "(x, '#.00')", 'Número con formato estilo Pine'),
   fn('shift', '(serie, k = 1)', 'Serie desplazada k velas (como serie[k] en Pine)'),
+  { label: 'persist', type: 'variable', detail: 'memoria entre ejecuciones', info: 'Objeto que se conserva entre ejecuciones en el gráfico en vivo (null en replay y probador)' },
   fn('plot', "(valores, { title, color, lineWidth, type, pane, style })", "Dibuja una serie. pane:'main' = gráfico principal; otro nombre = panel inferior"),
   fn('histogram', '(valores, opts)', 'Histograma (atajo de plot con type histogram)'),
   fn('hline', "(precio, { pane, color, style, title })", 'Línea horizontal fija'),

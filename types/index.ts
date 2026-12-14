@@ -317,6 +317,8 @@ export interface ScriptResult {
   requests?: string[];
   /** Operaciones declaradas con strategy.entry / strategy.close (probador de estrategias) */
   strategy?: StrategyEvent[];
+  /** Memoria del script para la próxima ejecución (API persist) */
+  persist?: Record<string, unknown>;
 }
 
 export type StrategyEvent =

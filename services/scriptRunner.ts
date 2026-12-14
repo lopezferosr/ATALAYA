@@ -14,6 +14,8 @@ export interface ScriptContext {
   lastClosed?: boolean;
   /** velas de otras temporalidades para request.security, por temporalidad («4h», «1D»…) */
   htf?: Record<string, Candle[]>;
+  /** memoria del script de la ejecución anterior (API persist); sin ella, persist es null */
+  persist?: Record<string, unknown>;
 }
 
 interface Job {

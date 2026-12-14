@@ -7,6 +7,7 @@ import type { Candle, PaneState, ScriptResult, SymbolInfo, Timeframe } from '@/t
 import { scriptRunner } from '@/services/scriptRunner';
 import type { ScriptContext } from '@/services/scriptRunner';
 import { loadHtfCandles } from '@/services/htfData';
+import { getScriptMemory, scriptMemoryKey, setScriptMemory } from '@/services/scriptMemory';
 import type { FeedConfig } from '@/services/marketData';
 import { isValidTf, tfEnd, tfSeconds } from '@/utils/timeframes';
 import type { ScriptGraphics } from '@/components/chart/primitives/ScriptGraphicsPrimitive';
@@ -109,6 +110,9 @@ export function useIndicatorEngine(
           }));
           return htf;
         };
+        // Memoria entre ejecuciones (API persist): solo en vivo, nunca en el replay
+        const memKey = replaying ? null : scriptMemoryKey(inst.id, pane.symbol, pane.timeframe, inst.params);
+        if (memKey) baseCtx.persist = getScriptMemory(memKey);
         let tfs = neededTfs.current.get(inst.id) ?? [];
         let result = await scriptRunner.run(script.code, data, inst.params, { ...baseCtx, htf: await loadAll(tfs) });
         const missing = (result.requests ?? []).filter((tf) => !tfs.includes(tf) && isValidTf(tf));
@@ -118,6 +122,7 @@ export function useIndicatorEngine(
           result = await scriptRunner.run(script.code, data, inst.params, { ...baseCtx, htf: await loadAll(tfs) });
         }
         if (result.error?.startsWith('Tiempo de ejecución excedido')) timedOut.current.set(toKey, result);
+        else if (memKey && result.persist && !result.error && id === runId.current) setScriptMemory(memKey, result.persist);
         out[inst.id] = { result, times };
       }
       if (id !== runId.current) return; // desmontado
