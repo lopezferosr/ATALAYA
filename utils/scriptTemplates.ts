@@ -24,6 +24,8 @@ export const API_REFERENCE = `// ── API disponible en tus scripts ───�
 //          bgcolor(colores[])   alert(mensaje, { index: i, freq:'bar'|'close' })   alertcondition(título, bools[], mensaje)
 //          session(i, '0800-1700', 'America/New_York')  formatTime(t, 'dd/MM HH:mm', tz)  fmt(x, '#.00')
 //          color.new(color.red, 80)  shift(serie, k)  barstate.isconfirmed(i)  syminfo.ticker  timeframe.period
+//          persist: objeto que se conserva entre ejecuciones en el gráfico en vivo (p. ej. señales ya dadas,
+//            para que no cambien al llegar velas nuevas). Es null en el replay y en el probador.
 // Otros:   na(v), nz(v, d), log(...) / console.log(...)
 // pane distinto de 'main' crea un panel inferior separado (mismo nombre = mismo panel).
 `;

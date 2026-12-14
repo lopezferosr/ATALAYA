@@ -392,6 +392,9 @@ self.onmessage = (ev) => {
   const htf = ctx.htf || {};
   const requested = new Set();
   const lastClosed = !!ctx.lastClosed;
+  // Memoria persistente entre ejecuciones (solo en el gráfico en vivo; null en replay y probador)
+  let persist = null;
+  try { persist = ctx.persist && typeof ctx.persist === 'object' ? JSON.parse(JSON.stringify(ctx.persist)) : null; } catch (e) { persist = null; }
 
   /** índice de vela (puede ser futuro o pasado) → tiempo */
   const idxToTime = (i) => {
@@ -612,6 +615,9 @@ self.onmessage = (ev) => {
     syminfo: { ticker: String(ctx.symbol || ''), mintick: num(ctx.mintick, 0.01), precision: num(ctx.precision, 2) },
     timeframe: { period: String(ctx.timeframe || ''), seconds: tfSec, isintraday: tfSec < 86400, in_seconds: tfSecOf },
     idxToTime,
+    /** persist: objeto que se conserva entre ejecuciones del mismo indicador en el mismo gráfico
+     *  (por símbolo, temporalidad y ajustes). null en el replay y en el probador. */
+    persist,
     /** shift(arr, k): la serie desplazada k velas (arr[i - k]), como arr[k] en Pine */
     shift: (arr, k = 1) => arr.map((_, i) => (i - k >= 0 && i - k < arr.length ? arr[i - k] : null)),
     log(...args) { if (result.logs.length < 200) result.logs.push(args.map(fmt).join(' ')); },
@@ -687,6 +693,13 @@ self.onmessage = (ev) => {
     if (result.tables.length >= 4) break;
   }
   result.requests = [...requested];
+  if (persist) {
+    try {
+      const js = JSON.stringify(persist);
+      if (js.length <= 200000) result.persist = JSON.parse(js);
+      else result.logs.push('persist supera 200 KB: no se guarda');
+    } catch (e) { result.logs.push('persist no es serializable: no se guarda'); }
+  }
 
   if (result.plots.length > 30) result.plots.length = 30;
   if (result.markers.length > 3000) result.markers.length = 3000;

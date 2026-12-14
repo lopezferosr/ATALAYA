@@ -84,7 +84,7 @@ const tp1R     = input('TP1 (R)', 1.0, { min: 0.25, step: 0.25, group: G_RK });
 const tp2R     = input('TP2 (R)', 2.0, { min: 0.5, step: 0.25, group: G_RK });
 const tp3R     = input('TP3 (R)', 3.0, { min: 0.75, step: 0.25, group: G_RK });
 const mainTp   = input('TP principal dibujado', 'TP2', { options: ['TP1', 'TP2', 'TP3'], group: G_RK });
-const moveBE   = input('Mover SL a breakeven tras TP1', true, { group: G_RK });
+const moveBE   = input('Mover el SL a breakeven tras TP1 (si no, el SL queda fijo)', false, { group: G_RK, tooltip: 'Desactivado: el SL de cada operación queda fijo donde se dio la señal hasta el final.' });
 const nextOpen = input('Simular entrada en la apertura de la vela siguiente (más realista)', true, { group: G_RK });
 
 const G_LR = '⑧ Aprendizaje estadístico adaptativo';
@@ -294,6 +294,27 @@ const C_SL = '#f23645', C_TP = '#089981';
 const plEntry = new Array(n).fill(null), plSl = new Array(n).fill(null), plTp = new Array(n).fill(null), plScore = new Array(n).fill(null);
 const condL = new Array(n).fill(false), condS = new Array(n).fill(false), condP = new Array(n).fill(false);
 let L = null; // valores de la última vela para el dashboard
+
+// ── Señales congeladas ──
+// Cada vela cerrada con señal se guarda (persist) con su entrada, SL y TP. En las siguientes
+// ejecuciones esas velas no se recalculan: se reutilizan las señales guardadas tal cual, así
+// los niveles no cambian aunque lleguen velas nuevas, se recargue la página o se refresquen
+// los datos de otras temporalidades. persist es null en el replay y en el probador.
+const MEM_V = 1;
+const mem = persist;
+if (mem && mem.v !== MEM_V) { for (const k of Object.keys(mem)) delete mem[k]; }
+if (mem && mem.v !== MEM_V) { mem.v = MEM_V; mem.sig = []; mem.from = null; mem.until = null; }
+const idxOfTime = new Map();
+for (let i = 0; i < n; i++) idxOfTime.set(time[i], i);
+if (mem && mem.sig.length > 0) {
+  // Si las velas ya no coinciden con las de las señales guardadas (otra fuente de datos,
+  // datos de ejemplo…), se descarta lo guardado y se vuelve a calcular.
+  const tol = (x) => Math.abs(x) * 0.0015;
+  const bad = mem.sig.some((g) => { const k = idxOfTime.get(g.t); return k !== undefined && (Math.abs(close[k] - g.c) > tol(g.c)); });
+  if (bad) { mem.sig = []; mem.from = null; mem.until = null; }
+}
+const frozenSig = new Map(mem ? mem.sig.map((g) => [g.t, g]) : []);
+const isFrozen = (t) => !!mem && mem.from !== null && t >= mem.from && t <= mem.until;
 
 const pushZ = (arr, z) => { if (arr.length >= MAXZ) arr.splice(0, 1); arr.push(z); };
 const tpMain = (t) => (mainTp === 'TP1' ? t.tp1 : mainTp === 'TP2' ? t.tp2 : t.tp3);
@@ -568,31 +589,32 @@ for (let i = 0; i < n; i++) {
   const stepT = (tr) => {
     let h1 = false, h2 = false, h3 = false, hs = false, exitPx = null;
     if (tr.open && i > tr.startBar) {
-      if (tr.pend) { tr.entry = o; tr.pend = false; }
+      if (tr.pend) { tr.fill = o; tr.pend = false; }
+      const ef = tr.fill; // precio real de entrada (la entrada dibujada no cambia)
       const isL = tr.dir === 1;
       if (isL ? lo <= tr.stop : hi >= tr.stop) {
         hs = true;
         exitPx = isL ? Math.min(o, tr.stop) : Math.max(o, tr.stop);
       } else {
-        if (!tr.hit1 && (isL ? hi >= tr.tp1 : lo <= tr.tp1)) { tr.hit1 = true; h1 = true; tr.r += (tr.tp1 - tr.entry) * tr.dir / tr.risk / 3; }
-        if (!tr.hit2 && (isL ? hi >= tr.tp2 : lo <= tr.tp2)) { tr.hit2 = true; h2 = true; tr.r += (tr.tp2 - tr.entry) * tr.dir / tr.risk / 3; }
-        if (!tr.hit3 && (isL ? hi >= tr.tp3 : lo <= tr.tp3)) { tr.hit3 = true; h3 = true; tr.r += (tr.tp3 - tr.entry) * tr.dir / tr.risk / 3; tr.open = false; }
+        if (!tr.hit1 && (isL ? hi >= tr.tp1 : lo <= tr.tp1)) { tr.hit1 = true; h1 = true; tr.r += (tr.tp1 - ef) * tr.dir / tr.risk / 3; }
+        if (!tr.hit2 && (isL ? hi >= tr.tp2 : lo <= tr.tp2)) { tr.hit2 = true; h2 = true; tr.r += (tr.tp2 - ef) * tr.dir / tr.risk / 3; }
+        if (!tr.hit3 && (isL ? hi >= tr.tp3 : lo <= tr.tp3)) { tr.hit3 = true; h3 = true; tr.r += (tr.tp3 - ef) * tr.dir / tr.risk / 3; tr.open = false; }
         if (h1 && moveBE && tr.open) {
-          tr.stop = tr.entry;
+          tr.stop = ef;
           // Peor escenario: si en la MISMA vela del TP1 volvió a la entrada, el resto sale en BE
-          if (isL ? lo <= tr.entry : hi >= tr.entry) { hs = true; exitPx = tr.entry; }
+          if (isL ? lo <= ef : hi >= ef) { hs = true; exitPx = ef; }
         }
       }
       if (hs) {
         const nh = (tr.hit1 ? 1 : 0) + (tr.hit2 ? 1 : 0);
-        tr.r += (3 - nh) / 3 * (exitPx - tr.entry) * tr.dir / tr.risk;
+        tr.r += (3 - nh) / 3 * (exitPx - ef) * tr.dir / tr.risk;
         tr.open = false;
       }
     }
     return { h1, h2, h3, hs, exitPx };
   };
   const newTradeObj = (d, sl, risk, eng, zid, sc) => ({
-    dir: d, entry: c, sl, risk, tp1: c + d * tp1R * risk, tp2: c + d * tp2R * risk, tp3: c + d * tp3R * risk, stop: sl,
+    dir: d, entry: c, fill: c, sl, risk, tp1: c + d * tp1R * risk, tp2: c + d * tp2R * risk, tp3: c + d * tp3R * risk, stop: sl,
     startBar: i, session: sessId, engine: eng, zoneId: zid, score: sc, hit1: false, hit2: false, hit3: false, open: true, r: 0, pend: nextOpen,
   });
 
@@ -620,7 +642,7 @@ for (let i = 0; i < n; i++) {
     if (ev.h1) strategy.close(i, { price: act.tp1, fraction: 1 / 3, comment: 'TP1' });
     if (ev.h2) strategy.close(i, { price: act.tp2, fraction: 1 / 3, comment: 'TP2' });
     if (ev.h3) strategy.close(i, { price: act.tp3, comment: 'TP3' });
-    else if (ev.hs) strategy.close(i, { price: ev.exitPx, comment: act.hit1 && moveBE ? 'Break Even' : 'SL' });
+    else if (ev.hs) strategy.close(i, { price: ev.exitPx, comment: act.stop !== act.sl ? 'Break Even' : 'SL' });
     if (!act.open) {
       evClosed = true;
       addR(sysSt, act.r);
@@ -686,11 +708,26 @@ for (let i = 0; i < n; i++) {
   let sigL = baseOk && evL.ok && evL.score >= minScore && !repL;
   let sigS = baseOk && evS.ok && evS.score >= minScore && !repS;
   if (sigL && sigS) { const l = evL.score > evS.score, s = evS.score > evL.score; sigL = l; sigS = s; }
+  // Velas ya vistas y cerradas: manda lo guardado (ni señales nuevas ni niveles distintos)
+  const frozenBar = isFrozen(time[i]);
+  const fz = frozenBar ? frozenSig.get(time[i]) : undefined;
+  if (frozenBar) { sigL = !!fz && fz.d === 1; sigS = !!fz && fz.d === -1; }
   const newTrade = sigL || sigS;
   if (newTrade) {
     const d = sigL ? 1 : -1;
-    const sc = d === 1 ? evL.score : evS.score;
+    if (fz && act && act.open) {
+      // la operación recalculada no existía cuando se dio la señal guardada: se descarta
+      if (act.d) Object.values(act.d).forEach((h) => h && h.delete());
+      const k = hist.indexOf(act); if (k >= 0) hist.splice(k, 1);
+      act.open = false;
+    }
+    const sc = fz ? fz.sc : d === 1 ? evL.score : evS.score;
     act = newTradeObj(d, d === 1 ? slL : slS, d === 1 ? riskL : riskS, d === 1 ? evL.best : evS.best, d === 1 ? tBuyId : tSellId, sc);
+    if (fz) {
+      Object.assign(act, { entry: fz.e, fill: fz.e, sl: fz.sl, stop: fz.sl, risk: fz.risk, tp1: fz.tp1, tp2: fz.tp2, tp3: fz.tp3, engine: fz.eng, zoneId: fz.zid });
+    } else if (mem && confirmed) {
+      mem.sig.push({ t: time[i], c, d, e: act.entry, sl: act.sl, risk: act.risk, tp1: act.tp1, tp2: act.tp2, tp3: act.tp3, sc, eng: act.engine, zid: act.zoneId });
+    }
     lastSigDir = d; lastSigZone = act.zoneId; lastSigBar = i; lastSigTime = time[i]; nSignals++;
     actOpen = true;
     strategy.entry(i, d === 1 ? 'long' : 'short', { sl: act.sl, tp: act.tp3, nextOpen, comment: (d === 1 ? 'Compra ' : 'Venta ') + fmt(sc, '#') });
@@ -730,7 +767,7 @@ for (let i = 0; i < n; i++) {
     if (showTrade && closedT.d) {
       // Etiqueta de cierre con el resultado en R (verde si gana, rojo si pierde)
       const bySl = evSl;
-      const res = bySl ? (closedT.hit1 && moveBE ? 'BE' : 'SL') : 'TP3';
+      const res = bySl ? (closedT.stop !== closedT.sl ? 'BE' : 'SL') : 'TP3';
       const hits = bySl ? (closedT.hit1 ? ' TP1✓' : '') + (closedT.hit2 ? ' TP2✓' : '') : '';
       const cc = closedT.r > 0.001 ? C_TP : closedT.r < -0.001 ? C_SL : '#9598a1';
       closedT.d.lbExit = label.new({ x: i, y: bySl ? closedT.stop : closedT.tp3, text: res + hits + ' · ' + (closedT.r >= 0 ? '+' : '') + fmt(closedT.r, '#.##') + 'R',
@@ -757,7 +794,7 @@ for (let i = 0; i < n; i++) {
       if (evTp1) al(fMsg('TP1 alcanzado', tt.dir, tt.entry, tt.sl, tt.tp1, tt.score));
       if (evTp2) al(fMsg('TP2 alcanzado', tt.dir, tt.entry, tt.sl, tt.tp2, tt.score));
       if (evTp3) al(fMsg('TP3 alcanzado', tt.dir, tt.entry, tt.sl, tt.tp3, tt.score));
-      if (evSl) al(fMsg(tt.hit1 && moveBE ? 'SL en breakeven alcanzado' : 'SL alcanzado', tt.dir, tt.entry, tt.sl, tpMain(tt), tt.score));
+      if (evSl) al(fMsg(tt.stop !== tt.sl ? 'SL en breakeven alcanzado' : 'SL alcanzado', tt.dir, tt.entry, tt.sl, tpMain(tt), tt.score));
     }
     if (alTrend && prevTrendState !== null && trendState !== prevTrendState)
       al(fInfo('Cambio de tendencia: ' + (trendState === 1 ? 'ALCISTA' : trendState === -1 ? 'BAJISTA' : 'NEUTRAL')));
@@ -767,6 +804,19 @@ for (let i = 0; i < n; i++) {
   if (i === n - 1) {
     L = { i, b15, b60, b240, trendState, htfContra, sessOk, newsOk, evL, evS, actOpen, eTrend, atrR: atrRatio,
       zs: new Map([...buyZ, ...sellZ].map((z) => [z, zoneScore(z, z.dir === 1 ? buyZ : sellZ)])) };
+  }
+}
+
+// Rango de velas cerradas ya calculado: en adelante sus señales quedan fijas
+if (mem && n > 0) {
+  const lastConf = barstate.isconfirmed(n - 1) ? n - 1 : n - 2;
+  if (lastConf >= 0) {
+    if (mem.from === null || mem.until === null || time[0] > mem.until) mem.from = time[0];
+    else mem.from = Math.min(mem.from, time[0]);
+    mem.until = Math.max(mem.until ?? -Infinity, time[lastConf]);
+    // lo que ya quedó fuera del gráfico no hace falta guardarlo
+    mem.sig = mem.sig.filter((g) => g.t >= time[0]).slice(-400);
+    mem.from = Math.max(mem.from, time[0]);
   }
 }
 
@@ -843,7 +893,7 @@ if (showDash && L) {
   row('Temporalidades', tfTxt, C_VAL);
   row('Estrategia', engIdx >= 0 ? ENG[engIdx] : '—', C_VAL);
   row('Entrada', L.actOpen ? mt(act.entry) : '—', C_VAL);
-  row('SL', L.actOpen ? mt(act.stop) : '—', L.actOpen ? cSell : C_VAL);
+  row('SL', L.actOpen ? mt(act.sl) + (act.stop !== act.sl ? ' · en BE' : '') : '—', L.actOpen ? cSell : C_VAL);
   row('TP', L.actOpen ? mt(tpMain(act)) : '—', L.actOpen ? cBuy : C_VAL);
   row('Riesgo/beneficio', L.actOpen ? '1:' + fmt(Math.abs(tpMain(act) - act.entry) / act.risk, '#.#') : 'mín. 1:' + fmt(minRR, '#.#'), C_VAL);
   if (L.actOpen) row('TP1 · TP3', mt(act.tp1) + (act.hit1 ? ' ✓' : '') + ' · ' + mt(act.tp3), C_NEU);

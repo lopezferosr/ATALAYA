@@ -68,7 +68,7 @@ export async function createBackup(opts: { includeApiKey: boolean; includeShots:
   const data: Record<string, string> = {};
   for (let i = 0; i < localStorage.length; i++) {
     const k = localStorage.key(i);
-    if (!k || !k.startsWith(PREFIX)) continue;
+    if (!k || !k.startsWith(PREFIX) || k === 'atalaya:scriptState') continue;
     let v = localStorage.getItem(k) ?? '';
     if (k === 'atalaya:settings' && !opts.includeApiKey) {
       try {
