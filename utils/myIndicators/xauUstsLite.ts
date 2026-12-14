@@ -131,6 +131,9 @@ const ADX_LAT  = 18.0;
 const isGold   = /XAU|GOLD/i.test(syminfo.ticker);
 const ENG  = ['SMC', 'ICT', 'Tendencia', 'EMA+RSI+MACD', 'Ruptura', 'Barrido+Reversión', 'Price Action', 'Reversión media'];
 const SESS = ['Asia', 'Londres', 'Nueva York', 'Solape L-NY', 'Fuera de sesión'];
+// pips netos de una operación (1 pip = 0.10 en el oro) y texto con signo
+const pipsOf = (t, r) => r * t.risk / 0.10 - spreadPip;
+const fPips = (p) => (p >= 0 ? '+' : '') + fmt(p, '#.#') + ' pips';
 const mt = (x) => (x === null || x === undefined || !isFinite(x) ? '—' : x.toFixed(syminfo.precision));
 const nn = (v) => v !== null && v !== undefined && !Number.isNaN(v);
 const gt = (a, b) => nn(a) && nn(b) && a > b;
@@ -647,7 +650,7 @@ for (let i = 0; i < n; i++) {
       evClosed = true;
       addR(sysSt, act.r);
       addR(sessSt[act.session], act.r);
-      pipsHist.push(act.r * act.risk / pipSzD - spreadPip);
+      pipsHist.push(pipsOf(act, act.r));
       pipsTime.push(time[i]);
       if (pipsHist.length > statN) { pipsHist.shift(); pipsTime.shift(); }
     }
@@ -770,8 +773,19 @@ for (let i = 0; i < n; i++) {
       const res = bySl ? (closedT.stop !== closedT.sl ? 'BE' : 'SL') : 'TP3';
       const hits = bySl ? (closedT.hit1 ? ' TP1✓' : '') + (closedT.hit2 ? ' TP2✓' : '') : '';
       const cc = closedT.r > 0.001 ? C_TP : closedT.r < -0.001 ? C_SL : '#9598a1';
-      closedT.d.lbExit = label.new({ x: i, y: bySl ? closedT.stop : closedT.tp3, text: res + hits + ' · ' + (closedT.r >= 0 ? '+' : '') + fmt(closedT.r, '#.##') + 'R',
+      closedT.d.lbExit = label.new({ x: i, y: bySl ? closedT.stop : closedT.tp3, text: res + hits + ' · Total ' + fPips(pipsOf(closedT, closedT.r)) + ' · ' + (closedT.r >= 0 ? '+' : '') + fmt(closedT.r, '#.##') + 'R',
         style: closedT.dir === 1 ? (bySl ? 'up' : 'down') : (bySl ? 'down' : 'up'), color: color.new(cc, 10), textColor: color.white, size: 'tiny' });
+    }
+  }
+  // Marcas de TP1 / TP2 alcanzados (un tercio cerrado en cada uno) con sus pips
+  if (showTrade && closedT && closedT.d && (evTp1 || evTp2) && !evTp3) {
+    const tps = [];
+    if (evTp1) tps.push(['TP1', closedT.tp1]);
+    if (evTp2) tps.push(['TP2', closedT.tp2]);
+    for (const [nm, px] of tps) {
+      const pp = (px - closedT.fill) * closedT.dir / 0.10;
+      closedT.d['lb' + nm] = label.new({ x: i, y: px, text: nm + ' ✓ ' + fPips(pp) + ' (1/3)', style: closedT.dir === 1 ? 'down' : 'up',
+        color: color.new(C_TP, 25), textColor: color.white, size: 'tiny' });
     }
   }
   // El dibujo queda quieto donde salió la señal; solo se alarga si la operación sigue abierta
@@ -846,9 +860,10 @@ if (n > 0) {
     label.new({ x: lvX, y, text: txt, style: 'left', color: color.new(col, 100), textColor: color.new(col, 20), size: 'tiny' });
   };
   if (showTrade && act && act.open) {
+    const dP = (y) => fmt(Math.abs(y - act.entry) / 0.10, '#');
     level(act.entry, 'Entrada ' + mt(act.entry), '#9598a1');
-    level(act.sl, 'SL ' + mt(act.sl), cSell);
-    level(tpMain(act), mainTp + ' ' + mt(tpMain(act)), cBuy);
+    level(act.sl, 'SL ' + mt(act.sl) + ' · −' + dP(act.sl) + ' p', cSell);
+    level(tpMain(act), mainTp + ' ' + mt(tpMain(act)) + ' · +' + dP(tpMain(act)) + ' p', cBuy);
   }
 }
 
@@ -900,11 +915,27 @@ if (showDash && L) {
   row('TP', L.actOpen ? mt(tpMain(act)) : '—', L.actOpen ? cBuy : C_VAL);
   row('Riesgo/beneficio', L.actOpen ? '1:' + fmt(Math.abs(tpMain(act) - act.entry) / act.risk, '#.#') : 'mín. 1:' + fmt(minRR, '#.#'), C_VAL);
   if (L.actOpen) row('TP1 · TP3', mt(act.tp1) + (act.hit1 ? ' ✓' : '') + ' · ' + mt(act.tp3), C_NEU);
+  if (L.actOpen) {
+    // Resultado en curso: tercios ya cerrados + lo que queda abierto al precio actual (menos el spread)
+    const nh = (act.hit1 ? 1 : 0) + (act.hit2 ? 1 : 0);
+    const rNow = act.r + (act.pend ? 0 : (3 - nh) / 3 * (close[li] - act.fill) * act.dir / act.risk);
+    const pNow = pipsOf(act, rNow);
+    row('Resultado en curso', fPips(pNow) + ' · ' + (rNow >= 0 ? '+' : '') + fmt(rNow, '#.##') + 'R', pNow >= 0 ? cBuy : cSell);
+  }
   // Resultados del sistema en pips (cada operación: TP1/TP2/TP3 por tercios, menos el spread)
   const nP = pipsHist.length; let wP = 0, gP = 0, lP = 0;
   for (const p of pipsHist) { if (p > 0) { wP++; gP += p; } else lP += p; }
   const desde = nP > 0 ? ' (desde ' + formatTime(pipsTime[0], 'dd/MM', tz) + ')' : '';
   const netP = gP + lP, pfP = lP < 0 ? gP / Math.abs(lP) : null;
+  // Pips de hoy y de los últimos 7 días (operaciones cerradas, hora de Nueva York)
+  const today = formatTime(time[li], 'yyyy-MM-dd', tz);
+  let pDay = 0, nDay = 0, pWeek = 0, nWeek = 0;
+  pipsHist.forEach((p, k) => {
+    if (formatTime(pipsTime[k], 'yyyy-MM-dd', tz) === today) { pDay += p; nDay++; }
+    if (pipsTime[k] > time[li] - 7 * 86400) { pWeek += p; nWeek++; }
+  });
+  row('Pips hoy', nDay > 0 ? fPips(pDay) + ' · ' + nDay + ' ops' : '—', nDay === 0 ? C_VAL : pDay >= 0 ? cBuy : cSell);
+  row('Pips 7 días', nWeek > 0 ? fPips(pWeek) + ' · ' + nWeek + ' ops' : '—', nWeek === 0 ? C_VAL : pWeek >= 0 ? cBuy : cSell);
   row('Últ. ' + nP + ' ops' + desde, wP + ' ganadoras / ' + (nP - wP) + ' perdedoras', C_VAL);
   row('Winrate (simulado)', nP > 0 ? fmt(100 * wP / nP, '#.0') + ' %' : 'Sin datos', color.yellow);
   row('Pips netos (−' + fmt(spreadPip, '#.#') + ' spread/op)', nP > 0 ? (netP >= 0 ? '+' : '') + fmt(netP, '#') + '  (+' + fmt(gP, '#') + ' / ' + fmt(lP, '#') + ')' : '—', netP >= 0 ? cBuy : cSell);
