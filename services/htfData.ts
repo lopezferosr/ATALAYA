@@ -19,6 +19,9 @@ interface Entry {
 }
 
 const cache = new Map<string, Entry>();
+/** velas de respaldo (agrupadas del gráfico) en lugar de las reales del proveedor */
+const partialHtf = new WeakSet<Candle[]>();
+export const isPartialHtf = (c: Candle[]) => partialHtf.has(c);
 const MAX_AGE_MS = 15 * 60_000;
 
 function fresh(e: Entry | undefined, tf: Timeframe, chartLast: number): boolean {
@@ -37,6 +40,7 @@ export async function loadHtfCandles(sym: SymbolInfo, tf: Timeframe, cfg: FeedCo
   const chartLast = chart[chart.length - 1]?.time ?? 0;
   const fallback = () => aggregateCandles(chart, tf);
   if (sym.provider === 'synthetic') return fallback();
+  const markPartial = (c: Candle[]) => { partialHtf.add(c); return c; };
   const key = `${sym.symbol}|${sym.provider}|${sym.providerSymbol ?? ''}|${tf}`;
   const e = cache.get(key);
   if (e && fresh(e, tf, chartLast)) return e.candles;
@@ -48,7 +52,7 @@ export async function loadHtfCandles(sym: SymbolInfo, tf: Timeframe, cfg: FeedCo
       cache.set(key, { candles: h.candles, fetchedAt: Date.now() });
       return h.candles;
     } catch {
-      const agg = fallback();
+      const agg = markPartial(fallback());
       // reintento en 2 minutos
       cache.set(key, { candles: agg, fetchedAt: Date.now() - MAX_AGE_MS + 120_000 });
       return agg;

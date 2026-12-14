@@ -6,7 +6,7 @@ import type { ChartRefs } from '@/components/chart/chartRefs';
 import type { Candle, PaneState, ScriptResult, SymbolInfo, Timeframe } from '@/types';
 import { scriptRunner } from '@/services/scriptRunner';
 import type { ScriptContext } from '@/services/scriptRunner';
-import { loadHtfCandles } from '@/services/htfData';
+import { isPartialHtf, loadHtfCandles } from '@/services/htfData';
 import { getScriptMemory, scriptMemoryKey, setScriptMemory } from '@/services/scriptMemory';
 import type { FeedConfig } from '@/services/marketData';
 import { isValidTf, tfEnd, tfSeconds } from '@/utils/timeframes';
@@ -102,11 +102,16 @@ export function useIndicatorEngine(
           mintick: f ? Math.pow(10, -f.precision) : undefined,
           lastClosed: replaying || Date.now() / 1000 >= tfEnd(lastC.time, pane.timeframe),
         };
+        // si alguna temporalidad superior no llegó del proveedor (se agrupó del gráfico), las
+        // señales nuevas de esta ejecución no se guardan: se recalcularán con los datos buenos
+        let partial = false;
         const loadAll = async (tfs: string[]) => {
           const htf: Record<string, Candle[]> = {};
+          partial = false;
           if (!f) return htf;
           await Promise.all(tfs.filter(isValidTf).map(async (tf) => {
             htf[tf] = await loadHtfCandles(f.sym, tf as Timeframe, f.cfg, data);
+            if (isPartialHtf(htf[tf])) partial = true;
           }));
           return htf;
         };
@@ -122,7 +127,7 @@ export function useIndicatorEngine(
           result = await scriptRunner.run(script.code, data, inst.params, { ...baseCtx, htf: await loadAll(tfs) });
         }
         if (result.error?.startsWith('Tiempo de ejecución excedido')) timedOut.current.set(toKey, result);
-        else if (memKey && result.persist && !result.error && id === runId.current) setScriptMemory(memKey, result.persist);
+        else if (memKey && result.persist && !result.error && !partial && id === runId.current) setScriptMemory(memKey, result.persist);
         out[inst.id] = { result, times };
       }
       if (id !== runId.current) return; // desmontado
