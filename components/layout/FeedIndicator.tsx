@@ -24,18 +24,18 @@ export default function FeedIndicator() {
   let color: string;
   if (st.feed === 'synthetic') {
     text = `${st.symbol} · Datos sintéticos`;
-    color = '#ff9800';
+    color = 'var(--warn)';
   } else if (st.feed === 'binance') {
     text = fresh ? 'Binance Live' : 'Binance · reconectando…';
-    color = fresh ? '#26a69a' : '#ff9800';
+    color = fresh ? '#34c08a' : 'var(--warn)';
   } else {
     const prov = st.feed === 'twelvedata' ? 'Twelve Data' : st.feed === 'spot' ? 'Spot' : 'Yahoo Feed';
     if (!st.marketOpen) {
       text = `${st.symbol} · ${prov} · mercado cerrado`;
-      color = '#787b86';
+      color = 'var(--muted)';
     } else {
       text = fresh ? `${st.symbol} Live · ${prov}` : `${st.symbol} · ${prov} · sin datos recientes`;
-      color = fresh ? (st.feed === 'yahoo' ? '#3b82f6' : '#22ab94') : '#ff9800';
+      color = fresh ? '#34c08a' : 'var(--warn)';
     }
   }
 

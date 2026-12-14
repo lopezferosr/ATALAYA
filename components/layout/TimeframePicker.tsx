@@ -79,14 +79,14 @@ export default function TimeframePicker({ value, onChange }: { value: Timeframe;
                           title={fav ? 'Quitar de favoritas' : 'Añadir a favoritas'}
                           className={`absolute -right-1 -top-1 rounded-full bg-[var(--elev)] p-0.5 ${fav ? 'block' : 'hidden group-hover:block [@media(hover:none)]:block'}`}
                         >
-                          <Star className={`h-2.5 w-2.5 ${fav ? 'fill-[#f5b301] text-[#f5b301]' : 'text-[var(--muted)]'}`} />
+                          <Star className={`h-2.5 w-2.5 ${fav ? 'fill-[var(--warn)] text-[var(--warn)]' : 'text-[var(--muted)]'}`} />
                         </button>
                         {isCustom && (
                           <button
                             onClick={() => remove(tf)}
                             aria-label={`Borrar ${tf}`}
                             title="Borrar temporalidad"
-                            className="absolute -left-1 -top-1 hidden rounded-full bg-[var(--elev)] p-0.5 text-[var(--muted)] hover:text-[#f7525f] group-hover:block [@media(hover:none)]:block"
+                            className="absolute -left-1 -top-1 hidden rounded-full bg-[var(--elev)] p-0.5 text-[var(--muted)] hover:text-[var(--down)] group-hover:block [@media(hover:none)]:block"
                           >
                             <X className="h-2.5 w-2.5" />
                           </button>

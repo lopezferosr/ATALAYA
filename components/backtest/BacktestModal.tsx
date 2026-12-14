@@ -17,8 +17,8 @@ import EquityChart from './EquityChart';
 
 const field = 'w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 py-1.5 text-xs outline-none focus:border-[var(--accent)] compact:py-2 compact:text-[13px]';
 const lbl = 'mb-1 block text-[10px] uppercase tracking-wider text-[var(--muted)]';
-const GREEN = 'text-[#22ab94]';
-const RED = 'text-[#f7525f]';
+const GREEN = 'text-[var(--up)]';
+const RED = 'text-[var(--down)]';
 
 /** Ajustes del probador (se recuerdan entre visitas) */
 const optsStore = createPersistentStore<BacktestOptions>('atalaya:backtest', DEFAULT_BACKTEST, (s, d) => ({ ...d, ...(s as Partial<BacktestOptions>) }));
@@ -64,7 +64,7 @@ export default function BacktestModal({ onClose }: { onClose: () => void }) {
   const set = <K extends keyof BacktestOptions>(k: K, v: BacktestOptions[K]) => optsStore.set((o) => ({ ...o, [k]: v }));
   const num = (k: 'capital' | 'sizeValue' | 'commissionPct' | 'spread' | 'stopValue' | 'takeValue') => (
     <input
-      className={`${field} font-mono`}
+      className={`${field} tabular-nums`}
       inputMode="decimal"
       defaultValue={String(opts[k])}
       key={`${k}-${opts[k] === 0 ? 'z' : 'v'}`}
@@ -215,7 +215,7 @@ export default function BacktestModal({ onClose }: { onClose: () => void }) {
         </div>
 
         <div className="min-w-0 space-y-3">
-          {error && <div className="rounded-md bg-[#f7525f]/10 px-3 py-2 text-xs text-[#f7525f]">{error}</div>}
+          {error && <div className="rounded-md bg-[var(--down)]/10 px-3 py-2 text-xs text-[var(--down)]">{error}</div>}
           {note && <div className="rounded-md bg-[var(--hover)] px-3 py-2 text-[11px] text-[var(--muted)]">{note}</div>}
           {!result && !error && (
             <div className="flex h-full min-h-48 flex-col items-center justify-center gap-2 text-center text-xs text-[var(--muted)]">
@@ -283,12 +283,12 @@ export default function BacktestModal({ onClose }: { onClose: () => void }) {
                   {result.trades.slice().reverse().slice(0, 500).map((t, k) => (
                     <button key={k} onClick={() => goTo(t)} className="flex w-full items-center gap-2 px-3 py-2 text-left text-[11px] hover:bg-[var(--hover)]">
                       <span className="w-7 shrink-0 text-[var(--muted)]">{result.trades.length - k}</span>
-                      <span className={`shrink-0 rounded px-1 text-[10px] font-bold text-white ${t.side === 'long' ? 'bg-[#22ab94]' : 'bg-[#f7525f]'}`}>{t.side === 'long' ? 'COMPRA' : 'VENTA'}</span>
+                      <span className={`shrink-0 rounded px-1 text-[10px] font-bold text-white ${t.side === 'long' ? 'bg-[var(--up)]' : 'bg-[var(--down)]'}`}>{t.side === 'long' ? 'COMPRA' : 'VENTA'}</span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate font-mono">{formatPrice(t.entryPrice, precision)} → {formatPrice(t.exitPrice, precision)} <span className="font-sans text-[var(--muted)]">· {t.exits.length > 1 ? t.exits.map((x) => x.reason).join(' + ') : t.reason}</span></span>
+                        <span className="block truncate tabular-nums">{formatPrice(t.entryPrice, precision)} → {formatPrice(t.exitPrice, precision)} <span className="font-sans text-[var(--muted)]">· {t.exits.length > 1 ? t.exits.map((x) => x.reason).join(' + ') : t.reason}</span></span>
                         <span className="block truncate text-[10.5px] text-[var(--muted)]">{formatDateTime(t.entryTime, tz)} · {t.bars} velas</span>
                       </span>
-                      <span className={`shrink-0 text-right font-mono ${tone(t.pnl)}`}>
+                      <span className={`shrink-0 text-right tabular-nums ${tone(t.pnl)}`}>
                         <span className="block font-semibold">{t.r !== null ? `${t.r >= 0 ? '+' : ''}${t.r.toFixed(2)}R` : `${money(t.pnlPct)} %`}</span>
                         <span className="block text-[10.5px]">{money(t.pnl)}</span>
                       </span>
@@ -302,11 +302,11 @@ export default function BacktestModal({ onClose }: { onClose: () => void }) {
                   {result.monthly.length === 0 && <p className="px-3 py-4 text-center text-[var(--muted)]">Sin operaciones cerradas.</p>}
                   {result.monthly.slice().reverse().map((m) => (
                     <div key={m.month} className="flex items-center gap-3 border-t border-[var(--border)] px-3 py-1.5 text-[11px] first:border-t-0">
-                      <span className="w-16 font-mono text-[var(--muted)]">{m.month}</span>
+                      <span className="w-16 tabular-nums text-[var(--muted)]">{m.month}</span>
                       <div className="relative h-2 flex-1 rounded bg-[var(--hover)]">
-                        <div className={`absolute top-0 h-2 rounded ${m.pnl >= 0 ? 'left-1/2 bg-[#22ab94]' : 'right-1/2 bg-[#f7525f]'}`} style={{ width: `${Math.min(50, Math.abs(m.pct) * 2.5)}%` }} />
+                        <div className={`absolute top-0 h-2 rounded ${m.pnl >= 0 ? 'left-1/2 bg-[var(--up)]' : 'right-1/2 bg-[var(--down)]'}`} style={{ width: `${Math.min(50, Math.abs(m.pct) * 2.5)}%` }} />
                       </div>
-                      <span className={`w-28 text-right font-mono ${tone(m.pnl)}`}>{money(m.pnl)} ({money(m.pct)} %)</span>
+                      <span className={`w-28 text-right tabular-nums ${tone(m.pnl)}`}>{money(m.pnl)} ({money(m.pct)} %)</span>
                     </div>
                   ))}
                 </div>
@@ -323,7 +323,7 @@ function Kpi({ label, value, sub, cls = '' }: { label: string; value: string; su
   return (
     <div className="rounded-lg border border-[var(--border)] px-3 py-2">
       <div className="text-[10px] uppercase tracking-wider text-[var(--muted)]">{label}</div>
-      <div className={`mt-0.5 font-mono text-sm font-semibold ${cls}`}>{value}</div>
+      <div className={`mt-0.5 tabular-nums text-sm font-semibold ${cls}`}>{value}</div>
       {sub && <div className="text-[10.5px] text-[var(--muted)]">{sub}</div>}
     </div>
   );
@@ -333,9 +333,9 @@ function Row({ label, a, b, c, tones = ['', '', ''] }: { label: string; a: strin
   return (
     <tr className="border-t border-[var(--border)]">
       <td className="px-2 py-1 text-[var(--muted)]">{label}</td>
-      <td className={`px-2 py-1 text-right font-mono ${tones[0]}`}>{a}</td>
-      <td className={`px-2 py-1 text-right font-mono ${tones[1]}`}>{b}</td>
-      <td className={`px-2 py-1 text-right font-mono ${tones[2]}`}>{c}</td>
+      <td className={`px-2 py-1 text-right tabular-nums ${tones[0]}`}>{a}</td>
+      <td className={`px-2 py-1 text-right tabular-nums ${tones[1]}`}>{b}</td>
+      <td className={`px-2 py-1 text-right tabular-nums ${tones[2]}`}>{c}</td>
     </tr>
   );
 }

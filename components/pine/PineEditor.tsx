@@ -125,7 +125,7 @@ export default function PineEditor() {
           className="w-64 py-1"
           trigger={() => (
             <button className={`${tb} border border-[var(--border)]`}>
-              {script?.name ?? 'Sin scripts'} {dirty && <span className="text-[#ff9800]">●</span>}
+              {script?.name ?? 'Sin scripts'} {dirty && <span className="text-[var(--warn)]">●</span>}
               <ChevronDown className="h-3 w-3" />
             </button>
           )}
@@ -133,7 +133,7 @@ export default function PineEditor() {
           {(close) => (
             <div className="max-h-72 overflow-y-auto">
               {scripts.map((s) => (
-                <button key={s.id} onClick={() => { select(s.id); close(); }} className={`flex w-full justify-between px-3 py-1.5 text-left text-xs hover:bg-[var(--hover)] ${s.id === activeId ? 'text-[#3b82f6]' : ''}`}>
+                <button key={s.id} onClick={() => { select(s.id); close(); }} className={`flex w-full justify-between px-3 py-1.5 text-left text-xs hover:bg-[var(--hover)] ${s.id === activeId ? 'text-[var(--accent)]' : ''}`}>
                   {s.name}
                   {s.template && <span className="text-[10px] text-[var(--muted)]">plantilla</span>}
                 </button>
@@ -143,14 +143,14 @@ export default function PineEditor() {
         </Popover>
         <button className={tb} onClick={create}><Plus className="h-3.5 w-3.5" /> Nuevo</button>
         <button className={tb} onClick={save} disabled={!dirty} title="Ctrl/Cmd + S"><Save className="h-3.5 w-3.5" /> Guardar</button>
-        <button className={`${tb} text-[#26a69a]`} onClick={run} disabled={!script}>
+        <button className={`${tb} text-[var(--up)]`} onClick={run} disabled={!script}>
           <Play className="h-3.5 w-3.5" /> {onChart ? 'Guardar y actualizar' : 'Añadir al gráfico'}
         </button>
-        <button className={`${tb} ${confirmDel ? 'text-[#f23645]' : ''}`} onClick={remove} disabled={!script}>
+        <button className={`${tb} ${confirmDel ? 'text-[var(--down)]' : ''}`} onClick={remove} disabled={!script}>
           <Trash2 className="h-3.5 w-3.5" /> {confirmDel ? '¿Seguro?' : 'Eliminar'}
         </button>
         <div className="mx-1 h-4 w-px bg-[var(--border)]" />
-        <Sparkles className="h-3.5 w-3.5 text-[#ff9800]" />
+        <Sparkles className="h-3.5 w-3.5 text-[var(--warn)]" />
         <span className="text-[11px] text-[var(--muted)]">Plantillas:</span>
         {TEMPLATE_SCRIPTS.map((t, i) => (
           <button key={t.id} className={tb} onClick={() => loadTemplate(t.id)} title={`Cargar "${t.name}" y añadirla al gráfico`}>
@@ -158,7 +158,7 @@ export default function PineEditor() {
           </button>
         ))}
         <div className="flex-1" />
-        <button className={`${tb} ${showDocs ? 'text-[#3b82f6]' : ''}`} onClick={() => setShowDocs((v) => !v)}><BookOpen className="h-3.5 w-3.5" /> API</button>
+        <button className={`${tb} ${showDocs ? 'text-[var(--accent)]' : ''}`} onClick={() => setShowDocs((v) => !v)}><BookOpen className="h-3.5 w-3.5" /> API</button>
         <button className={`${tb} ${compact ? 'sticky right-0 h-11 w-11 justify-center bg-[var(--panel)]' : ''}`} onClick={() => uiStore.set({ ...ui, editorOpen: false })} title="Cerrar" aria-label="Cerrar editor"><X className="h-4 w-4" /></button>
       </div>
       {script ? (
@@ -188,12 +188,12 @@ export default function PineEditor() {
               ) : (
                 <div className="space-y-2">
                   {result.error ? (
-                    <div className="flex items-start gap-1.5 text-[#f23645]"><AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {result.error}</div>
+                    <div className="flex items-start gap-1.5 text-[var(--down)]"><AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {result.error}</div>
                   ) : (
-                    <div className="flex items-center gap-1.5 text-[#26a69a]"><CheckCircle2 className="h-3.5 w-3.5" /> Ejecutado correctamente</div>
+                    <div className="flex items-center gap-1.5 text-[var(--up)]"><CheckCircle2 className="h-3.5 w-3.5" /> Ejecutado correctamente</div>
                   )}
                   <div className="text-[var(--muted)]">{summary}</div>
-                  {dirty && <div className="text-[#ff9800]">Hay cambios sin guardar: guarda para recalcular en el gráfico.</div>}
+                  {dirty && <div className="text-[var(--warn)]">Hay cambios sin guardar: guarda para recalcular en el gráfico.</div>}
                   {result.logs.length > 0 && (
                     <div className="border-t border-[var(--border)] pt-2">
                       {result.logs.map((l, i) => <div key={i} className="whitespace-pre-wrap">› {l}</div>)}

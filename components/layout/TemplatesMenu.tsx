@@ -47,7 +47,7 @@ export function TemplatesBody({ close }: { close: () => void }) {
                 if (confirm !== t.id) { setConfirm(t.id); setTimeout(() => setConfirm(null), 2500); return; }
                 deleteTemplate(t.id);
               }}
-              className={`mr-1 rounded p-1 ${confirm === t.id ? 'text-[#f7525f]' : 'hidden text-[var(--muted)] group-hover:block [@media(hover:none)]:block'}`}
+              className={`mr-1 rounded p-1 ${confirm === t.id ? 'text-[var(--down)]' : 'hidden text-[var(--muted)] group-hover:block [@media(hover:none)]:block'}`}
               title={confirm === t.id ? 'Pulsa otra vez para borrar' : 'Borrar'}
             >
               <Trash2 className="h-3.5 w-3.5" />

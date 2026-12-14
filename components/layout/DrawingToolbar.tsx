@@ -110,7 +110,7 @@ function ToolGroup({ name, tools, current, onPick }: { name: string; tools: Tool
         </button>
       )}
       {open && (
-        <div className="absolute left-10 top-0 z-50 w-60 rounded-lg border border-[var(--border)] bg-[var(--elev)] p-1 text-[var(--text)] shadow-xl shadow-black/30">
+        <div className="absolute left-10 top-0 z-50 w-60 rounded-xl surface-pop p-1 text-[var(--text)]">
           <div className="px-2 pb-1 pt-1 text-[10px] uppercase tracking-wider text-[var(--muted)]">{name}</div>
           {tools.map((t) => (
             <button
@@ -132,12 +132,12 @@ function Btn({ active, danger, title, onClick, disabled, children }: { active?: 
     <button aria-label={title}
       onClick={onClick}
       disabled={disabled}
-      className={`group relative flex h-8 w-8 items-center justify-center rounded-md transition-colors disabled:opacity-30 ${
-        danger ? 'bg-[#f7525f]/15 text-[#f7525f]' : active ? 'bg-[var(--hover)] text-[var(--accent)]' : 'text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--text)]'
+      className={`group relative flex h-8 w-8 items-center justify-center rounded-lg transition-colors disabled:opacity-30 ${
+        danger ? 'bg-[var(--down)]/15 text-[var(--down)]' : active ? 'bg-[var(--accent)]/10 text-[var(--accent)]' : 'text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--text)]'
       }`}
     >
       {children}
-      <span className="pointer-events-none absolute left-10 z-50 hidden whitespace-nowrap rounded-md bg-[var(--elev)] px-2 py-1 text-[11px] text-[var(--text)] shadow-lg ring-1 ring-[var(--border)] group-hover:block">
+      <span className="pointer-events-none absolute left-10 z-50 hidden whitespace-nowrap surface-pop rounded-lg px-2 py-1 text-[11.5px] text-[var(--text)] group-hover:block">
         {title}
       </span>
     </button>
@@ -167,9 +167,9 @@ function CompactDrawingBar() {
     drawingUiStore.set({ ...drawingUiStore.get(), tool: t });
     setOpen(false);
   };
-  const fab = 'flex h-11 w-11 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--elev)] shadow-lg shadow-black/30';
+  const fab = 'float-btn flex h-11 w-11 items-center justify-center rounded-full';
   const toggle = (on: boolean) =>
-    `flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border text-[11px] ${on ? 'border-[var(--accent)] text-[var(--accent)]' : 'border-[var(--border)] text-[var(--muted)]'}`;
+    `flex h-11 flex-1 items-center justify-center gap-1.5 rounded-2xl text-[11px] ${on ? 'bg-[var(--accent)]/12 text-[var(--accent)]' : 'bg-[var(--hover)] text-[var(--muted)]'}`;
 
   return (
     <>
@@ -199,8 +199,8 @@ function CompactDrawingBar() {
                     <button
                       key={t.id}
                       onClick={() => pick(t.id)}
-                      className={`flex h-[60px] flex-col items-center justify-center gap-1 rounded-xl border px-1 text-center text-[10.5px] leading-tight ${
-                        ui.tool === t.id ? 'border-[var(--accent)] text-[var(--accent)]' : 'border-[var(--border)]'
+                      className={`flex h-[60px] flex-col items-center justify-center gap-1 rounded-2xl px-1 text-center text-[10.5px] leading-tight ${
+                        ui.tool === t.id ? 'bg-[var(--accent)]/12 text-[var(--accent)]' : 'bg-[var(--hover)]'
                       }`}
                     >
                       <t.icon className={`h-5 w-5 shrink-0 ${t.iconClass ?? ''}`} />
@@ -229,7 +229,7 @@ function CompactDrawingBar() {
                 <button
                   aria-label={`Limpiar dibujos de ${symbol}`}
                   disabled={count === 0}
-                  className={`${toggle(false)} disabled:opacity-30 ${confirm ? '!border-[#f7525f] !text-[#f7525f]' : ''}`}
+                  className={`${toggle(false)} disabled:opacity-30 ${confirm ? '!bg-[var(--down)]/12 !text-[var(--down)]' : ''}`}
                   onClick={() => {
                     if (!confirm) {
                       setConfirm(true);

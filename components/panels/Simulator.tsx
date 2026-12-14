@@ -10,7 +10,7 @@ import { formatNumber, formatPrice } from '@/utils/format';
 import { uid } from '@/utils/id';
 import Button from '@/components/ui/Button';
 
-const input = 'w-full rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-xs font-mono outline-none focus:border-[#3b82f6]';
+const input = 'w-full rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-xs tabular-nums outline-none focus:border-[var(--accent)]';
 
 export default function Simulator() {
   const sim = simulatorStore.use();
@@ -71,19 +71,19 @@ export default function Simulator() {
       <div className="grid grid-cols-2 gap-2 border-b border-[var(--border)] p-3">
         <div className="rounded bg-[var(--hover)] p-2">
           <div className="text-[10px] text-[var(--muted)]">Balance</div>
-          <div className="font-mono text-sm font-semibold">{formatNumber(balance)}</div>
+          <div className="tabular-nums text-sm font-semibold">{formatNumber(balance)}</div>
         </div>
         <div className="rounded bg-[var(--hover)] p-2">
           <div className="text-[10px] text-[var(--muted)]">P&L realizado</div>
-          <div className={`font-mono text-sm font-semibold ${realized >= 0 ? 'text-[#26a69a]' : 'text-[#ef5350]'}`}>{formatNumber(realized)}</div>
+          <div className={`tabular-nums text-sm font-semibold ${realized >= 0 ? 'text-[var(--up)]' : 'text-[var(--down)]'}`}>{formatNumber(realized)}</div>
         </div>
         <div className="rounded bg-[var(--hover)] p-2">
           <div className="text-[10px] text-[var(--muted)]">P&L abierto</div>
-          <div className={`font-mono font-semibold ${unrealized >= 0 ? 'text-[#26a69a]' : 'text-[#ef5350]'}`}>{formatNumber(unrealized)}</div>
+          <div className={`tabular-nums font-semibold ${unrealized >= 0 ? 'text-[var(--up)]' : 'text-[var(--down)]'}`}>{formatNumber(unrealized)}</div>
         </div>
         <div className="rounded bg-[var(--hover)] p-2">
           <div className="text-[10px] text-[var(--muted)]">Win rate</div>
-          <div className="font-mono font-semibold">{closed.length ? `${((wins / closed.length) * 100).toFixed(0)}% (${wins}/${closed.length})` : '—'}</div>
+          <div className="tabular-nums font-semibold">{closed.length ? `${((wins / closed.length) * 100).toFixed(0)}% (${wins}/${closed.length})` : '—'}</div>
         </div>
       </div>
 
@@ -100,14 +100,14 @@ export default function Simulator() {
         </div>
         <div className="flex items-center justify-between">
           <span className="font-semibold">{symbol}</span>
-          <span className="font-mono text-[var(--muted)]">Último: {last ? formatPrice(last, info.precision) : '…'}</span>
+          <span className="tabular-nums text-[var(--muted)]">Último: {last ? formatPrice(last, info.precision) : '…'}</span>
         </div>
         <div className="grid grid-cols-2 gap-1 rounded bg-[var(--hover)] p-0.5">
           {(['long', 'short'] as const).map((sd) => (
             <button
               key={sd}
               onClick={() => setSide(sd)}
-              className={`rounded py-1 font-semibold ${side === sd ? (sd === 'long' ? 'bg-[#26a69a] text-white' : 'bg-[#ef5350] text-white') : 'text-[var(--muted)]'}`}
+              className={`rounded py-1 font-semibold ${side === sd ? (sd === 'long' ? 'bg-[var(--up)] text-white' : 'bg-[var(--down)] text-white') : 'text-[var(--muted)]'}`}
             >
               {sd === 'long' ? 'Compra (Long)' : 'Venta (Short)'}
             </button>
@@ -118,18 +118,18 @@ export default function Simulator() {
           <label><span className="mb-0.5 block text-[10px] text-[var(--muted)]">Stop Loss</span><input className={input} value={stop} onChange={(ev) => setStop(ev.target.value)} /></label>
           <label><span className="mb-0.5 block text-[10px] text-[var(--muted)]">Take Profit</span><input className={input} value={target} onChange={(ev) => setTarget(ev.target.value)} /></label>
         </div>
-        <button onClick={fillDefaults} className="flex items-center gap-1 text-[11px] text-[#3b82f6] hover:underline">
+        <button onClick={fillDefaults} className="flex items-center gap-1 text-[11px] text-[var(--accent)] hover:underline">
           <Crosshair className="h-3 w-3" /> Usar precio actual (SL 0,5% · TP 2R)
         </button>
-        <div className="space-y-1 rounded border border-[var(--border)] p-2 font-mono">
+        <div className="space-y-1 rounded border border-[var(--border)] p-2 tabular-nums">
           <div className="flex justify-between"><span className="text-[var(--muted)]">Riesgo</span><span>{formatNumber(riskAmount)}</span></div>
           <div className="flex justify-between"><span className="text-[var(--muted)]">Tamaño (unidades)</span><span>{valid ? formatNumber(size, size < 10 ? 4 : 2) : '—'}</span></div>
           <div className="flex justify-between"><span className="text-[var(--muted)]">Lotes (1 lote = {contract})</span><span>{valid ? formatNumber(lots, 3) : '—'}</span></div>
           <div className="flex justify-between"><span className="text-[var(--muted)]">Valor nocional</span><span>{valid ? formatNumber(size * e) : '—'}</span></div>
-          <div className="flex justify-between"><span className="text-[var(--muted)]">Beneficio potencial</span><span className="text-[#26a69a]">{tpValid && valid ? formatNumber(reward) : '—'}</span></div>
+          <div className="flex justify-between"><span className="text-[var(--muted)]">Beneficio potencial</span><span className="text-[var(--up)]">{tpValid && valid ? formatNumber(reward) : '—'}</span></div>
           <div className="flex justify-between"><span className="text-[var(--muted)]">Ratio R:R</span><span>{tpValid && valid ? `1 : ${rr.toFixed(2)}` : '—'}</span></div>
         </div>
-        {!valid && stop && <div className="text-[11px] text-[#ff9800]">El stop debe estar {side === 'long' ? 'por debajo' : 'por encima'} de la entrada.</div>}
+        {!valid && stop && <div className="text-[11px] text-[var(--warn)]">El stop debe estar {side === 'long' ? 'por debajo' : 'por encima'} de la entrada.</div>}
         <Button variant="primary" className="w-full" disabled={!valid || !tpValid} onClick={register}>Registrar operación simulada</Button>
       </div>
 
@@ -145,7 +145,7 @@ export default function Simulator() {
               simulatorStore.set({ ...sim, trades: [] });
               setConfirmReset(false);
             }}
-            className={`flex items-center gap-1 text-[11px] ${confirmReset ? 'text-[#f23645]' : 'text-[var(--muted)] hover:text-[var(--text)]'}`}
+            className={`flex items-center gap-1 text-[11px] ${confirmReset ? 'text-[var(--down)]' : 'text-[var(--muted)] hover:text-[var(--text)]'}`}
           >
             <RotateCcw className="h-3 w-3" /> {confirmReset ? '¿Borrar todo?' : 'Reiniciar'}
           </button>
@@ -159,27 +159,27 @@ export default function Simulator() {
               <div key={t.id} className="rounded border border-[var(--border)] p-2">
                 <div className="flex items-center justify-between">
                   <span className="flex items-center gap-1.5">
-                    <span className={`rounded px-1 text-[10px] font-bold text-white ${t.side === 'long' ? 'bg-[#26a69a]' : 'bg-[#ef5350]'}`}>{t.side === 'long' ? 'LONG' : 'SHORT'}</span>
+                    <span className={`rounded px-1 text-[10px] font-bold text-white ${t.side === 'long' ? 'bg-[var(--up)]' : 'bg-[var(--down)]'}`}>{t.side === 'long' ? 'LONG' : 'SHORT'}</span>
                     <span className="font-semibold">{t.symbol}</span>
                     <span className="text-[10px] text-[var(--muted)]">{t.status === 'open' ? 'abierta' : 'cerrada'}</span>
                   </span>
-                  <span className={`font-mono font-semibold ${pnl >= 0 ? 'text-[#26a69a]' : 'text-[#ef5350]'}`}>{pnl >= 0 ? '+' : ''}{formatNumber(pnl)}</span>
+                  <span className={`tabular-nums font-semibold ${pnl >= 0 ? 'text-[var(--up)]' : 'text-[var(--down)]'}`}>{pnl >= 0 ? '+' : ''}{formatNumber(pnl)}</span>
                 </div>
-                <div className="mt-1 grid grid-cols-3 font-mono text-[10px] text-[var(--muted)]">
+                <div className="mt-1 grid grid-cols-3 tabular-nums text-[10px] text-[var(--muted)]">
                   <span>E {formatPrice(t.entry, prec)}</span>
                   <span>SL {formatPrice(t.stop, prec)}</span>
                   <span>TP {formatPrice(t.target, prec)}</span>
                 </div>
                 {t.status === 'open' ? (
                   <div className="mt-1.5 flex gap-1">
-                    <button onClick={() => closeTrade(t.id, t.target)} className="flex-1 rounded bg-[#26a69a]/15 py-0.5 text-[10px] text-[#26a69a] hover:bg-[#26a69a]/25">TP alcanzado</button>
-                    <button onClick={() => closeTrade(t.id, t.stop)} className="flex-1 rounded bg-[#ef5350]/15 py-0.5 text-[10px] text-[#ef5350] hover:bg-[#ef5350]/25">SL alcanzado</button>
+                    <button onClick={() => closeTrade(t.id, t.target)} className="flex-1 rounded bg-[var(--up)]/15 py-0.5 text-[10px] text-[var(--up)] hover:bg-[var(--up)]/25">TP alcanzado</button>
+                    <button onClick={() => closeTrade(t.id, t.stop)} className="flex-1 rounded bg-[var(--down)]/15 py-0.5 text-[10px] text-[var(--down)] hover:bg-[var(--down)]/25">SL alcanzado</button>
                     <button disabled={p === undefined} onClick={() => p !== undefined && closeTrade(t.id, p)} className="flex-1 rounded bg-[var(--hover)] py-0.5 text-[10px] hover:text-[var(--text)] disabled:opacity-40">Cerrar a mercado</button>
                   </div>
                 ) : (
                   <div className="mt-1 flex items-center justify-between text-[10px] text-[var(--muted)]">
                     <span>Salida {formatPrice(t.exitPrice ?? 0, prec)} · {((t.pnl ?? 0) / t.riskAmount).toFixed(2)}R</span>
-                    <button onClick={() => simulatorStore.set((st) => ({ ...st, trades: st.trades.filter((x) => x.id !== t.id) }))} className="hover:text-[#f23645]"><X className="h-3 w-3" /></button>
+                    <button onClick={() => simulatorStore.set((st) => ({ ...st, trades: st.trades.filter((x) => x.id !== t.id) }))} className="hover:text-[var(--down)]"><X className="h-3 w-3" /></button>
                   </div>
                 )}
               </div>

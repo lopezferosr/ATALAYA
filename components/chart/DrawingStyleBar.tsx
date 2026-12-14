@@ -27,7 +27,7 @@ export default function DrawingStyleBar({ symbol }: { symbol: string }) {
     drawingsStore.set((a) => ({ ...a, [symbol]: (a[symbol] ?? []).map((x) => (x.id === d.id ? { ...x, ...p } : x)) }));
 
   return (
-    <div className="no-scrollbar absolute left-1/2 top-2 z-20 flex max-w-[calc(100%-1rem)] -translate-x-1/2 items-center gap-2 overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--elev)] px-2 py-1 text-xs text-[var(--text)] shadow-lg">
+    <div className="no-scrollbar absolute left-1/2 top-2 z-20 flex max-w-[calc(100%-1rem)] -translate-x-1/2 items-center gap-2 overflow-x-auto rounded-xl surface-pop px-2 py-1 text-xs text-[var(--text)]">
       <span className="text-[var(--muted)]">{NAMES[d.type]}</span>
       {d.type !== 'long' && d.type !== 'short' && (
         <label className="flex items-center gap-1" title="Color de línea">
@@ -61,7 +61,7 @@ export default function DrawingStyleBar({ symbol }: { symbol: string }) {
             type="range" min={0} max={0.6} step={0.05} disabled={locked}
             defaultValue={Number(/,\s*([\d.]+)\)$/.exec(d.fillColor)?.[1] ?? 0.15)}
             onChange={(e) => patch({ fillColor: hexToRgba(d.color, Number(e.target.value)) })}
-            className="w-16 accent-[#3b82f6]"
+            className="w-16 accent-[var(--accent)]"
           />
         </label>
       )}
@@ -86,7 +86,7 @@ export default function DrawingStyleBar({ symbol }: { symbol: string }) {
       <button
         title="Eliminar (Supr)"
         disabled={locked}
-        className="rounded p-1 compact:p-2.5 hover:bg-[var(--hover)] hover:text-[#f23645] disabled:opacity-30"
+        className="rounded p-1 compact:p-2.5 hover:bg-[var(--hover)] hover:text-[var(--down)] disabled:opacity-30"
         onClick={() => {
           drawingsStore.set((a) => ({ ...a, [symbol]: (a[symbol] ?? []).filter((x) => x.id !== d.id) }));
           selectedDrawingStore.set(null);

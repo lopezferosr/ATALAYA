@@ -12,7 +12,7 @@ import Button from '@/components/ui/Button';
 
 const field = 'w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 py-1.5 text-xs outline-none focus:border-[var(--accent)]';
 const lbl = 'mb-1 block text-[10px] uppercase tracking-wider text-[var(--muted)]';
-const tone = (v?: number) => (v === undefined ? '' : v > 0 ? 'text-[#22ab94]' : v < 0 ? 'text-[#f7525f]' : '');
+const tone = (v?: number) => (v === undefined ? '' : v > 0 ? 'text-[var(--up)]' : v < 0 ? 'text-[var(--down)]' : '');
 const sign = (v: number, d = 2) => `${v >= 0 ? '+' : ''}${formatNumber(v, d)}`;
 
 function useShot(id: string, has?: boolean) {
@@ -98,7 +98,7 @@ function Stat({ label, value, sub, cls = '' }: { label: string; value: string; s
   return (
     <div className="rounded-lg border border-[var(--border)] px-3 py-2">
       <div className="text-[10px] uppercase tracking-wider text-[var(--muted)]">{label}</div>
-      <div className={`font-mono text-sm font-semibold ${cls}`}>{value}</div>
+      <div className={`tabular-nums text-sm font-semibold ${cls}`}>{value}</div>
       {sub && <div className="text-[10px] text-[var(--muted)]">{sub}</div>}
     </div>
   );
@@ -115,9 +115,9 @@ function Row({ e, tz, active, onClick }: { e: JournalEntry; tz: TimezoneId; acti
       <div className="min-w-0 flex-1 text-xs">
         <div className="flex items-center gap-1.5">
           <span className="font-semibold">{e.symbol}</span>
-          <span className={e.side === 'long' ? 'text-[#22ab94]' : 'text-[#f7525f]'}>{e.side === 'long' ? 'Largo' : 'Corto'}</span>
+          <span className={e.side === 'long' ? 'text-[var(--up)]' : 'text-[var(--down)]'}>{e.side === 'long' ? 'Largo' : 'Corto'}</span>
           {e.timeframe && <span className="text-[var(--muted)]">{e.timeframe}</span>}
-          <span className={`ml-auto font-mono ${tone(e.pnl)}`}>{e.pnl === undefined ? 'abierta' : sign(e.pnl)}</span>
+          <span className={`ml-auto tabular-nums ${tone(e.pnl)}`}>{e.pnl === undefined ? 'abierta' : sign(e.pnl)}</span>
         </div>
         <div className="flex items-center gap-1.5 text-[10.5px] text-[var(--muted)]">
           <span>{formatDateTime(Math.floor((e.closedAt ?? e.openedAt) / 1000), tz)}</span>
@@ -143,7 +143,7 @@ function Detail({ e, tz, onDeleted }: { e: JournalEntry; tz: TimezoneId; onDelet
       ) : (
         <div className="flex h-32 items-center justify-center rounded-md border border-dashed border-[var(--border)] text-[var(--muted)]">Sin captura</div>
       )}
-      <div className="grid grid-cols-3 gap-2 font-mono text-[11px]">
+      <div className="grid grid-cols-3 gap-2 tabular-nums text-[11px]">
         <div><span className={lbl}>Entrada</span>{fmt(e.entry)}</div>
         <div><span className={lbl}>Stop</span>{fmt(e.stop)}</div>
         <div><span className={lbl}>Salida</span>{fmt(e.exit)}</div>
@@ -175,7 +175,7 @@ function Detail({ e, tz, onDeleted }: { e: JournalEntry; tz: TimezoneId; onDelet
           <div className="flex">
             {[1, 2, 3, 4, 5].map((n) => (
               <button key={n} aria-label={`${n} de 5`} onClick={() => updateEntry(e.id, { rating: e.rating === n ? undefined : n })} className="p-0.5">
-                <Star className={`h-4 w-4 ${e.rating && n <= e.rating ? 'fill-[#f5b301] text-[#f5b301]' : 'text-[var(--muted)]'}`} />
+                <Star className={`h-4 w-4 ${e.rating && n <= e.rating ? 'fill-[var(--warn)] text-[var(--warn)]' : 'text-[var(--muted)]'}`} />
               </button>
             ))}
           </div>
@@ -231,10 +231,10 @@ function NewEntry({ onDone }: { onDone: (id: string) => void }) {
         ))}
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <label><span className={lbl}>Entrada</span><input className={`${field} font-mono`} value={entry} onChange={(e) => setEntry(e.target.value)} /></label>
-        <label><span className={lbl}>Stop</span><input className={`${field} font-mono`} value={stop} onChange={(e) => setStop(e.target.value)} /></label>
-        <label><span className={lbl}>Salida (si cerró)</span><input className={`${field} font-mono`} value={exit} onChange={(e) => setExit(e.target.value)} /></label>
-        <label><span className={lbl}>Cantidad</span><input className={`${field} font-mono`} value={size} onChange={(e) => setSize(e.target.value)} /></label>
+        <label><span className={lbl}>Entrada</span><input className={`${field} tabular-nums`} value={entry} onChange={(e) => setEntry(e.target.value)} /></label>
+        <label><span className={lbl}>Stop</span><input className={`${field} tabular-nums`} value={stop} onChange={(e) => setStop(e.target.value)} /></label>
+        <label><span className={lbl}>Salida (si cerró)</span><input className={`${field} tabular-nums`} value={exit} onChange={(e) => setExit(e.target.value)} /></label>
+        <label><span className={lbl}>Cantidad</span><input className={`${field} tabular-nums`} value={size} onChange={(e) => setSize(e.target.value)} /></label>
       </div>
       <label className="block"><span className={lbl}>Setup</span><input className={field} value={setup} onChange={(e) => setSetup(e.target.value)} placeholder="p. ej. Rechazo en VWAP" /></label>
       <Button variant="primary" className="w-full" disabled={!valid} onClick={save}><Camera className="h-3.5 w-3.5" /> Guardar con captura</Button>

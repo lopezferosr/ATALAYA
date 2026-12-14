@@ -22,8 +22,8 @@ function Tile({ icon: I, label, active, badge, onClick }: { icon: Icon; label: s
   return (
     <button
       onClick={onClick}
-      className={`relative flex h-[68px] flex-col items-center justify-center gap-1.5 rounded-xl border text-[11px] transition-colors ${
-        active ? 'border-[var(--accent)] text-[var(--accent)]' : 'border-[var(--border)] text-[var(--text)] active:bg-[var(--hover)]'
+      className={`relative flex h-[68px] flex-col items-center justify-center gap-1.5 rounded-2xl text-[11px] transition-colors ${
+        active ? 'bg-[var(--accent)]/12 text-[var(--accent)]' : 'bg-[var(--hover)] text-[var(--text)]'
       }`}
     >
       <I className="h-5 w-5" />
@@ -96,8 +96,8 @@ function Body({ close, onOpenSettings }: { close: () => void; onOpenSettings: ()
               aria-label={c.label}
               title={c.label}
               onClick={run(() => settingsStore.set({ ...settings, chartType: c.id }))}
-              className={`flex h-11 items-center justify-center rounded-xl border ${
-                c.id === settings.chartType ? 'border-[var(--accent)] text-[var(--accent)]' : 'border-[var(--border)] text-[var(--muted)]'
+              className={`flex h-11 items-center justify-center rounded-2xl ${
+                c.id === settings.chartType ? 'bg-[var(--accent)]/12 text-[var(--accent)]' : 'bg-[var(--hover)] text-[var(--muted)]'
               }`}
             >
               <c.icon className="h-5 w-5" />

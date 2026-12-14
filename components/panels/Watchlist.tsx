@@ -65,7 +65,7 @@ export default function Watchlist() {
                 // en el móvil la lista tapa el gráfico: al elegir un símbolo se vuelve a él
                 if (matches(COMPACT_QUERY)) uiStore.set({ ...uiStore.get(), rightPanelOpen: false });
               }}
-              className={`group grid cursor-pointer grid-cols-[1fr_auto_auto] items-center gap-x-3 px-3 py-2 text-xs compact:py-3 compact:text-[13px] hover:bg-[var(--hover)] ${active === s.symbol ? 'bg-[#3b82f6]/10' : ''}`}
+              className={`group grid cursor-pointer grid-cols-[1fr_auto_auto] items-center gap-x-3 px-3 py-2 text-xs compact:py-3 compact:text-[13px] hover:bg-[var(--hover)] ${active === s.symbol ? 'bg-[var(--accent)]/10' : ''}`}
             >
               <div className="flex min-w-0 items-center gap-1.5">
                 <button
@@ -73,7 +73,7 @@ export default function Watchlist() {
                     e.stopPropagation();
                     watchlistStore.set((w) => w.filter((x) => x !== s.symbol));
                   }}
-                  className="hidden rounded text-[var(--muted)] hover:text-[#f23645] group-hover:block"
+                  className="hidden rounded text-[var(--muted)] hover:text-[var(--down)] group-hover:block"
                   title="Quitar"
                 >
                   <X className="h-3 w-3" />
@@ -85,18 +85,18 @@ export default function Watchlist() {
               </div>
               {t ? (
                 <span
-                  className={`text-right font-mono ${t.synthetic ? 'text-[var(--muted)]' : ''}`}
+                  className={`text-right tabular-nums ${t.synthetic ? 'text-[var(--muted)]' : ''}`}
                   title={t.synthetic ? 'Precio de ejemplo: ahora mismo no llegan datos reales de este mercado' : undefined}
                 >
-                  {t.synthetic && <span aria-label="precio de ejemplo" className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-amber-500/80 align-middle" />}
+                  {t.synthetic && <span aria-label="precio de ejemplo" className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-[var(--warn)]/80 align-middle" />}
                   {formatPrice(t.price, s.precision)}
                 </span>
               ) : waited ? (
-                <span className="text-right font-mono text-[var(--muted)]" title="Sin datos ahora mismo">—</span>
+                <span className="text-right tabular-nums text-[var(--muted)]" title="Sin datos ahora mismo">—</span>
               ) : (
                 <span aria-hidden className="skeleton ml-auto h-3 w-12 rounded" />
               )}
-              <span className={`w-16 rounded px-1 py-0.5 text-right font-mono ${up ? 'text-[#26a69a]' : 'text-[#ef5350]'}`}>
+              <span className={`w-[68px] rounded-md px-1.5 py-0.5 text-right text-[11px] font-medium tabular-nums ${t ? (up ? 'bg-[var(--up)]/12 text-[var(--up)]' : 'bg-[var(--down)]/12 text-[var(--down)]') : ''}`}>
                 {t ? `${up ? '+' : ''}${t.changePct.toFixed(2)}%` : waited ? '' : <span aria-hidden className="skeleton ml-auto block h-3 w-9 rounded" />}
               </span>
             </div>

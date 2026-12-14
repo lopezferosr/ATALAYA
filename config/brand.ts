@@ -6,7 +6,7 @@ export const BRAND = {
     'Gráficos en tiempo real, indicadores, dibujos, alertas, backtesting y salas en directo. Gratis, en el navegador y en el móvil.',
   /** Dirección que se imprime en las imágenes compartidas y en los textos legales */
   siteHost: (process.env.NEXT_PUBLIC_SITE_HOST || 'atalaya-gray.vercel.app').replace(/^https?:\/\//, '').replace(/\/$/, ''),
-  colors: { bg: '#0e1014', ink: '#e6e8ee', accent: '#3b82f6', muted: '#6b7080' },
+  colors: { bg: '#0e1014', ink: '#e6e8ee', accent: '#4f6bf0', muted: '#6b7080' },
 } as const;
 
 export const SITE_URL = `https://${BRAND.siteHost}`;

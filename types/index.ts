@@ -81,6 +81,8 @@ export interface ChartSettings {
 
   /** Tema de la UI que rodea al gráfico */
   uiTheme: 'dark' | 'light';
+  /** Apariencia automática: tema Atalaya claro u oscuro según el sistema (se desactiva al tocar colores) */
+  autoAppearance: boolean;
   twelveDataApiKey: string;
   /** Intervalo de sondeo del precio en vivo para Forex/metales (ms) */
   marketPollMs: number;

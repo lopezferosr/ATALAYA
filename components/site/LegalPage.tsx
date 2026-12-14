@@ -16,11 +16,11 @@ export function Contact() {
 
 export default function LegalPage({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="site-scroll bg-[#0e1014] text-[#d6d8de]">
+    <div className="site-scroll bg-[var(--bg)] text-[var(--text)]">
       <SiteHeader />
       <main className="mx-auto max-w-2xl px-5 py-10">
-        <h1 className="text-[28px] font-semibold tracking-tight text-[#e6e8ee]">{title}</h1>
-        <p className="mt-1 text-[13px] text-[#8a90a0]">Última actualización: {LEGAL.updated}</p>
+        <h1 className="text-[28px] font-semibold tracking-tight text-[var(--text)]">{title}</h1>
+        <p className="mt-1 text-[13px] text-[var(--muted)]">Última actualización: {LEGAL.updated}</p>
         <div className="legal-prose mt-8">{children}</div>
       </main>
       <SiteFooter />

@@ -17,7 +17,7 @@ import { alertsStore, requestNotificationPermission, pushToast } from '@/hooks/a
 import type { IPriceLine } from 'lightweight-charts';
 import { uid } from '@/utils/id';
 import { formatPrice as fmtPrice } from '@/utils/format';
-import { buildChartOptions } from '@/utils/chartOptions';
+import { buildChartOptions, chartLabelColor, priceFormatOf } from '@/utils/chartOptions';
 import { crosshairBus } from '@/utils/crosshairBus';
 import { tfEnd, tfSeconds } from '@/utils/timeframes';
 import { guessPrecision } from '@/utils/format';
@@ -147,7 +147,7 @@ export default function ChartPane({ pane, index, active, showBorder }: Props) {
     series.attachPrimitive(refs.drawings);
     series.attachPrimitive(refs.countdown);
     series.setData(refs.candles.map((c) => toSeriesItem(c, settings.chartType)));
-    series.applyOptions({ priceFormat: { type: 'price', precision: refs.precision, minMove: 1 / 10 ** refs.precision } });
+    series.applyOptions({ priceFormat: priceFormatOf(refs.precision) });
     setSeriesVersion((v) => v + 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settings.chartType]);
@@ -182,14 +182,14 @@ export default function ChartPane({ pane, index, active, showBorder }: Props) {
       if (canUpdate) series.update(toSeriesItem(l, type));
       else series.setData(display.map((c) => toSeriesItem(c, type)));
       lastData.current = { first: display[0].time, len: n, lastTime: l.time };
-      refs.countdown.setInfo(l.close, l.time, tfEnd(l.time, pane.timeframe) - l.time, settingsStore.get().showCountdown && replay.mode !== 'active', settingsStore.get().upColor);
+      refs.countdown.setInfo(l.close, l.time, tfEnd(l.time, pane.timeframe) - l.time, settingsStore.get().showCountdown && replay.mode !== 'active', chartLabelColor(settingsStore.get()));
       if (replay.mode !== 'active') lastPriceStore.set((s) => (s[pane.symbol] === l.close ? s : { ...s, [pane.symbol]: l.close }));
     }
 
     const key = `${pane.symbol}|${pane.timeframe}`;
     if (n > 0 && loadKey.current !== key) {
       loadKey.current = key;
-      series.applyOptions({ priceFormat: { type: 'price', precision, minMove: 1 / 10 ** precision } });
+      series.applyOptions({ priceFormat: priceFormatOf(precision) });
       refs.chart?.priceScale('right').applyOptions({ autoScale: true });
       refs.chart?.timeScale().setVisibleLogicalRange({ from: n - 150, to: n + 8 });
     }
@@ -197,13 +197,14 @@ export default function ChartPane({ pane, index, active, showBorder }: Props) {
   }, [display, seriesVersion]);
 
   useEffect(() => {
-    refs.series?.applyOptions({ priceFormat: { type: 'price', precision, minMove: 1 / 10 ** precision } });
+    refs.series?.applyOptions({ priceFormat: priceFormatOf(precision) });
   }, [precision, refs]);
 
+  const labelColor = chartLabelColor(settings);
   useEffect(() => {
     const l = refs.candles[refs.candles.length - 1];
-    refs.countdown.setInfo(l?.close ?? null, l?.time ?? 0, l ? tfEnd(l.time, pane.timeframe) - l.time : tfSec, settings.showCountdown && replay.mode !== 'active', settings.upColor);
-  }, [settings.showCountdown, settings.upColor, replay.mode, tfSec, pane.timeframe, refs]);
+    refs.countdown.setInfo(l?.close ?? null, l?.time ?? 0, l ? tfEnd(l.time, pane.timeframe) - l.time : tfSec, settings.showCountdown && replay.mode !== 'active', labelColor);
+  }, [settings.showCountdown, labelColor, replay.mode, tfSec, pane.timeframe, refs]);
 
   // ── Sincronización de crosshair entre paneles ──
   useEffect(() => {
@@ -311,7 +312,7 @@ export default function ChartPane({ pane, index, active, showBorder }: Props) {
       .filter((a) => a.kind === 'price' && a.active && a.symbol === pane.symbol)
       .map((a) =>
         series.createPriceLine({
-          price: (a as { price: number }).price, color: '#f5b301', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: '🔔',
+          price: (a as { price: number }).price, color: settingsStore.get().uiTheme === 'light' ? '#c27a0e' : '#e3a32b', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: '🔔',
         }),
       );
   }, [alerts, pane.symbol, seriesVersion, refs]);
@@ -370,7 +371,7 @@ export default function ChartPane({ pane, index, active, showBorder }: Props) {
   return (
     <div
       className={`relative h-full w-full min-h-0 min-w-0 overflow-hidden ${
-        showBorder ? (active ? 'ring-1 ring-inset ring-[#3b82f6]' : 'ring-1 ring-inset ring-[var(--border)]') : ''
+        showBorder ? (active ? 'ring-1 ring-inset ring-[var(--accent)]' : 'ring-1 ring-inset ring-[var(--border)]') : ''
       }`}
     >
       <div ref={containerRef} className="chart-surface absolute inset-0" />
@@ -389,17 +390,17 @@ export default function ChartPane({ pane, index, active, showBorder }: Props) {
       {active && <DrawingStyleBar symbol={pane.symbol} />}
       {loading && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <Loader2 className="h-6 w-6 animate-spin text-[#3b82f6]" />
+          <Loader2 className="h-6 w-6 animate-spin text-[var(--accent)]" />
         </div>
       )}
       {error && !loading && hiddenError !== error && (
-        <div role="status" className="absolute bottom-8 left-3 z-20 flex max-w-[calc(100%-5rem)] items-center gap-1.5 rounded-md border border-amber-500/30 bg-[var(--elev)] py-1 pl-2 pr-1 text-[11px] text-amber-500 shadow-lg">
-          <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+        <div role="status" className="surface-pop absolute bottom-8 left-3 z-20 flex max-w-[calc(100%-5rem)] items-center gap-1.5 rounded-full py-1 pl-3 pr-1 text-[11.5px] text-[var(--text)]">
+          <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[var(--warn)]" />
           <span className="truncate" title={error}>{error}</span>
-          <button onClick={retry} className="ml-1 shrink-0 rounded px-1.5 py-0.5 font-medium text-amber-500 underline-offset-2 hover:bg-amber-500/15 hover:underline">
+          <button onClick={retry} className="ml-1 shrink-0 rounded-full px-2 py-0.5 font-medium text-[var(--accent)] hover:bg-[var(--accent)]/10">
             Reintentar
           </button>
-          <button onClick={() => setHiddenError(error)} aria-label="Ocultar aviso" className="shrink-0 rounded p-0.5 text-amber-500/70 hover:bg-amber-500/15 hover:text-amber-500">
+          <button onClick={() => setHiddenError(error)} aria-label="Ocultar aviso" className="shrink-0 rounded-full p-1 text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--text)]">
             <X className="h-3.5 w-3.5" />
           </button>
         </div>

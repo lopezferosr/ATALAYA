@@ -24,17 +24,17 @@ export default function ChartLegend({ pane, paneIndex, sym, candle, prev, precis
   const scripts = useAllScripts();
   const [editing, setEditing] = useState<string | null>(null);
   const up = candle ? candle.close >= candle.open : true;
-  const col = up ? 'text-[#26a69a]' : 'text-[#ef5350]';
+  const col = up ? 'text-[var(--up)]' : 'text-[var(--down)]';
   const chg = candle && prev ? ((candle.close - prev.close) / prev.close) * 100 : null;
 
   return (
     <>
-      <div className="pointer-events-none absolute left-2 top-1.5 z-10 flex max-w-[calc(100%-90px)] flex-col gap-0.5 text-[11px]">
+      <div className="pointer-events-none absolute left-2 top-1.5 z-10 flex max-w-[calc(100%-90px)] flex-col gap-0.5 text-[11.5px]">
         <div className="flex flex-wrap items-center gap-x-2">
-          <span className="font-semibold text-[var(--text)]">{sym.symbol}</span>
+          <span className="text-[13px] font-semibold tracking-tight text-[var(--text)]">{sym.symbol}</span>
           <span className="text-[var(--muted)] phone:hidden">· {pane.timeframe} · {source}</span>
           {candle && (
-            <span className="flex gap-2 font-mono">
+            <span className="flex gap-2.5 tabular-nums">
               <span className="text-[var(--muted)] phone:hidden">O<span className={col}>{formatPrice(candle.open, precision)}</span></span>
               <span className="text-[var(--muted)] phone:hidden">H<span className={col}>{formatPrice(candle.high, precision)}</span></span>
               <span className="text-[var(--muted)] phone:hidden">L<span className={col}>{formatPrice(candle.low, precision)}</span></span>
@@ -58,13 +58,13 @@ export default function ChartLegend({ pane, paneIndex, sym, candle, prev, precis
               {inst.visible && r?.plots.filter((p) => !p.hidden).slice(0, 4).map((p, k) => {
                 const v = p.data[idx];
                 return (
-                  <span key={k} className="font-mono" style={{ color: inst.colors[p.title] ?? p.color }}>
-                    {v === null || v === undefined ? '—' : v.toFixed(p.pane === 'main' ? precision : 2)}
+                  <span key={k} className="tabular-nums" style={{ color: inst.colors[p.title] ?? p.color }}>
+                    {v === null || v === undefined ? '—' : formatPrice(v, p.pane === 'main' ? precision : 2)}
                   </span>
                 );
               })}
               {r?.error && (
-                <span className="flex items-center gap-0.5 text-[#ef5350]" title={r.error}>
+                <span className="flex items-center gap-0.5 text-[var(--down)]" title={r.error}>
                   <AlertCircle className="h-3 w-3" /> error
                 </span>
               )}
@@ -75,7 +75,7 @@ export default function ChartLegend({ pane, paneIndex, sym, candle, prev, precis
                 <button className="rounded p-0.5 compact:p-1.5 hover:bg-[var(--hover)]" title="Parámetros y colores" onClick={() => setEditing(inst.id)}>
                   <Settings2 className="h-3.5 w-3.5" />
                 </button>
-                <button className="rounded p-0.5 compact:p-1.5 hover:bg-[var(--hover)] hover:text-[#ef5350]" title="Eliminar" onClick={() => removeIndicator(paneIndex, inst.id)}>
+                <button className="rounded p-0.5 compact:p-1.5 hover:bg-[var(--hover)] hover:text-[var(--down)]" title="Eliminar" onClick={() => removeIndicator(paneIndex, inst.id)}>
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
               </span>

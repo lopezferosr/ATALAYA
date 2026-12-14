@@ -1,10 +1,13 @@
 import type { ChartSettings, LayoutState, PaneState, SimulatorState } from '@/types';
+import { ATALAYA_DARK, ATALAYA_LIGHT } from './theme';
 
 export { SYMBOL_REGISTRY as DEFAULT_SYMBOLS } from '@/config/symbols';
 
 export const THEME_PRESETS: Record<string, { label: string; values: Partial<ChartSettings> }> = {
+  atalayaLight: { label: 'Atalaya claro', values: ATALAYA_LIGHT },
+  atalayaDark: { label: 'Atalaya oscuro', values: ATALAYA_DARK },
   minimal: {
-    label: 'Minimal (por defecto)',
+    label: 'Minimal (anterior)',
     values: {
       uiTheme: 'dark', bgMode: 'solid', bgColor: '#0e1014', bgTopColor: '#0e1014', bgBottomColor: '#0e1014',
       vertGridVisible: false, horzGridVisible: true,
@@ -50,32 +53,15 @@ export const THEME_PRESETS: Record<string, { label: string; values: Partial<Char
 
 export const DEFAULT_SETTINGS: ChartSettings = {
   chartType: 'candles',
-  upColor: '#22ab94',
-  downColor: '#f7525f',
-  wickUpColor: '#22ab94',
-  wickDownColor: '#f7525f',
-  borderUpColor: '#22ab94',
-  borderDownColor: '#f7525f',
-  lineColor: '#3b82f6',
-  bgMode: 'solid',
-  bgColor: '#0e1014',
-  bgTopColor: '#0e1014',
-  bgBottomColor: '#0e1014',
-  vertGridVisible: false,
-  vertGridColor: '#15181e',
-  horzGridVisible: true,
-  horzGridColor: '#14171c',
-  textColor: '#6b7080',
-  scaleBorderColor: '#1b1e25',
-  crosshairStyle: 'dashed',
-  crosshairColor: '#4b5263',
+  ...(ATALAYA_LIGHT as Pick<ChartSettings, 'upColor' | 'downColor' | 'wickUpColor' | 'wickDownColor' | 'borderUpColor' | 'borderDownColor' | 'lineColor' | 'bgMode' | 'bgColor' | 'bgTopColor' | 'bgBottomColor' | 'vertGridVisible' | 'vertGridColor' | 'horzGridVisible' | 'horzGridColor' | 'textColor' | 'scaleBorderColor' | 'crosshairStyle' | 'crosshairColor' | 'uiTheme'>),
   timezone: 'Europe/Madrid',
   showCountdown: true,
-  uiTheme: 'dark',
+  /** sigue el modo claro u oscuro del sistema con el tema Atalaya */
+  autoAppearance: true,
   twelveDataApiKey: '',
   marketPollMs: 10000,
   watchlistViaYahoo: true,
-  designVersion: 2,
+  designVersion: 3,
 };
 
 const pane = (id: string, symbol: string, timeframe: PaneState['timeframe']): PaneState => ({
@@ -102,6 +88,6 @@ export const DEFAULT_SIMULATOR: SimulatorState = {
 };
 
 export const COLOR_PRESETS = [
-  '#26a69a', '#089981', '#22c55e', '#3b82f6', '#3b82f6', '#06b6d4', '#a855f7', '#e91e63',
-  '#ef5350', '#f23645', '#ff9800', '#facc15', '#ffffff', '#b2b5be', '#787b86', '#000000',
+  '#1f9d63', '#2fbf80', '#22c55e', '#3d5ce0', '#6f8bff', '#06b6d4', '#a855f7', '#e91e63',
+  '#e5484d', '#f2555a', '#ff9800', '#facc15', '#ffffff', '#b2b5be', '#787b86', '#000000',
 ];

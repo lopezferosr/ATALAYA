@@ -19,17 +19,17 @@ export default function Sheet({ onClose, children, className = '', title }: { on
   if (!mounted) return null;
   return createPortal(
     <div className="fixed inset-0 z-[70] flex flex-col justify-end" onMouseDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
-      <div className="absolute inset-0 bg-black/50" onClick={onClose} />
+      <div className="scrim absolute inset-0" onClick={onClose} />
       <div
         role="dialog"
         aria-label={title}
-        className={`relative flex max-h-[85dvh] w-full flex-col overflow-hidden rounded-t-2xl border-t border-[var(--border)] bg-[var(--elev)] text-[var(--text)] shadow-2xl ${className}`}
+        className={`relative flex max-h-[85dvh] w-full flex-col overflow-hidden rounded-t-[22px] bg-[var(--elev)] text-[var(--text)] shadow-[0_-8px_40px_-12px_rgba(0,0,0,0.35)] ${className}`}
         style={{ paddingBottom: 'env(safe-area-inset-bottom)', paddingLeft: 'env(safe-area-inset-left)', paddingRight: 'env(safe-area-inset-right)' }}
       >
         <div className="flex shrink-0 justify-center pb-1 pt-2" onClick={onClose}>
-          <span className="h-1 w-10 rounded-full bg-[var(--border)]" />
+          <span className="h-[5px] w-9 rounded-full bg-[color-mix(in_srgb,var(--muted)_40%,transparent)]" />
         </div>
-        {title && <div className="shrink-0 px-4 pb-2 text-[13px] font-semibold">{title}</div>}
+        {title && <div className="shrink-0 px-5 pb-2 text-[15px] font-semibold tracking-tight">{title}</div>}
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{children}</div>
       </div>
     </div>,

@@ -119,18 +119,21 @@ export default function PwaManager() {
     };
   }, []);
 
-  // La barra de estado del móvil toma el color de fondo del tema activo
+  // La barra de estado del móvil toma el color de la barra superior del tema activo
   useEffect(() => {
-    let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-    if (!meta) {
-      meta = document.createElement('meta');
+    if (!document.querySelector('meta[name="theme-color"]')) {
+      const meta = document.createElement('meta');
       meta.name = 'theme-color';
       document.head.appendChild(meta);
     }
-    const m = meta;
     const sync = () => {
-      const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
-      if (bg && m.content !== bg) m.content = bg;
+      const panel = getComputedStyle(document.documentElement).getPropertyValue('--panel').trim();
+      if (!panel) return;
+      // las variantes por modo claro/oscuro del <head> pasan a seguir al tema elegido en la app
+      document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m) => {
+        m.removeAttribute('media');
+        if (m.content !== panel) m.content = panel;
+      });
     };
     sync();
     const obs = new MutationObserver(sync);
@@ -152,7 +155,7 @@ export default function PwaManager() {
       className="fixed inset-x-0 bottom-0 z-[60] flex justify-center px-3"
       style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 12px)' }}
     >
-      <div className="flex w-full max-w-md items-start gap-3 rounded-xl border border-[var(--border)] bg-[var(--elev)] p-3 text-[var(--text)] shadow-2xl">
+      <div className="flex w-full max-w-md items-start gap-3 rounded-xl surface-pop p-3 text-[var(--text)]">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/icons/icon-192.png" alt="" className="h-10 w-10 shrink-0 rounded-lg" />
         <div className="min-w-0 flex-1">

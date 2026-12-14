@@ -178,7 +178,7 @@ export default function ShareModal() {
             />
           </label>
 
-          {error && <div className="rounded-md bg-red-500/10 p-2 text-[12px] text-red-400">{error}</div>}
+          {error && <div className="rounded-md bg-[var(--down)]/10 p-2 text-[12px] text-[var(--down)]">{error}</div>}
 
           <div className="mt-auto flex flex-col gap-2">
             {canShareFiles && (

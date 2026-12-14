@@ -129,7 +129,7 @@ export default function AlertsPanel() {
             </div>
             <label className="block">
               <span className={label}>Precio</span>
-              <input className={`${field} font-mono`} value={pPrice} placeholder={prices[pSymbol] ? String(Number(prices[pSymbol].toFixed(symbols.find((x) => x.symbol === pSymbol)?.precision ?? 2))) : 'p. ej. 2700'} onChange={(e) => setPPrice(e.target.value)} />
+              <input className={`${field} tabular-nums`} value={pPrice} placeholder={prices[pSymbol] ? String(Number(prices[pSymbol].toFixed(symbols.find((x) => x.symbol === pSymbol)?.precision ?? 2))) : 'p. ej. 2700'} onChange={(e) => setPPrice(e.target.value)} />
             </label>
             <p className="text-[11px] text-[var(--muted)] [@media(pointer:coarse)]:hidden">Atajo: <kbd className="rounded bg-[var(--hover)] px-1">Alt</kbd>+<kbd className="rounded bg-[var(--hover)] px-1">A</kbd> sobre el gráfico crea una alerta al precio del cursor.</p>
           </>
@@ -182,7 +182,7 @@ export default function AlertsPanel() {
                       {plotTitles.map((t) => <option key={t}>{t}</option>)}
                     </select>
                   ) : (
-                    <input className={`${field} font-mono`} value={value} placeholder="p. ej. 70" onChange={(e) => setValue(e.target.value)} />
+                    <input className={`${field} tabular-nums`} value={value} placeholder="p. ej. 70" onChange={(e) => setValue(e.target.value)} />
                   )}
                 </label>
               </div>
@@ -213,7 +213,7 @@ export default function AlertsPanel() {
               <button
                 title={a.active ? 'Desactivar' : 'Activar'}
                 onClick={() => alertsStore.set((l) => l.map((x) => (x.id === a.id ? { ...x, active: !x.active, lastBarTime: undefined } : x)))}
-                className={a.active ? 'text-[#f5b301]' : 'text-[var(--muted)]'}
+                className={a.active ? 'text-[var(--warn)]' : 'text-[var(--muted)]'}
               >
                 {a.active ? <Bell className="h-3.5 w-3.5" /> : <BellOff className="h-3.5 w-3.5" />}
               </button>
@@ -226,7 +226,7 @@ export default function AlertsPanel() {
                   {a.note && ` · ${a.note}`}
                 </div>
               </div>
-              <button onClick={() => alertsStore.set((l) => l.filter((x) => x.id !== a.id))} className="text-[var(--muted)] opacity-0 hover:text-[#f7525f] group-hover:opacity-100" title="Eliminar">
+              <button onClick={() => alertsStore.set((l) => l.filter((x) => x.id !== a.id))} className="text-[var(--muted)] opacity-0 hover:text-[var(--down)] group-hover:opacity-100" title="Eliminar">
                 <Trash2 className="h-3.5 w-3.5" />
               </button>
             </div>

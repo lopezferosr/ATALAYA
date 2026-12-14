@@ -19,6 +19,8 @@ import { modalStore } from '@/hooks/ephemeral';
 import LiveStudio from './live/LiveStudio';
 import OfflineBanner from './ui/OfflineBanner';
 import { onboardingStore } from '@/hooks/onboarding';
+import { applyThemeVars } from '@/utils/theme';
+import { useAutoAppearance } from '@/hooks/useAutoAppearance';
 
 // Ventanas pesadas: se descargan sólo al abrirlas
 const BacktestModal = dynamic(() => import('./backtest/BacktestModal'), { ssr: false });
@@ -53,18 +55,9 @@ export default function AppShell() {
     return () => clearTimeout(t);
   }, []);
 
-  // La interfaz adopta el color del lienzo para un aspecto continuo y minimalista
-  useEffect(() => {
-    const root = document.documentElement;
-    root.dataset.theme = settings.uiTheme;
-    // controles nativos y barras del navegador en claro u oscuro según el tema
-    root.style.colorScheme = settings.uiTheme;
-    document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', settings.uiTheme);
-    const bg = settings.bgMode === 'solid' ? settings.bgColor : settings.bgTopColor;
-    root.style.setProperty('--bg', bg);
-    root.style.setProperty('--panel', bg);
-    root.style.setProperty('--border', settings.scaleBorderColor);
-  }, [settings.uiTheme, settings.bgMode, settings.bgColor, settings.bgTopColor, settings.scaleBorderColor]);
+  // La interfaz adopta el color del lienzo y los colores de las velas
+  useEffect(() => applyThemeVars(settings), [settings]);
+  useAutoAppearance();
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-[var(--bg)] text-[var(--text)]">
