@@ -8,12 +8,15 @@
  * - Se bajan los cambios de otros dispositivos al abrir, al volver a la pestaña, al recuperar
  *   la red y cada 45 s. La hora de cada fila la pone el servidor.
  * - Gana la última escritura por clave. Lo que está pendiente de subir en este dispositivo no se pisa.
+ *   Excepción: las claves de MERGE (los scripts) se fusionan elemento a elemento, para que un
+ *   dispositivo no borre lo que otro creó a la vez.
  * - La API key de Twelve Data nunca sale del dispositivo.
  */
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase, cloudConfigured } from '@/lib/supabase';
-import { onPersist, reloadPersistentKey } from '@/utils/persistentStore';
+import { flushPersistentKey, onPersist, reloadPersistentKey } from '@/utils/persistentStore';
 import { createStore } from '@/utils/store';
+import { mergeScripts, sameScripts } from '@/utils/scriptMerge';
 
 const PREFIX = 'atalaya:';
 /** claves que son de este aparato y no se suben */
@@ -27,6 +30,12 @@ const SECRET_FIELDS: Record<string, string[]> = {
   'atalaya:settings': ['twelveDataApiKey'],
   'atalaya:ui': ['rightPanelOpen', 'rightTab', 'editorOpen', 'editorHeight'],
 };
+/** claves que se fusionan en vez de sobrescribirse */
+const MERGE: Record<string, { merge: (local: unknown, remote: unknown) => unknown; same: (a: unknown, b: unknown) => boolean }> = {
+  'atalaya:scripts': { merge: mergeScripts, same: sameScripts },
+};
+/** sube una vez la lista de scripts de cada dispositivo para recuperar los que se perdieron antes */
+const MERGE_VERSION = 1;
 const PUSH_DELAY = 2000;
 const PULL_EVERY = 45_000;
 
@@ -66,13 +75,14 @@ interface Meta {
   userId: string | null;
   lastPull: string | null;
   dirty: string[];
+  mergeVersion?: number;
 }
 
 // ─── estado local ───────────────────────────────────────────────────
 const readMeta = (): Meta => {
   try {
     const m = JSON.parse(localStorage.getItem(META_KEY) || 'null');
-    if (m && typeof m === 'object') return { userId: m.userId ?? null, lastPull: m.lastPull ?? null, dirty: Array.isArray(m.dirty) ? m.dirty : [] };
+    if (m && typeof m === 'object') return { userId: m.userId ?? null, lastPull: m.lastPull ?? null, dirty: Array.isArray(m.dirty) ? m.dirty : [], mergeVersion: m.mergeVersion ?? 0 };
   } catch { /* corrupto: se rehace */ }
   return { userId: null, lastPull: null, dirty: [] };
 };
@@ -130,15 +140,38 @@ function keepLocalSecrets(key: string, value: unknown): unknown {
   return out;
 }
 
-function applyRow(row: Row) {
-  if (!syncable(row.key)) return;
-  const value = keepLocalSecrets(row.key, row.value);
+const readLocal = (key: string): unknown => {
+  try {
+    return JSON.parse(localStorage.getItem(key) ?? 'null');
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Aplica una fila de la nube en este dispositivo.
+ * Devuelve true si lo local quedó distinto de la nube (una fusión con cosas sólo de aquí) y hay que subirlo.
+ */
+function applyRow(row: Row): boolean {
+  if (!syncable(row.key)) return false;
+  let value = keepLocalSecrets(row.key, row.value);
+  const merge = MERGE[row.key];
+  let differs = false;
+  if (merge) {
+    flushPersistentKey(row.key); // un cambio recién hecho que aún no se había guardado también cuenta
+    const local = readLocal(row.key);
+    if (local != null) {
+      value = merge.merge(local, value);
+      differs = !merge.same(value, row.value);
+    }
+  }
   try {
     localStorage.setItem(row.key, JSON.stringify(value));
   } catch {
-    return;
+    return false;
   }
   reloadPersistentKey(row.key);
+  return differs;
 }
 
 // ─── red ────────────────────────────────────────────────────────────
@@ -173,6 +206,18 @@ async function push(): Promise<void> {
   pushing = (async () => {
     const keys = [...dirty];
     const sent = new Map(keys.map((k) => [k, versions.get(k) ?? 0]));
+    patch({ status: 'syncing' });
+    // las claves que se fusionan se combinan antes con lo que haya en la nube, para no pisar a otro dispositivo
+    const mergeKeys = keys.filter((k) => MERGE[k]);
+    if (mergeKeys.length) {
+      const { data, error } = await sb.from('user_data').select('key,value,device,updated_at').in('key', mergeKeys);
+      if (error) {
+        patch({ status: 'error', error: humanError(error.message) });
+        schedulePush(15_000);
+        return;
+      }
+      for (const row of (data ?? []) as Row[]) applyRow(row);
+    }
     const rows: { user_id: string; key: string; value: unknown; device: string }[] = [];
     for (const key of keys) {
       const raw = localStorage.getItem(key);
@@ -181,7 +226,6 @@ async function push(): Promise<void> {
         rows.push({ user_id: uid, key, value: stripSecrets(key, JSON.parse(raw)), device: deviceId() });
       } catch { /* JSON roto: no se sube */ }
     }
-    patch({ status: 'syncing' });
     const { error } = rows.length ? await sb.from('user_data').upsert(rows, { onConflict: 'user_id,key' }) : { error: null };
     if (error) {
       patch({ status: 'error', error: humanError(error.message) });
@@ -229,11 +273,18 @@ async function pull() {
     const rows = await fetchRows(meta.lastPull);
     if (!rows) return;
     const me = deviceId();
+    let toPush = false;
     for (const row of rows) {
-      if (row.device !== me && !dirty.has(row.key)) applyRow(row);
+      // lo pendiente de aquí no se pisa; lo que se fusiona sí se combina (y se vuelve a subir si hace falta)
+      if (row.device !== me && (MERGE[row.key] || !dirty.has(row.key)) && applyRow(row)) {
+        dirty.add(row.key);
+        versions.set(row.key, (versions.get(row.key) ?? 0) + 1);
+        toPush = true;
+      }
       meta.lastPull = row.updated_at;
     }
     saveMeta();
+    if (toPush) schedulePush(500);
     patch({ status: dirty.size ? 'pending' : 'synced', lastSync: Date.now(), error: null });
   } finally {
     pulling = false;
@@ -280,9 +331,10 @@ async function link(u: User) {
     return;
   }
   if (!hasMeaningfulLocal()) {
-    rows.forEach(applyRow);
-    adopt(u.id, rows[rows.length - 1].updated_at, []);
-    patch({ status: 'synced', lastSync: Date.now() });
+    const extra = rows.filter(applyRow).map((r) => r.key);
+    adopt(u.id, rows[rows.length - 1].updated_at, extra);
+    if (extra.length) await push();
+    patch({ status: dirty.size ? 'pending' : 'synced', lastSync: Date.now() });
     return;
   }
   cloudRows = rows;
@@ -290,7 +342,7 @@ async function link(u: User) {
 }
 
 function adopt(userId: string, lastPull: string | null, pending: string[]) {
-  meta = { userId, lastPull, dirty: [] };
+  meta = { userId, lastPull, dirty: [], mergeVersion: MERGE_VERSION };
   dirty.clear();
   pending.forEach((k) => dirty.add(k));
   saveMeta();
@@ -305,12 +357,12 @@ export async function resolveConflict(choice: 'cloud' | 'device') {
     // lo que está en los dos sitios se queda con la versión de la nube;
     // lo que sólo tiene este dispositivo se conserva y se sube
     const inCloud = new Set(rows.map((r) => r.key));
-    rows.forEach(applyRow);
-    adopt(user.id, last, localKeys().filter((k) => !inCloud.has(k)));
+    const merged = rows.filter(applyRow).map((r) => r.key); // los scripts de aquí se suman a los de la nube
+    adopt(user.id, last, [...localKeys().filter((k) => !inCloud.has(k)), ...merged]);
   } else {
     const local = new Set(localKeys());
     rows.filter((r) => !local.has(r.key)).forEach(applyRow); // lo que sólo está en la nube también se trae
-    adopt(user.id, last, [...local]);
+    adopt(user.id, last, [...local]); // al subir, los scripts se fusionan con los de la nube
   }
   cloudRows = null;
   patch({ conflict: null });
@@ -341,6 +393,12 @@ export function startCloudSync() {
   }
   meta = readMeta();
   meta.dirty.forEach((k) => dirty.add(k));
+  // una vez por dispositivo: subir sus scripts para recuperar en la nube los que otro dispositivo pisó
+  if (meta.userId && (meta.mergeVersion ?? 0) < MERGE_VERSION) {
+    Object.keys(MERGE).forEach((k) => localStorage.getItem(k) != null && dirty.add(k));
+    meta.mergeVersion = MERGE_VERSION;
+    saveMeta();
+  }
 
   onPersist(markDirty);
   sb.auth.getSession().then(({ data }) => {

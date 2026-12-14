@@ -99,6 +99,8 @@ export interface ChartTemplate {
   indicators: Omit<IndicatorInstance, 'id'>[];
   /** estilo opcional: tipo de gráfico y colores de velas */
   style?: Partial<ChartSettings>;
+  /** copia de tus scripts que usa, para poder aplicarla en un dispositivo que no los tenga */
+  scripts?: UserScript[];
   createdAt: number;
 }
 
@@ -154,6 +156,8 @@ export interface UserScript {
   builtin?: boolean;
   category?: string;
   description?: string;
+  /** Borrado (lápida para que el borrado se sincronice; ver utils/scriptMerge.ts) */
+  deletedAt?: number;
 }
 
 export interface ScriptInputDef {

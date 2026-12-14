@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { Check, CodeXml, Copy, FunctionSquare, Search } from 'lucide-react';
-import { layoutStore, scriptsStore, uiStore } from '@/hooks/stores';
+import { layoutStore, scriptsStore, uiStore, useUserScripts } from '@/hooks/stores';
 import { addIndicator } from '@/hooks/layoutActions';
 import { BUILTIN_SCRIPTS } from '@/utils/builtinIndicators';
 import Popover from '@/components/ui/Popover';
@@ -27,7 +27,7 @@ export default function IndicatorsMenu({ buttonClass }: { buttonClass: string })
 
 /** El contenido se monta al abrir: la búsqueda empieza vacía cada vez */
 function MenuBody({ close }: { close: () => void }) {
-  const scripts = scriptsStore.use();
+  const scripts = useUserScripts();
   const layout = layoutStore.use();
   const pane = layout.panes[layout.activePane];
   const [q, setQ] = useState('');

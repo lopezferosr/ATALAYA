@@ -2,7 +2,8 @@
 import { useState } from 'react';
 import { Eye, EyeOff, Settings2, Trash2, AlertCircle } from 'lucide-react';
 import type { Candle, PaneState, SymbolInfo } from '@/types';
-import { useAllScripts } from '@/hooks/stores';
+import { scriptsStore, useAllScripts } from '@/hooks/stores';
+import { TEMPLATE_SCRIPTS } from '@/utils/scriptTemplates';
 import { removeIndicator, updateIndicator } from '@/hooks/layoutActions';
 import { formatPrice } from '@/utils/format';
 import type { LocalResult } from '@/hooks/useIndicatorEngine';
@@ -49,9 +50,11 @@ export default function ChartLegend({ pane, paneIndex, sym, candle, prev, precis
           const idx = hoverIndex !== null && r && r.plots[0] && hoverIndex < r.plots[0].data.length ? hoverIndex : (r?.plots[0]?.data.length ?? 1) - 1;
           return (
             <div key={inst.id} className="group pointer-events-auto flex w-fit items-center gap-1.5 rounded px-1 py-0.5 hover:bg-[var(--hover)]">
-              <span className={`${inst.visible ? 'text-[var(--text)]' : 'text-[var(--muted)] line-through'}`}>
-                {script?.name ?? 'Script eliminado'}
-              </span>
+              {script ? (
+                <span className={`${inst.visible ? 'text-[var(--text)]' : 'text-[var(--muted)] line-through'}`}>{script.name}</span>
+              ) : (
+                <MissingScript scriptId={inst.scriptId} />
+              )}
               {r && r.inputs.length > 0 && r.inputs.length <= 6 && (
                 <span className="text-[var(--muted)] phone:hidden">{r.inputs.map((i) => String(i.value)).join(', ')}</span>
               )}
@@ -92,5 +95,39 @@ export default function ChartLegend({ pane, paneIndex, sym, candle, prev, precis
         />
       )}
     </>
+  );
+}
+
+/**
+ * Indicador cuyo script no está en este dispositivo. No se borra del gráfico: si existe en otro
+ * dispositivo llega con la sincronización, y si es una plantilla se puede restaurar aquí mismo.
+ */
+function MissingScript({ scriptId }: { scriptId: string }) {
+  const tpl = TEMPLATE_SCRIPTS.find((t) => t.id === scriptId);
+  if (tpl) {
+    return (
+      <span className="flex items-center gap-1 text-[var(--muted)]">
+        {tpl.name}
+        <button
+          className="rounded px-1 text-[var(--accent)] hover:underline"
+          title="Volver a añadir esta plantilla a tus scripts"
+          onClick={() => scriptsStore.set((l) => [...l.filter((s) => s.id !== tpl.id), { ...tpl, updatedAt: Date.now() }])}
+        >
+          restaurar
+        </button>
+      </span>
+    );
+  }
+  const builtin = scriptId.startsWith('ind-');
+  return (
+    <span
+      className="flex items-center gap-1 text-[var(--muted)]"
+      title={builtin
+        ? 'Este indicador es de una versión más nueva de Atalaya. Recarga la página para actualizar.'
+        : 'Este script no está en este dispositivo. Si lo tienes en otro, aparecerá al sincronizar con tu cuenta.'}
+    >
+      <AlertCircle className="h-3 w-3" />
+      {builtin ? 'Indicador no disponible · recarga la página' : 'Script no encontrado en este dispositivo'}
+    </span>
   );
 }

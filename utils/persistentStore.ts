@@ -18,6 +18,7 @@ export interface PersistentStore<T> {
 type PersistListener = (key: string) => void;
 const persistListeners = new Set<PersistListener>();
 const reloaders = new Map<string, () => void>();
+const flushers = new Map<string, () => void>();
 
 /** Avisa cada vez que una clave se guarda en localStorage */
 export function onPersist(fn: PersistListener): () => void {
@@ -30,6 +31,11 @@ export function onPersist(fn: PersistListener): () => void {
 /** Relee la clave desde localStorage (si su store ya existe) y avisa a los componentes */
 export function reloadPersistentKey(key: string) {
   reloaders.get(key)?.();
+}
+
+/** Escribe ya en localStorage un guardado pendiente de esa clave (antes de fusionarla con la nube) */
+export function flushPersistentKey(key: string) {
+  flushers.get(key)?.();
 }
 
 export function createPersistentStore<T>(
@@ -60,18 +66,25 @@ export function createPersistentStore<T>(
     }
   };
 
+  const write = () => {
+    saveTimer = null;
+    try {
+      window.localStorage.setItem(key, JSON.stringify(state));
+      persistListeners.forEach((l) => l(key));
+    } catch {
+      /* cuota llena: ignoramos */
+    }
+  };
   const persist = () => {
     if (typeof window === 'undefined') return;
     if (saveTimer) clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => {
-      try {
-        window.localStorage.setItem(key, JSON.stringify(state));
-        persistListeners.forEach((l) => l(key));
-      } catch {
-        /* cuota llena: ignoramos */
-      }
-    }, 150);
+    saveTimer = setTimeout(write, 150);
   };
+  flushers.set(key, () => {
+    if (!saveTimer) return;
+    clearTimeout(saveTimer);
+    write();
+  });
 
   const get = () => {
     load();
