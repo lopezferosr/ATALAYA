@@ -774,7 +774,9 @@ for (let i = 0; i < n; i++) {
         style: closedT.dir === 1 ? (bySl ? 'up' : 'down') : (bySl ? 'down' : 'up'), color: color.new(cc, 10), textColor: color.white, size: 'tiny' });
     }
   }
-  if (actOpen && !newTrade) setRight(act, i + zoneExt);
+  // El dibujo queda quieto donde salió la señal; solo se alarga si la operación sigue abierta
+  // más allá de su extensión (para que las líneas lleguen hasta el precio actual).
+  if (actOpen && !newTrade) setRight(act, Math.max(act.startBar + zoneExt, i));
 
   // ── Alertas (una por evento y vela cerrada) ──
   if (confirmed) {
@@ -837,10 +839,11 @@ if (n > 0) {
     }
   };
   if (showZones) { drawTop(buyZ, 3); drawTop(sellZ, 3); }
+  // Etiquetas de precio al final de las líneas de la operación (fijas, no siguen a la última vela)
+  const lvX = act ? Math.max(act.startBar + zoneExt, li) : li;
   const level = (y, txt, col) => {
     if (!nn(y)) return;
-    line.new({ x1: li - 20, y1: y, x2: li + zoneExt, y2: y, color: color.new(col, 40), style: 'dotted', width: 1 });
-    label.new({ x: li + zoneExt, y, text: txt, style: 'left', color: color.new(col, 100), textColor: color.new(col, 20), size: 'tiny' });
+    label.new({ x: lvX, y, text: txt, style: 'left', color: color.new(col, 100), textColor: color.new(col, 20), size: 'tiny' });
   };
   if (showTrade && act && act.open) {
     level(act.entry, 'Entrada ' + mt(act.entry), '#9598a1');
