@@ -312,9 +312,9 @@ for (let i = 0; i < n; i++) idxOfTime.set(time[i], i);
 if (mem && mem.sig.length > 0) {
   // Si las velas ya no coinciden con las de las señales guardadas (otra fuente de datos,
   // datos de ejemplo…), se descarta lo guardado y se vuelve a calcular.
-  const tol = (x) => Math.abs(x) * 0.0015;
-  const bad = mem.sig.some((g) => { const k = idxOfTime.get(g.t); return k !== undefined && (Math.abs(close[k] - g.c) > tol(g.c)); });
-  if (bad) { mem.sig = []; mem.from = null; mem.until = null; }
+  let chk = 0, bad = 0;
+  for (const g of mem.sig) { const k = idxOfTime.get(g.t); if (k === undefined) continue; chk++; if (Math.abs(close[k] - g.c) > Math.abs(g.c) * 0.01) bad++; }
+  if (chk > 0 && bad * 2 > chk) { mem.sig = []; mem.from = null; mem.until = null; }
 }
 const frozenSig = new Map(mem ? mem.sig.map((g) => [g.t, g]) : []);
 const isFrozen = (t) => !!mem && mem.from !== null && t >= mem.from && t <= mem.until;

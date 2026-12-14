@@ -213,6 +213,26 @@ const recordTrade = (exitP) => {
   if (tradePips.length > statsN) { tradePips.shift(); tradeWin.shift(); tradeTime.shift(); }
 };
 
+// ── Señales congeladas ──
+// Cada señal de vela cerrada se guarda (persist) con sus niveles. En las siguientes ejecuciones
+// esas velas no se recalculan: se reutiliza lo guardado, así las señales, el SL y los TP no
+// cambian al llegar velas nuevas, al recargar o al refrescar los datos de H1/H4.
+// persist es null en el replay y en el probador (allí se calcula todo de nuevo).
+const MEM_V = 1;
+const mem = persist;
+if (mem && mem.v !== MEM_V) { for (const k of Object.keys(mem)) delete mem[k]; mem.v = MEM_V; mem.sig = []; mem.from = null; mem.until = null; }
+const idxOfTime = new Map();
+for (let i = 0; i < n; i++) idxOfTime.set(time[i], i);
+if (mem && mem.sig.length > 0) {
+  // si las velas ya no son las mismas (otra fuente de datos, datos de ejemplo…) se empieza de cero
+  let chk = 0, bad = 0;
+  for (const g of mem.sig) { const k = idxOfTime.get(g.t); if (k === undefined) continue; chk++; if (Math.abs(close[k] - g.c) > Math.abs(g.c) * 0.01) bad++; }
+  if (chk > 0 && bad * 2 > chk) { mem.sig = []; mem.from = null; mem.until = null; }
+}
+const frozenSig = new Map(mem ? mem.sig.map((g) => [g.t, g]) : []);
+const isFrozen = (t) => !!mem && mem.from !== null && t >= mem.from && t <= mem.until;
+let lbSig = null;
+
 for (let i = 0; i < n; i++) {
   const c = close[i], o = open[i], hi = high[i], lo = low[i];
   const confirmed = barstate.isconfirmed(i);
@@ -376,7 +396,8 @@ for (let i = 0; i < n; i++) {
     aNow += nl() + 'XAUUSD: ' + xTxt + ' · ' + f2(exitPx) + ' · Total operación: ' + sgn(pipsOf(exitPx)) + f0(pipsOf(exitPx)) + ' pips';
   }
 
-  // Las líneas y cajas de la operación se alargan hasta la vela en que se cierra
+  // Las líneas y cajas quedan quietas donde salió la señal; solo se alargan si la operación
+  // sigue abierta (o se cierra) más allá de su largo
   if (lnE && (inTrade || exitPx !== null) && i > lnE.x2) {
     lnE.x2 = i;
     if (lnS) lnS.x2 = i;
@@ -413,8 +434,17 @@ for (let i = 0; i < n; i++) {
 
   // REGLA: una sola operación a la vez. Mientras haya una abierta, cualquier señal nueva se ignora.
   const canTrade = !inTrade;
-  const buySignal  = buySetup && canTrade && !addBuy;
-  const sellSignal = sellSetup && canTrade && !addSell;
+  let buySignal  = buySetup && canTrade && !addBuy;
+  let sellSignal = sellSetup && canTrade && !addSell;
+  // Velas ya vistas y cerradas: manda lo guardado
+  const fz = isFrozen(time[i]) ? frozenSig.get(time[i]) : undefined;
+  if (isFrozen(time[i])) { buySignal = !!fz && fz.d === 1; sellSignal = !!fz && fz.d === -1; }
+  if (fz && inTrade) {
+    // la operación recalculada no existía cuando se dio la señal guardada: se descarta
+    for (const h of [lnE, lnS, lnT1, lnT2, bxS, bxT, lbSig]) if (h) h.delete();
+    lnE = lnS = lnT1 = lnT2 = bxS = bxT = lbSig = null;
+    inTrade = false;
+  }
 
   if (addBuy || addSell) {
     tAdds += 1;
@@ -428,13 +458,13 @@ for (let i = 0; i < n; i++) {
   // ── 6. Nueva señal: niveles, etiquetas y líneas ──
   if (buySignal || sellSignal) {
     const dir = buySignal ? 1 : -1;
-    const entry = c;
-    const slDist = slDistNow;
-    const tp1Dist = slDist + tp1Extra * pipSize;
-    const strongNow = useStrongTp2 && adxVal[i] !== null && adxVal[i] >= adxStrong;
+    let entry = c;
+    let slDist = slDistNow;
+    let tp1Dist = slDist + tp1Extra * pipSize;
+    let strongNow = useStrongTp2 && adxVal[i] !== null && adxVal[i] >= adxStrong;
     let tp2Dist = slDist * (strongNow ? tp2StrongMult : tp2Mult);
-    const slLvl = entry - dir * slDist;
-    const tp1Lvl = entry + dir * tp1Dist;
+    let slLvl = entry - dir * slDist;
+    let tp1Lvl = entry + dir * tp1Dist;
     let tp2Lvl = entry + dir * tp2Dist;
     let tp2AtH4 = false;
     // TP2 en la próxima zona/liquidez H4 si está entre TP1 y el TP2 normal
@@ -444,6 +474,11 @@ for (let i = 0; i < n; i++) {
         const cand = obst - dir * levelBuf * pipSize;
         if (dir * (cand - tp1Lvl) > 0 && dir * (tp2Lvl - cand) > 0) { tp2Lvl = cand; tp2Dist = Math.abs(cand - entry); tp2AtH4 = true; }
       }
+    }
+    if (fz) {
+      ({ e: entry, sd: slDist, d1: tp1Dist, d2: tp2Dist, sl: slLvl, tp1: tp1Lvl, tp2: tp2Lvl, st: strongNow, h4: tp2AtH4 } = fz);
+    } else if (mem && confirmed) {
+      mem.sig.push({ t: time[i], c, d: dir, e: entry, sd: slDist, d1: tp1Dist, d2: tp2Dist, sl: slLvl, tp1: tp1Lvl, tp2: tp2Lvl, st: strongNow, h4: tp2AtH4 });
     }
     inTrade = true; tDir = dir; tBar = i; tTime = time[i]; tEntry = entry; tSL = slLvl; tTP1 = tp1Lvl; tTP2 = tp2Lvl;
     tBE = false; tBeEarly = false; tTrail = null; tSlDist = slDist; tAdds = 0; tTp2Seen = false; tPend = entryNext;
@@ -465,7 +500,7 @@ for (let i = 0; i < n; i++) {
         '\nTP2: ' + f2(tp2Lvl) + '  (+' + f1(tp2Dist / pipSize) + ' pips)' +
         (strongNow ? '  [tendencia fuerte]' : '') + (tp2AtH4 ? '  [nivel H4]' : '') +
         (showLot ? '\nLote: ' + f2(lotFor(slDist)) : '');
-      label.new({ x: i, y: dir === 1 ? lo - atr * 0.5 : hi + atr * 0.5, text: txt, style: dir === 1 ? 'up' : 'down',
+      lbSig = label.new({ x: i, y: dir === 1 ? lo - atr * 0.5 : hi + atr * 0.5, text: txt, style: dir === 1 ? 'up' : 'down',
         color: dir === 1 ? color.teal : color.maroon, textColor: color.white, size: 'small', align: 'left' });
     }
 
@@ -524,6 +559,17 @@ for (let i = 0; i < n; i++) {
   if (aOut !== '') alert(aOut, { index: i, freq: 'close' });
 
   if (i === n - 1) { trendUpL = trendUp; trendDownL = trendDown; strongL = strongTrend; }
+}
+
+// Rango de velas cerradas ya calculado: en adelante sus señales quedan fijas
+if (mem && n > 0) {
+  const lastConf = barstate.isconfirmed(n - 1) ? n - 1 : n - 2;
+  if (lastConf >= 0) {
+    if (mem.from === null || mem.until === null || time[0] > mem.until) mem.from = time[0];
+    mem.until = Math.max(mem.until ?? -Infinity, time[lastConf]);
+    mem.sig = mem.sig.filter((g) => g.t >= time[0]).slice(-400);
+    mem.from = Math.max(mem.from, time[0]);
+  }
 }
 
 // OB de H1: solo el más cercano de cada lado, dibujado en la última vela
