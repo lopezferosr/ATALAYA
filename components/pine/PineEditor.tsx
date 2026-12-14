@@ -1,7 +1,8 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CodeXml, Plus, Save, Play, Trash2, ChevronDown, X, BookOpen, Sparkles, CheckCircle2, AlertCircle } from 'lucide-react';
-import { scriptsStore, uiStore, layoutStore } from '@/hooks/stores';
+import { scriptsStore, uiStore, layoutStore, useUserScripts } from '@/hooks/stores';
+import { tombstone } from '@/utils/scriptMerge';
 import { addIndicator, removeScriptEverywhere } from '@/hooks/layoutActions';
 import { indicatorResultsStore } from '@/hooks/ephemeral';
 import { API_REFERENCE, NEW_SCRIPT_CODE, TEMPLATE_SCRIPTS } from '@/utils/scriptTemplates';
@@ -18,7 +19,7 @@ const CodeEditor = dynamic(() => import('./CodeEditor'), {
 
 export default function PineEditor() {
   const ui = uiStore.use();
-  const scripts = scriptsStore.use();
+  const scripts = useUserScripts();
   const layout = layoutStore.use();
   const results = indicatorResultsStore.use();
   const activeId = ui.activeScriptId && scripts.some((s) => s.id === ui.activeScriptId) ? ui.activeScriptId : scripts[0]?.id ?? null;
@@ -62,7 +63,7 @@ export default function PineEditor() {
 
   const loadTemplate = (tplId: string) => {
     const tpl = TEMPLATE_SCRIPTS.find((t) => t.id === tplId)!;
-    if (!scriptsStore.get().some((s) => s.id === tplId)) scriptsStore.set((l) => [...l, { ...tpl, updatedAt: Date.now() }]);
+    if (!scripts.some((s) => s.id === tplId)) scriptsStore.set((l) => [...l.filter((s) => s.id !== tplId), { ...tpl, updatedAt: Date.now() }]);
     select(tplId);
     loadedId.current = null;
     // probar con 1 clic: añadir al gráfico activo si no está
@@ -83,7 +84,7 @@ export default function PineEditor() {
       return;
     }
     removeScriptEverywhere(script.id);
-    scriptsStore.set((l) => l.filter((s) => s.id !== script.id));
+    scriptsStore.set((l) => l.map((s) => (s.id === script.id ? tombstone(s) : s)));
     loadedId.current = null;
     uiStore.set({ ...uiStore.get(), activeScriptId: null });
   };

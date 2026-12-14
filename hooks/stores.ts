@@ -4,6 +4,7 @@ import { DEFAULT_LAYOUT, DEFAULT_SETTINGS, DEFAULT_SIMULATOR, THEME_PRESETS } fr
 import { SYMBOL_REGISTRY } from '@/config/symbols';
 import { BUILTIN_SCRIPTS } from '@/utils/builtinIndicators';
 import { TEMPLATE_SCRIPTS } from '@/utils/scriptTemplates';
+import { liveScripts } from '@/utils/scriptMerge';
 import type {
   ChartSettings, Drawing, DrawingTool, LayoutState, SimulatorState, SymbolInfo, Timeframe, UserScript,
 } from '@/types';
@@ -24,15 +25,26 @@ export const layoutStore = createPersistentStore<LayoutState>('atalaya:layout', 
   return { ...d, ...s };
 });
 
-/** Scripts del usuario (las plantillas se siembran la primera vez) */
+/**
+ * Scripts del usuario (las plantillas se siembran la primera vez).
+ * Incluye lápidas de scripts borrados (deletedAt): para mostrarlos usa useUserScripts/allScripts.
+ */
 export const scriptsStore = createPersistentStore<UserScript[]>('atalaya:scripts', TEMPLATE_SCRIPTS, (stored, d) =>
   Array.isArray(stored) ? (stored as UserScript[]) : d,
 );
 
+let liveCache: { stored: UserScript[]; live: UserScript[] } | null = null;
+/** Scripts propios visibles (sin borrados) */
+export function userScripts(stored: UserScript[] = scriptsStore.get()): UserScript[] {
+  if (liveCache?.stored !== stored) liveCache = { stored, live: liveScripts(stored) };
+  return liveCache.live;
+}
+export const useUserScripts = () => userScripts(scriptsStore.use());
+
 /** Scripts del usuario + indicadores integrados (los integrados no se guardan: siempre la última versión) */
 let allCache: { stored: UserScript[]; all: UserScript[] } | null = null;
 export function allScripts(stored: UserScript[] = scriptsStore.get()): UserScript[] {
-  if (allCache?.stored !== stored) allCache = { stored, all: [...BUILTIN_SCRIPTS, ...stored] };
+  if (allCache?.stored !== stored) allCache = { stored, all: [...BUILTIN_SCRIPTS, ...userScripts(stored)] };
   return allCache.all;
 }
 export const useAllScripts = () => allScripts(scriptsStore.use());
