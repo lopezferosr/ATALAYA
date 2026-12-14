@@ -69,7 +69,7 @@ export default function BackupTab() {
         <Button onClick={() => input.current?.click()}>
           <Upload className="h-3.5 w-3.5" /> Elegir archivo…
         </Button>
-        {error && <p className="text-[#f7525f]">{error}</p>}
+        {error && <p className="text-[var(--down)]">{error}</p>}
         {pending && (
           <div className="space-y-2 rounded-lg border border-[var(--border)] p-3">
             <div>Copia del {new Date(pending.file.exportedAt).toLocaleString('es-ES')}:</div>

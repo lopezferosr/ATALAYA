@@ -1,5 +1,6 @@
 'use client';
 import { createPersistentStore } from '@/utils/persistentStore';
+import { systemPrefersDark } from '@/utils/theme';
 import { DEFAULT_LAYOUT, DEFAULT_SETTINGS, DEFAULT_SIMULATOR, THEME_PRESETS } from '@/utils/defaults';
 import { SYMBOL_REGISTRY } from '@/config/symbols';
 import { BUILTIN_SCRIPTS } from '@/utils/builtinIndicators';
@@ -11,11 +12,15 @@ import type {
 
 export const settingsStore = createPersistentStore<ChartSettings>('atalaya:settings', DEFAULT_SETTINGS, (stored, d) => {
   const s = { ...d, ...(stored as Partial<ChartSettings>) };
-  // Ajustes de la versión anterior con el tema oscuro por defecto sin tocar → tema Minimal
-  if ((stored as Partial<ChartSettings>)?.designVersion !== 2) {
-    s.designVersion = 2;
-    if (s.bgColor === '#131722' && s.bgMode === 'solid') Object.assign(s, THEME_PRESETS.minimal.values);
+  const version = (stored as Partial<ChartSettings>)?.designVersion ?? 0;
+  if (stored && version < 3) {
+    // Quien seguía con el tema por defecto de antes (Dark Classic o Minimal sin tocar) pasa al tema
+    // Atalaya automático; quien eligió otro tema o colores propios lo conserva.
+    const untouched = s.bgMode === 'solid' && (s.bgColor === '#131722' || (s.bgColor === '#0e1014' && s.upColor === '#22ab94'));
+    s.autoAppearance = untouched;
+    s.designVersion = 3;
   }
+  if (s.autoAppearance) Object.assign(s, THEME_PRESETS[systemPrefersDark() ? 'atalayaDark' : 'atalayaLight'].values);
   return s;
 });
 
@@ -77,7 +82,7 @@ export const drawingUiStore = createPersistentStore<DrawingUiState>('atalaya:dra
   magnet: false,
   locked: false,
   hidden: false,
-  color: '#3b82f6',
+  color: '#3d5ce0',
 });
 
 export interface UiState {

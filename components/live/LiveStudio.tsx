@@ -53,11 +53,11 @@ export default function LiveStudio() {
           {!open && (
             <button
               onClick={() => modalStore.set('live')}
-              className="fixed left-1/2 top-[calc(env(safe-area-inset-top)+3.4rem)] z-30 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-[#f23645] py-1 pl-2 pr-2.5 text-[11px] font-semibold text-white shadow-lg"
+              className="fixed left-1/2 top-[calc(env(safe-area-inset-top)+3.4rem)] z-30 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-[var(--down)] py-1 pl-2 pr-2.5 text-[11px] font-semibold text-white shadow-lg"
             >
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
               EN DIRECTO
-              <span className="font-mono font-normal opacity-90">{elapsed(host.startedAt)}</span>
+              <span className="tabular-nums font-normal opacity-90">{elapsed(host.startedAt)}</span>
               <span className="flex items-center gap-0.5 font-normal"><Eye className="h-3 w-3" /> {host.viewers}</span>
             </button>
           )}
@@ -128,7 +128,7 @@ function Panel({ onClose }: { onClose: () => void }) {
       <label className="block">
         <span className="mb-1 block text-[11px] text-[var(--muted)]">Voz o cámara (opcional): enlace de tu directo en YouTube, Twitch o Kick</span>
         <input className={input} value={video} placeholder="https://youtube.com/live/… o twitch.tv/tu_canal" onChange={(e) => setVideo(e.target.value)} />
-        {!embedOk && <span className="mt-1 block text-[11px] text-amber-500">No reconozco ese enlace. Usa el de tu directo de YouTube, tu canal de Twitch o de Kick.</span>}
+        {!embedOk && <span className="mt-1 block text-[11px] text-[var(--warn)]">No reconozco ese enlace. Usa el de tu directo de YouTube, tu canal de Twitch o de Kick.</span>}
       </label>
       <label className="flex cursor-pointer items-center justify-between gap-2 py-1 text-[12px]">
         Compartir mi cursor
@@ -145,14 +145,14 @@ function Panel({ onClose }: { onClose: () => void }) {
           panel de Riesgo, con entrada, SL, TP y resultado. Ver es gratis y no necesita cuenta; para chatear sí.
         </p>
         {settings}
-        {host.error && <div className="rounded-md bg-[#f23645]/10 px-3 py-2 text-[12px] text-[#f23645]">{host.error}</div>}
+        {host.error && <div className="rounded-md bg-[var(--down)]/10 px-3 py-2 text-[12px] text-[var(--down)]">{host.error}</div>}
         <button
           disabled={host.status === 'starting' || !embedOk}
           onClick={() => {
             setHostPrefs({ title, embedUrl: video });
             void goLive();
           }}
-          className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-full bg-[#f23645] text-[13px] font-semibold text-white disabled:opacity-50"
+          className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-full bg-[var(--down)] text-[13px] font-semibold text-white disabled:opacity-50"
         >
           {host.status === 'starting' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Radio className="h-4 w-4" />} Empezar directo
         </button>
@@ -165,10 +165,10 @@ function Panel({ onClose }: { onClose: () => void }) {
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="shrink-0 space-y-2 border-b border-[var(--border)] p-3">
         <div className="flex items-center gap-2 text-[12px]">
-          <span className="flex items-center gap-1 rounded-full bg-[#f23645] px-2 py-0.5 text-[10px] font-bold text-white">
+          <span className="flex items-center gap-1 rounded-full bg-[var(--down)] px-2 py-0.5 text-[10px] font-bold text-white">
             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" /> EN DIRECTO
           </span>
-          <span className="font-mono text-[var(--muted)]">{elapsed(host.startedAt)}</span>
+          <span className="tabular-nums text-[var(--muted)]">{elapsed(host.startedAt)}</span>
           <span className="flex items-center gap-1 text-[var(--muted)]"><Eye className="h-3.5 w-3.5" /> {host.viewers}</span>
           <span className="flex-1" />
           <button onClick={copy} className="flex h-8 items-center gap-1 rounded-md px-2 text-[var(--muted)] hover:bg-[var(--hover)]" title="Copiar enlace de la sala">
@@ -193,7 +193,7 @@ function Panel({ onClose }: { onClose: () => void }) {
             )}
           </div>
         </details>
-        {host.error && <div className="rounded-md bg-[#f23645]/10 px-2 py-1.5 text-[11px] text-[#f23645]">{host.error}</div>}
+        {host.error && <div className="rounded-md bg-[var(--down)]/10 px-2 py-1.5 text-[11px] text-[var(--down)]">{host.error}</div>}
       </div>
       <div className="min-h-0 flex-1">
         <LiveChat roomId={user.id} user={user} />
@@ -210,7 +210,7 @@ function Panel({ onClose }: { onClose: () => void }) {
             onClose();
           }}
           className={`inline-flex h-9 w-full items-center justify-center gap-2 rounded-full text-[13px] font-medium ${
-            confirmEnd ? 'bg-[#f23645] text-white' : 'border border-[var(--border)] text-[var(--text)] hover:bg-[var(--hover)]'
+            confirmEnd ? 'bg-[var(--down)] text-white' : 'border border-[var(--border)] text-[var(--text)] hover:bg-[var(--hover)]'
           }`}
         >
           <Square className="h-3.5 w-3.5" /> {confirmEnd ? 'Pulsa otra vez para terminar' : 'Terminar directo'}

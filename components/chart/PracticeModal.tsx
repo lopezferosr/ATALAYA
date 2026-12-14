@@ -13,10 +13,10 @@ import {
 } from '@/hooks/replayTrading';
 import type { PracticeSettings } from '@/hooks/replayTrading';
 
-const field = 'w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 py-2 text-[13px] font-mono outline-none focus:border-[var(--accent)]';
+const field = 'w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 py-2 text-[13px] tabular-nums outline-none focus:border-[var(--accent)]';
 const lbl = 'mb-1 block text-[10px] uppercase tracking-wider text-[var(--muted)]';
 const NONE: { time: number; value: number }[] = [];
-const tone = (v: number) => (v > 0 ? 'text-[#22ab94]' : v < 0 ? 'text-[#f7525f]' : '');
+const tone = (v: number) => (v > 0 ? 'text-[var(--up)]' : v < 0 ? 'text-[var(--down)]' : '');
 const sgn = (v: number, d = 2) => `${v >= 0 ? '+' : ''}${formatNumber(v, d)}`;
 
 const REASON: Record<string, string> = { sl: 'SL', tp: 'TP', be: 'Break Even', manual: 'Cierre manual' };
@@ -71,16 +71,16 @@ export default function PracticeModal({ paneId, candles, index, precision, onClo
           <section className="space-y-2 rounded-lg border border-[var(--border)] p-3">
             <div className="flex items-center justify-between">
               <span className="flex items-center gap-2">
-                <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold text-white ${open.side === 'long' ? 'bg-[#22ab94]' : 'bg-[#f7525f]'}`}>{open.side === 'long' ? 'LARGO' : 'CORTO'}</span>
-                <span className="font-mono">Entrada {formatPrice(open.entry, precision)}</span>
+                <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold text-white ${open.side === 'long' ? 'bg-[var(--up)]' : 'bg-[var(--down)]'}`}>{open.side === 'long' ? 'LARGO' : 'CORTO'}</span>
+                <span className="tabular-nums">Entrada {formatPrice(open.entry, precision)}</span>
               </span>
-              <span className={`font-mono text-sm font-semibold ${tone(openPnl(open, price))}`}>{sgn(openPnl(open, price))}</span>
+              <span className={`tabular-nums text-sm font-semibold ${tone(openPnl(open, price))}`}>{sgn(openPnl(open, price))}</span>
             </div>
             <div className="grid grid-cols-2 gap-2">
               <label><span className={lbl}>Stop Loss</span><input className={field} inputMode="decimal" value={sl} onChange={(e) => setSl(e.target.value)} /></label>
               <label><span className={lbl}>Take Profit</span><input className={field} inputMode="decimal" value={tp} onChange={(e) => setTp(e.target.value)} /></label>
             </div>
-            {err && <div className="text-[11px] text-[#f7525f]">{err}</div>}
+            {err && <div className="text-[11px] text-[var(--down)]">{err}</div>}
             <div className="flex gap-2">
               <Button className="flex-1 py-2" onClick={applyLevels}>Guardar SL / TP</Button>
               <Button className="flex-1 py-2" variant="danger" onClick={() => closePracticeTrade(paneId, open.id, candles, index)}>Cerrar a mercado</Button>
@@ -92,16 +92,16 @@ export default function PracticeModal({ paneId, candles, index, precision, onClo
         <section>
           <div className="mb-2 flex items-baseline justify-between">
             <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">Resultados de la sesión</h3>
-            <span className="font-mono text-[var(--muted)]">Saldo {formatNumber(balance, 2)}</span>
+            <span className="tabular-nums text-[var(--muted)]">Saldo {formatNumber(balance, 2)}</span>
           </div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <Kpi label="Resultado" value={sgn(stats.net)} sub={`${sgn(stats.netPct)} %`} cls={tone(stats.net)} />
             <Kpi label="Operaciones" value={String(stats.trades)} sub={`${stats.wins} ganadas · ${stats.losses} perdidas`} />
             <Kpi label="% de acierto" value={`${formatNumber(stats.winRate, 1)} %`} />
-            <Kpi label="Factor de beneficio" value={Number.isFinite(stats.profitFactor) ? formatNumber(stats.profitFactor, 2) : '∞'} cls={stats.trades ? (stats.profitFactor >= 1 ? 'text-[#22ab94]' : 'text-[#f7525f]') : ''} />
+            <Kpi label="Factor de beneficio" value={Number.isFinite(stats.profitFactor) ? formatNumber(stats.profitFactor, 2) : '∞'} cls={stats.trades ? (stats.profitFactor >= 1 ? 'text-[var(--up)]' : 'text-[var(--down)]') : ''} />
             <Kpi label="R medio" value={`${sgn(stats.avgR)}R`} sub={`Total ${sgn(stats.totalR)}R`} cls={tone(stats.avgR)} />
             <Kpi label="Mejor / peor" value={`${sgn(stats.bestR, 1)} / ${sgn(stats.worstR, 1)}R`} />
-            <Kpi label="Drawdown máx." value={`-${formatNumber(stats.maxDrawdownPct, 2)} %`} cls={stats.maxDrawdownPct > 0 ? 'text-[#f7525f]' : ''} />
+            <Kpi label="Drawdown máx." value={`-${formatNumber(stats.maxDrawdownPct, 2)} %`} cls={stats.maxDrawdownPct > 0 ? 'text-[var(--down)]' : ''} />
             <Kpi label="Racha perdedora" value={String(stats.maxLosingStreak)} />
           </div>
           {stats.equity.length > 1 && (
@@ -123,16 +123,16 @@ export default function PracticeModal({ paneId, candles, index, precision, onClo
               {closed.map((t, k) => (
                 <div key={t.id} className="flex items-center gap-2 px-3 py-2">
                   <span className="w-5 text-[var(--muted)]">{closed.length - k}</span>
-                  <span className={`rounded px-1 text-[10px] font-bold text-white ${t.side === 'long' ? 'bg-[#22ab94]' : 'bg-[#f7525f]'}`}>{t.side === 'long' ? 'L' : 'C'}</span>
+                  <span className={`rounded px-1 text-[10px] font-bold text-white ${t.side === 'long' ? 'bg-[var(--up)]' : 'bg-[var(--down)]'}`}>{t.side === 'long' ? 'L' : 'C'}</span>
                   <div className="min-w-0 flex-1">
-                    <div className="truncate font-mono">{formatPrice(t.entry, precision)} → {formatPrice(t.exitPrice ?? 0, precision)} <span className="font-sans text-[var(--muted)]">({REASON[t.reason ?? 'manual']})</span></div>
+                    <div className="truncate tabular-nums">{formatPrice(t.entry, precision)} → {formatPrice(t.exitPrice ?? 0, precision)} <span className="font-sans text-[var(--muted)]">({REASON[t.reason ?? 'manual']})</span></div>
                     <div className="truncate text-[10.5px] text-[var(--muted)]">{formatDateTime(t.entryTime, tz)} · {(t.exitIndex ?? t.entryIndex) - t.entryIndex} velas</div>
                   </div>
-                  <div className={`text-right font-mono ${tone(t.pnl ?? 0)}`}>
+                  <div className={`text-right tabular-nums ${tone(t.pnl ?? 0)}`}>
                     <div className="font-semibold">{sgn(t.r ?? 0)}R</div>
                     <div className="text-[10.5px]">{sgn(t.pnl ?? 0)}</div>
                   </div>
-                  <button aria-label="Borrar operación" className="rounded p-2 text-[var(--muted)] hover:text-[#f7525f]" onClick={() => deletePracticeTrade(paneId, t.id)}>
+                  <button aria-label="Borrar operación" className="rounded p-2 text-[var(--muted)] hover:text-[var(--down)]" onClick={() => deletePracticeTrade(paneId, t.id)}>
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 </div>
@@ -179,7 +179,7 @@ function Kpi({ label, value, sub, cls = '' }: { label: string; value: string; su
   return (
     <div className="rounded-lg border border-[var(--border)] px-3 py-2">
       <div className="text-[10px] uppercase tracking-wider text-[var(--muted)]">{label}</div>
-      <div className={`mt-0.5 font-mono text-sm font-semibold ${cls}`}>{value}</div>
+      <div className={`mt-0.5 tabular-nums text-sm font-semibold ${cls}`}>{value}</div>
       {sub && <div className="text-[10.5px] text-[var(--muted)]">{sub}</div>}
     </div>
   );

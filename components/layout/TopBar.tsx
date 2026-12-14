@@ -40,14 +40,14 @@ const LAYOUTS: { id: LayoutMode; label: string; icon: Icon }[] = [
 ];
 
 export const iconBtn = (active = false) =>
-  `relative flex h-8 min-w-8 compact:h-11 compact:min-w-11 items-center justify-center gap-1.5 rounded-md px-2 text-[12px] transition-colors ${
-    active ? 'text-[var(--accent)]' : 'text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--text)]'
+  `relative flex h-8 min-w-8 compact:h-11 compact:min-w-11 items-center justify-center gap-1.5 rounded-lg px-2 text-[12.5px] transition-colors ${
+    active ? 'bg-[var(--accent)]/10 text-[var(--accent)]' : 'text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--text)]'
   }`;
-const Gap = () => <div className="mx-1 hidden h-4 w-px bg-[var(--border)] sm:block" />;
+const Gap = () => <div className="mx-1.5 hidden h-4 w-px bg-[var(--border)] sm:block" />;
 
 export function MenuItem({ active, onClick, children }: { active?: boolean; onClick: () => void; children: ReactNode }) {
   return (
-    <button onClick={onClick} className={`flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[12px] compact:py-3 compact:text-[13px] hover:bg-[var(--hover)] ${active ? 'text-[var(--accent)]' : ''}`}>
+    <button onClick={onClick} className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[12.5px] compact:py-3 compact:text-[14px] hover:bg-[var(--hover)] ${active ? 'text-[var(--accent)]' : ''}`}>
       {children}
     </button>
   );
@@ -69,7 +69,7 @@ export default function TopBar({ onOpenSettings }: { onOpenSettings: () => void 
   if (compact) {
     // Móvil: sólo lo esencial a la vista; el resto va en la hoja «Más»
     return (
-      <header className="flex h-12 shrink-0 items-center border-b border-[var(--border)] bg-[var(--panel)] px-1 text-[var(--text)]">
+      <header className="flex h-12 shrink-0 items-center border-b border-[var(--border)] bg-[var(--panel)] px-1.5 text-[var(--text)]">
         <SymbolSearch value={pane.symbol} onSelect={(s) => updatePane(layout.activePane, { symbol: s })} />
         <TimeframePicker value={pane.timeframe} onChange={(tf) => updatePane(layout.activePane, { timeframe: tf })} />
         <IndicatorsMenu buttonClass={iconBtn()} />
@@ -87,7 +87,7 @@ export default function TopBar({ onOpenSettings }: { onOpenSettings: () => void 
   }
 
   return (
-    <header className="flex h-10 shrink-0 items-center gap-0 sm:gap-0.5 border-b border-[var(--border)] bg-[var(--panel)] px-1.5 text-[var(--text)]">
+    <header className="flex h-11 shrink-0 items-center gap-0 sm:gap-0.5 border-b border-[var(--border)] bg-[var(--panel)] px-2 text-[var(--text)]">
       <Link href="/?inicio" className="hidden h-8 w-8 items-center justify-center rounded-md text-[var(--text)] hover:bg-[var(--hover)] sm:flex" title="Atalaya · página de inicio">
         <LogoMark size={18} />
       </Link>

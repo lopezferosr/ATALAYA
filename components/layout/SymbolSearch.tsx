@@ -85,7 +85,7 @@ export default function SymbolSearch({ value, onSelect }: Props) {
                 }
               }}
               placeholder="Buscar símbolo…"
-              className="w-full rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1.5 text-sm outline-none focus:border-[#3b82f6] compact:py-2.5"
+              className="w-full rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1.5 text-sm outline-none focus:border-[var(--accent)] compact:py-2.5"
             />
             <div className="mt-2"><AssetFilter value={filter} onChange={setFilter} /></div>
           </div>
@@ -97,7 +97,7 @@ export default function SymbolSearch({ value, onSelect }: Props) {
                   onSelect(s.symbol);
                   close();
                 }}
-                className={`group flex cursor-pointer items-center justify-between px-3 py-1.5 text-xs compact:py-3 compact:text-[13px] hover:bg-[var(--hover)] ${s.symbol === value ? 'bg-[#3b82f6]/10' : ''}`}
+                className={`group flex cursor-pointer items-center justify-between px-3 py-1.5 text-xs compact:py-3 compact:text-[13px] hover:bg-[var(--hover)] ${s.symbol === value ? 'bg-[var(--accent)]/10' : ''}`}
               >
                 <div>
                   <div className="flex min-w-0 items-center gap-1.5 font-semibold"><span className="shrink-0">{s.symbol}</span> <AssetBadge cls={assetClassOf(s)} /></div>
@@ -114,7 +114,7 @@ export default function SymbolSearch({ value, onSelect }: Props) {
                         customSymbolsStore.set((l) => l.filter((x) => x.symbol !== s.symbol));
                         watchlistStore.set((w) => w.filter((x) => x !== s.symbol));
                       }}
-                      className="rounded p-0.5 opacity-0 hover:text-[#f23645] group-hover:opacity-100"
+                      className="rounded p-0.5 opacity-0 hover:text-[var(--down)] group-hover:opacity-100"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>

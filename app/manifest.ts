@@ -13,8 +13,8 @@ export default function manifest(): MetadataRoute.Manifest {
     scope: '/',
     display: 'standalone',
     orientation: 'any',
-    background_color: '#0e1014',
-    theme_color: '#0e1014',
+    background_color: '#111113',
+    theme_color: '#161618',
     categories: ['finance', 'productivity'],
     icons: [
       { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
@@ -23,7 +23,7 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: '/icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ],
     screenshots: [
-      { src: '/screenshots/movil.png', sizes: '780x1688', type: 'image/png', form_factor: 'narrow', label: 'Gráfico en el móvil' },
+      { src: '/screenshots/movil.png', sizes: '1170x1992', type: 'image/png', form_factor: 'narrow', label: 'Gráfico en el móvil' },
       { src: '/screenshots/escritorio.png', sizes: '1600x900', type: 'image/png', form_factor: 'wide', label: 'Multigráfico en escritorio' },
     ],
   };

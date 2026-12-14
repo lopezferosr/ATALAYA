@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import type { ChartSettings, ChartType, LineStyleName, TimezoneId } from '@/types';
 import { settingsStore } from '@/hooks/stores';
 import { DEFAULT_SETTINGS, THEME_PRESETS } from '@/utils/defaults';
+import { ATALAYA_DARK, ATALAYA_LIGHT, LOOK_KEYS, systemPrefersDark } from '@/utils/theme';
 import BackupTab from './BackupTab';
 import Modal from '@/components/ui/Modal';
 import ColorField from '@/components/ui/ColorField';
@@ -12,10 +13,10 @@ import Button from '@/components/ui/Button';
 
 type Tab = 'candles' | 'canvas' | 'scale' | 'themes' | 'data' | 'backup';
 const TABS: { id: Tab; label: string }[] = [
+  { id: 'themes', label: 'Apariencia' },
   { id: 'candles', label: 'Velas' },
   { id: 'canvas', label: 'Lienzo / Fondo' },
   { id: 'scale', label: 'Crosshair y Escala' },
-  { id: 'themes', label: 'Temas rápidos' },
   { id: 'data', label: 'Proveedores de Datos' },
   { id: 'backup', label: 'Copia de seguridad' },
 ];
@@ -33,7 +34,7 @@ function Toggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean
   return (
     <button
       onClick={() => onChange(!checked)}
-      className={`relative h-5 w-9 rounded-full transition-colors ${checked ? 'bg-[#3b82f6]' : 'bg-[var(--border)]'}`}
+      className={`relative h-5 w-9 rounded-full transition-colors ${checked ? 'bg-[var(--accent)]' : 'bg-[var(--border)]'}`}
     >
       <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${checked ? 'left-[18px]' : 'left-0.5'}`} />
     </button>
@@ -44,9 +45,14 @@ const selectCls = 'rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-
 
 export default function SettingsModal({ onClose }: { onClose: () => void }) {
   const s = settingsStore.use();
-  const [tab, setTab] = useState<Tab>('candles');
+  const [tab, setTab] = useState<Tab>('themes');
   // Cambios en tiempo real: cada cambio se aplica y se guarda al instante
-  const set = (patch: Partial<ChartSettings>) => settingsStore.set({ ...settingsStore.get(), ...patch });
+  // Tocar un color o un fondo a mano fija la apariencia (deja de seguir al sistema)
+  const set = (patch: Partial<ChartSettings>) => {
+    const manual = !('autoAppearance' in patch) && LOOK_KEYS.some((k) => k in patch && k !== 'crosshairStyle');
+    settingsStore.set({ ...settingsStore.get(), ...patch, ...(manual ? { autoAppearance: false } : {}) });
+  };
+  const mode = s.autoAppearance ? 'auto' : s.bgColor === ATALAYA_LIGHT.bgColor && s.upColor === ATALAYA_LIGHT.upColor ? 'light' : s.bgColor === ATALAYA_DARK.bgColor && s.upColor === ATALAYA_DARK.upColor ? 'dark' : null;
 
   return (
     <Modal
@@ -68,7 +74,7 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
             <button
               key={t.id}
               onClick={() => setTab(t.id)}
-              className={`block w-full rounded px-3 py-2 text-left text-xs compact:w-auto compact:shrink-0 compact:whitespace-nowrap compact:py-3 ${tab === t.id ? 'bg-[#3b82f6]/15 text-[#3b82f6]' : 'hover:bg-[var(--hover)]'}`}
+              className={`block w-full rounded px-3 py-2 text-left text-xs compact:w-auto compact:shrink-0 compact:whitespace-nowrap compact:py-3 ${tab === t.id ? 'bg-[var(--accent)]/15 text-[var(--accent)]' : 'hover:bg-[var(--hover)]'}`}
             >
               {t.label}
             </button>
@@ -141,33 +147,66 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
             </div>
           )}
           {tab === 'themes' && (
-            <div className="grid grid-cols-2 gap-3">
-              {Object.entries(THEME_PRESETS).map(([id, t]) => {
-                const bg = t.values.bgMode === 'gradient' ? `linear-gradient(${t.values.bgTopColor}, ${t.values.bgBottomColor})` : t.values.bgColor;
-                return (
-                  <button
-                    key={id}
-                    onClick={() => set(t.values)}
-                    className="overflow-hidden rounded-md border border-[var(--border)] text-left hover:border-[#3b82f6]"
-                  >
-                    <div className="relative h-20" style={{ background: bg }}>
-                      <svg viewBox="0 0 100 40" className="absolute inset-0 h-full w-full" preserveAspectRatio="none">
-                        {[10, 22, 34, 46, 58, 70, 82].map((x, i) => {
-                          const up = i % 3 !== 1;
-                          const y = 12 + ((i * 7) % 14);
-                          return (
-                            <g key={x}>
-                              <line x1={x + 3} x2={x + 3} y1={y - 5} y2={y + 15} stroke={up ? s.upColor : s.downColor} strokeWidth="0.8" />
-                              <rect x={x} y={y} width="6" height="10" fill={up ? s.upColor : s.downColor} />
-                            </g>
-                          );
-                        })}
-                      </svg>
-                    </div>
-                    <div className="px-3 py-2 text-xs font-medium">{t.label}</div>
-                  </button>
-                );
-              })}
+            <div className="space-y-5">
+              <section>
+                <h3 className="mb-1 text-[13px] font-semibold">Apariencia</h3>
+                <p className="mb-3 text-xs text-[var(--muted)]">El tema Atalaya en claro u oscuro. «Automática» sigue al modo de tu móvil u ordenador.</p>
+                <div className="seg w-full max-w-sm">
+                  {([
+                    ['auto', 'Automática'],
+                    ['light', 'Clara'],
+                    ['dark', 'Oscura'],
+                  ] as const).map(([id, label]) => (
+                    <button
+                      key={id}
+                      aria-pressed={mode === id}
+                      className="seg-item flex-1"
+                      onClick={() =>
+                        set(
+                          id === 'auto'
+                            ? { ...(systemPrefersDark() ? ATALAYA_DARK : ATALAYA_LIGHT), autoAppearance: true }
+                            : { ...(id === 'dark' ? ATALAYA_DARK : ATALAYA_LIGHT), autoAppearance: false },
+                        )
+                      }
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </section>
+              <section>
+                <h3 className="mb-3 text-[13px] font-semibold">Otros temas</h3>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  {Object.entries(THEME_PRESETS).map(([id, t]) => {
+                    const v = { ...s, ...t.values };
+                    const bg = v.bgMode === 'gradient' ? `linear-gradient(${v.bgTopColor}, ${v.bgBottomColor})` : v.bgColor;
+                    const on = !s.autoAppearance && s.bgColor === v.bgColor && s.upColor === v.upColor && s.textColor === v.textColor;
+                    return (
+                      <button
+                        key={id}
+                        onClick={() => set({ ...t.values, autoAppearance: false })}
+                        className={`overflow-hidden rounded-xl border text-left transition-shadow hover:shadow-md ${on ? 'border-[var(--accent)] ring-2 ring-[var(--accent)]/25' : 'border-[var(--border)]'}`}
+                      >
+                        <div className="relative h-16" style={{ background: bg }}>
+                          <svg viewBox="0 0 100 40" className="absolute inset-0 h-full w-full" preserveAspectRatio="none">
+                            {[10, 22, 34, 46, 58, 70, 82].map((x, i) => {
+                              const up = i % 3 !== 1;
+                              const y = 12 + ((i * 7) % 14);
+                              return (
+                                <g key={x}>
+                                  <line x1={x + 3} x2={x + 3} y1={y - 5} y2={y + 15} stroke={up ? v.upColor : v.downColor} strokeWidth="0.8" />
+                                  <rect x={x} y={y} width="6" height="10" rx="0.8" fill={up ? v.upColor : v.downColor} />
+                                </g>
+                              );
+                            })}
+                          </svg>
+                        </div>
+                        <div className="px-3 py-2 text-xs font-medium">{t.label}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
             </div>
           )}
           {tab === 'data' && <DataProvidersTab s={s} set={set} />}

@@ -41,7 +41,7 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: 'up
   return (
     <div className="rounded-lg bg-[var(--hover)] px-2 py-1.5">
       <div className="text-[10px] text-[var(--muted)]">{label}</div>
-      <div className={`font-mono text-[13px] font-semibold ${tone === 'up' ? 'text-[#22ab94]' : tone === 'down' ? 'text-[#f23645]' : ''}`}>{value}</div>
+      <div className={`tabular-nums text-[13px] font-semibold ${tone === 'up' ? 'text-[var(--up)]' : tone === 'down' ? 'text-[var(--down)]' : ''}`}>{value}</div>
     </div>
   );
 }
@@ -52,17 +52,17 @@ function Row({ t }: { t: LiveTrade }) {
   return (
     <div className="mb-1.5 rounded-lg border border-[var(--border)] px-2.5 py-2">
       <div className="flex items-center gap-1.5">
-        {long ? <ArrowUpRight className="h-4 w-4 text-[#22ab94]" /> : <ArrowDownRight className="h-4 w-4 text-[#f23645]" />}
+        {long ? <ArrowUpRight className="h-4 w-4 text-[var(--up)]" /> : <ArrowDownRight className="h-4 w-4 text-[var(--down)]" />}
         <span className="font-semibold">{t.symbol}</span>
         <span className="text-[var(--muted)]">{long ? 'Largo' : 'Corto'}</span>
         <span className="flex-1" />
         {t.status === 'open' ? (
           <span className="rounded-full bg-[var(--accent)]/15 px-2 py-0.5 text-[10px] font-medium text-[var(--accent)]">Abierta</span>
         ) : (
-          <span className={`font-mono font-semibold ${r >= 0 ? 'text-[#22ab94]' : 'text-[#f23645]'}`}>{r >= 0 ? '+' : ''}{r.toFixed(2)} R</span>
+          <span className={`tabular-nums font-semibold ${r >= 0 ? 'text-[var(--up)]' : 'text-[var(--down)]'}`}>{r >= 0 ? '+' : ''}{r.toFixed(2)} R</span>
         )}
       </div>
-      <div className="mt-1 grid grid-cols-4 gap-1 font-mono text-[11px]">
+      <div className="mt-1 grid grid-cols-4 gap-1 tabular-nums text-[11px]">
         <Cell k="Entrada" v={px(t.entry)} />
         <Cell k="SL" v={px(t.stop)} />
         <Cell k="TP" v={px(t.target)} />

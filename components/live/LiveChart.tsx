@@ -6,7 +6,7 @@ import { Loader2 } from 'lucide-react';
 import type { Drawing, SymbolInfo, Timeframe } from '@/types';
 import { settingsStore } from '@/hooks/stores';
 import { useMarketData } from '@/hooks/useMarketData';
-import { buildChartOptions } from '@/utils/chartOptions';
+import { buildChartOptions, priceFormatOf } from '@/utils/chartOptions';
 import { guessPrecision } from '@/utils/format';
 import { tfEnd, tfSeconds } from '@/utils/timeframes';
 import { createRefs, addMainSeries, mainSeriesOptions, toSeriesItem } from '@/components/chart/chartRefs';
@@ -89,7 +89,7 @@ export default function LiveChart({ sym, timeframe, drawings, trades, cursor }: 
     const key = `${sym.symbol}|${timeframe}|${version}`;
     if (fitKey.current !== key) {
       fitKey.current = key;
-      series.applyOptions({ priceFormat: { type: 'price', precision, minMove: 1 / 10 ** precision } });
+      series.applyOptions({ priceFormat: priceFormatOf(precision) });
       refs.chart?.priceScale('right').applyOptions({ autoScale: true });
       refs.chart?.timeScale().setVisibleLogicalRange({ from: n - 120, to: n + 8 });
     }

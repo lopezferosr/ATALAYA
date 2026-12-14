@@ -88,12 +88,12 @@ export default function CalendarPanel() {
               const past = e.time < now;
               return (
                 <div key={e.id} className={`flex gap-2 px-3 py-1.5 ${past ? 'opacity-45' : ''} ${e.id === nextId ? 'bg-[var(--hover)]' : ''}`}>
-                  <span className="w-10 shrink-0 font-mono text-[11px] text-[var(--muted)]">{hour.format(e.time * 1000)}</span>
+                  <span className="w-10 shrink-0 tabular-nums text-[11px] text-[var(--muted)]">{hour.format(e.time * 1000)}</span>
                   <span className="mt-1 h-2 w-2 shrink-0 rounded-full" style={{ background: IMPACT_COLOR[e.impact] }} title={`Impacto ${IMPACT_LABEL[e.impact].toLowerCase()}`} />
                   <div className="min-w-0 flex-1">
                     <div className="leading-snug"><b className="font-semibold">{e.currency}</b> {e.title}</div>
                     {(e.forecast || e.previous) && (
-                      <div className="font-mono text-[10.5px] text-[var(--muted)]">
+                      <div className="tabular-nums text-[10.5px] text-[var(--muted)]">
                         {e.forecast && <>Prev. {e.forecast}</>}{e.forecast && e.previous && ' · '}{e.previous && <>Ant. {e.previous}</>}
                       </div>
                     )}

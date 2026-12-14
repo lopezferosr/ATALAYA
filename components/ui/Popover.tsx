@@ -42,7 +42,7 @@ export default function Popover({ trigger, children, align = 'left', className =
       )}
       {open && !compact && (
         <div
-          className={`absolute top-full z-50 mt-1 rounded-lg border border-[var(--border)] bg-[var(--elev)] text-[var(--text)] shadow-xl shadow-black/30 ${
+          className={`surface-pop absolute top-full z-50 mt-1.5 rounded-xl text-[var(--text)] ${
             align === 'right' ? 'right-0' : 'left-0'
           } ${className}`}
         >

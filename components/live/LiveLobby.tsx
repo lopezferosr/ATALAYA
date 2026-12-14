@@ -79,7 +79,7 @@ export default function LiveLobby() {
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-3xl p-3">
-          {error && <div className="mb-3 rounded-lg bg-[#f23645]/10 px-3 py-2 text-[12px] text-[#f23645]">{error}</div>}
+          {error && <div className="mb-3 rounded-lg bg-[var(--down)]/10 px-3 py-2 text-[12px] text-[var(--down)]">{error}</div>}
           {rows === null && !error && (
             <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-[var(--accent)]" /></div>
           )}
@@ -94,14 +94,14 @@ export default function LiveLobby() {
             {rows?.map((r) => (
               <Link key={r.id} href={`/directo/${r.id}`} className="block rounded-xl border border-[var(--border)] p-3 transition-colors hover:bg-[var(--hover)]">
                 <div className="flex items-center gap-2">
-                  <span className="flex items-center gap-1 rounded-full bg-[#f23645] px-1.5 py-0.5 text-[9px] font-bold text-white">
+                  <span className="flex items-center gap-1 rounded-full bg-[var(--down)] px-1.5 py-0.5 text-[9px] font-bold text-white">
                     <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" /> DIRECTO
                   </span>
                   <span className="truncate text-[13px] font-semibold">{r.title}</span>
                 </div>
                 <div className="mt-1.5 flex items-center gap-2 text-[12px] text-[var(--muted)]">
                   <span className="truncate">{r.host}</span>
-                  {r.state.symbol && <span className="shrink-0 font-mono">{r.state.symbol} {r.state.timeframe}</span>}
+                  {r.state.symbol && <span className="shrink-0 tabular-nums">{r.state.symbol} {r.state.timeframe}</span>}
                   <span className="flex-1" />
                   <span className="flex shrink-0 items-center gap-1 tabular-nums"><Eye className="h-3.5 w-3.5" /> {r.viewers}</span>
                 </div>

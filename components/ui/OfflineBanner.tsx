@@ -33,7 +33,7 @@ export default function OfflineBanner() {
     >
       <div
         className={`flex items-center gap-2 rounded-full border px-3 py-1.5 text-[12px] font-medium shadow-lg ${
-          online ? 'border-[#26a69a]/30 bg-[var(--elev)] text-[#26a69a]' : 'border-amber-500/30 bg-[var(--elev)] text-amber-500'
+          online ? 'border-[var(--up)]/30 bg-[var(--elev)] text-[var(--up)]' : 'border-[var(--warn)]/30 bg-[var(--elev)] text-[var(--warn)]'
         }`}
       >
         {online ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}

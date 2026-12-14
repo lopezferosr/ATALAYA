@@ -82,7 +82,7 @@ export default function WelcomeTour() {
         aria-modal
         aria-label="Tutorial de bienvenida"
         onMouseDown={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-t-2xl border border-[var(--border)] bg-[var(--elev)] text-[var(--text)] shadow-2xl sm:rounded-2xl"
+        className="w-full max-w-md rounded-t-2xl surface-pop text-[var(--text)] sm:rounded-2xl"
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       >
         <div className="flex items-center justify-between px-4 pt-3">

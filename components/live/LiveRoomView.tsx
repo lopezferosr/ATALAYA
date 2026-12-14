@@ -99,7 +99,7 @@ export default function LiveRoomView({ id }: { id: string }) {
           </div>
         </div>
         {onAir ? (
-          <span className="flex shrink-0 items-center gap-1 rounded-full bg-[#f23645] px-2 py-0.5 text-[10px] font-bold tracking-wide text-white">
+          <span className="flex shrink-0 items-center gap-1 rounded-full bg-[var(--down)] px-2 py-0.5 text-[10px] font-bold tracking-wide text-white">
             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" /> EN DIRECTO
           </span>
         ) : (

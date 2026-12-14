@@ -8,29 +8,46 @@
   }
 }
 
-/* Paleta minimalista: la interfaz comparte el color del lienzo del gráfico
-   (AppShell sobrescribe --bg/--panel/--border con los ajustes del usuario). */
+/* ─── Tema Atalaya ─────────────────────────────────────────────────
+ * Claro: blanco papel y grises cálidos. Oscuro: grafito neutro. Un solo acento índigo.
+ * AppShell sobrescribe --bg/--panel/--border/--up/--down con los colores del gráfico del usuario. */
 :root,
-[data-theme='dark'] {
-  --bg: #0e1014;
-  --panel: #0e1014;
-  --elev: #16181e;
-  --border: #1b1e25;
-  --text: #d6d8de;
-  --muted: #6b7080;
-  --hover: rgba(255, 255, 255, 0.05);
-  --accent: #3b82f6;
-}
-
 [data-theme='light'] {
   --bg: #ffffff;
-  --panel: #ffffff;
+  --panel: #fafafa;
   --elev: #ffffff;
-  --border: #eceef2;
-  --text: #16181d;
-  --muted: #8a8f9c;
-  --hover: rgba(0, 0, 0, 0.045);
-  --accent: #2563eb;
+  --border: #ebebef;
+  --text: #1b1b1f;
+  --muted: #85858e;
+  --hover: rgba(20, 20, 30, 0.045);
+  --accent: #3d5ce0;
+  --accent-hover: #3350cc;
+  --up: #1f9d63;
+  --down: #e5484d;
+  --warn: #c27a0e;
+  --glass: rgba(255, 255, 255, 0.78);
+  --scrim: rgba(24, 24, 32, 0.22);
+  --shadow-pop: 0 1px 2px rgba(16, 16, 24, 0.04), 0 12px 32px -6px rgba(16, 16, 24, 0.16);
+  --ring: rgba(16, 16, 24, 0.07);
+}
+
+[data-theme='dark'] {
+  --bg: #111113;
+  --panel: #161618;
+  --elev: #1c1c1f;
+  --border: #232327;
+  --text: #ececf0;
+  --muted: #8b8b95;
+  --hover: rgba(255, 255, 255, 0.06);
+  --accent: #6f8bff;
+  --accent-hover: #8299ff;
+  --up: #2fbf80;
+  --down: #f2555a;
+  --warn: #e3a32b;
+  --glass: rgba(30, 30, 33, 0.78);
+  --scrim: rgba(0, 0, 0, 0.5);
+  --shadow-pop: 0 1px 2px rgba(0, 0, 0, 0.3), 0 16px 40px -8px rgba(0, 0, 0, 0.6);
+  --ring: rgba(255, 255, 255, 0.07);
 }
 
 html,
@@ -44,8 +61,12 @@ body {
 body {
   background: var(--bg);
   color: var(--text);
-  font-family: var(--font-inter), Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Ubuntu, sans-serif;
+  /* la letra del sistema en Apple (San Francisco); Inter en Windows y Android */
+  font-family: var(--font-ui);
+  font-feature-settings: 'cv11', 'ss03';
+  letter-spacing: -0.003em;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -59,7 +80,7 @@ body {
   height: 6px;
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--border);
+  background: color-mix(in srgb, var(--muted) 35%, transparent);
   border-radius: 3px;
 }
 ::-webkit-scrollbar-track {
@@ -85,7 +106,14 @@ textarea {
 }
 
 html {
-  background: var(--bg);
+  background: var(--panel);
+  --font-ui: -apple-system, BlinkMacSystemFont, var(--font-inter), Inter, 'Segoe UI Variable Text', 'Segoe UI', Roboto, sans-serif;
+}
+
+/* cifras alineadas en precios y porcentajes */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
 }
 
 /* App instalada (pantalla completa): respetar notch, barra de estado y gesto de inicio */
@@ -184,7 +212,7 @@ select,
   margin: 2rem 0 0.6rem;
   font-size: 18px;
   font-weight: 600;
-  color: #e6e8ee;
+  color: var(--text);
 }
 .legal-prose p,
 .legal-prose ul {
@@ -198,12 +226,12 @@ select,
   margin: 0.25rem 0;
 }
 .legal-prose a {
-  color: #60a5fa;
+  color: var(--accent);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 .legal-prose strong {
-  color: #e6e8ee;
+  color: var(--text);
   font-weight: 600;
 }
 
@@ -256,4 +284,68 @@ select,
   .site-header-safe {
     padding-top: max(env(safe-area-inset-top), 12px);
   }
+}
+
+/* ── Piezas del tema Atalaya ────────────────────────────────────── */
+
+/* Control segmentado: varias opciones en una cápsula, la elegida resaltada */
+.seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--hover);
+}
+.seg-item {
+  border-radius: 7px;
+  padding: 3px 10px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--muted);
+  white-space: nowrap;
+  transition: background-color 0.15s, color 0.15s, box-shadow 0.15s;
+}
+.seg-item:hover {
+  color: var(--text);
+}
+.seg-item[aria-pressed='true'] {
+  background: var(--elev);
+  color: var(--text);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 0 0 0.5px var(--ring);
+}
+[data-theme='dark'] .seg-item[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--text) 14%, transparent);
+}
+@media (pointer: coarse) {
+  .seg-item {
+    padding: 7px 12px;
+    font-size: 13px;
+  }
+}
+
+/* Superficies flotantes (menús, ventanas, hojas): vidrio esmerilado suave, borde fino y sombra amplia */
+.surface-pop {
+  background: var(--glass);
+  -webkit-backdrop-filter: saturate(180%) blur(24px);
+  backdrop-filter: saturate(180%) blur(24px);
+  box-shadow: var(--shadow-pop), 0 0 0 0.5px var(--ring);
+}
+.scrim {
+  background: var(--scrim);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+}
+
+/* Botones de herramientas flotantes sobre el gráfico */
+.float-btn {
+  background: var(--glass);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  box-shadow: 0 4px 16px -4px rgba(0, 0, 0, 0.18), 0 0 0 0.5px var(--ring);
+}
+
+/* Imágenes con versión clara y oscura (portada) */
+[data-theme='dark'] .only-light,
+:root:not([data-theme='dark']) .only-dark {
+  display: none;
 }

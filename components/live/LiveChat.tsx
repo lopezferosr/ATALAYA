@@ -89,7 +89,7 @@ export default function LiveChat({ roomId, user, onReact }: { roomId: string; us
                       setMenu(null);
                       setError(await chat.ban(m.user_id));
                     }}
-                    className="flex h-7 w-7 items-center justify-center rounded text-[#f23645] hover:bg-[#f23645]/10 compact:h-9 compact:w-9"
+                    className="flex h-7 w-7 items-center justify-center rounded text-[var(--down)] hover:bg-[var(--down)]/10 compact:h-9 compact:w-9"
                   >
                     <Ban className="h-3.5 w-3.5" />
                   </button>
@@ -102,7 +102,7 @@ export default function LiveChat({ roomId, user, onReact }: { roomId: string; us
 
       <div className="shrink-0 border-t border-[var(--border)] px-2 pb-2 pt-1.5">
         {onReact && <ReactionBar onReact={onReact} />}
-        {error && <div className="px-1 pb-1 text-[11px] text-[#f23645]">{error}</div>}
+        {error && <div className="px-1 pb-1 text-[11px] text-[var(--down)]">{error}</div>}
         {!user ? (
           <LoginInline />
         ) : chat.banned ? (
@@ -154,7 +154,7 @@ function NamePicker({ onSave, initial }: { onSave: (n: string) => Promise<string
         <input className={input} value={name} maxLength={24} onChange={(e) => setName(e.target.value)} placeholder="Tu nombre" />
         <button className={primary} disabled={busy || name.trim().length < 2}>Guardar</button>
       </div>
-      {err && <div className="text-[11px] text-[#f23645]">{err}</div>}
+      {err && <div className="text-[11px] text-[var(--down)]">{err}</div>}
     </form>
   );
 }

@@ -107,7 +107,7 @@ function SignedIn({ acc, onClose }: { acc: AccountState; onClose: () => void }) 
         </div>
       </div>
       {acc.error && (
-        <div className="flex gap-2 rounded-md bg-red-500/10 p-2 text-[12px] text-red-400">
+        <div className="flex gap-2 rounded-md bg-[var(--down)]/10 p-2 text-[12px] text-[var(--down)]">
           <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {acc.error}
         </div>
       )}
@@ -205,9 +205,9 @@ function SignInForm({ onDone }: { onDone: () => void }) {
           />
         </label>
       )}
-      {error && <div className="rounded-md bg-red-500/10 p-2 text-[12px] text-red-400">{error}</div>}
+      {error && <div className="rounded-md bg-[var(--down)]/10 p-2 text-[12px] text-[var(--down)]">{error}</div>}
       {info && (
-        <div className="flex gap-2 rounded-md bg-emerald-500/10 p-2 text-[12px] text-emerald-400">
+        <div className="flex gap-2 rounded-md bg-[var(--up)]/10 p-2 text-[12px] text-[var(--up)]">
           <Mail className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {info}
         </div>
       )}
@@ -299,7 +299,7 @@ function RecoveryModal() {
           <span className="text-[12px] text-[var(--muted)]">Contraseña nueva</span>
           <input className={input} type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus />
         </label>
-        {error && <div className="rounded-md bg-red-500/10 p-2 text-[12px] text-red-400">{error}</div>}
+        {error && <div className="rounded-md bg-[var(--down)]/10 p-2 text-[12px] text-[var(--down)]">{error}</div>}
         <button type="submit" className={primary} disabled={busy || done}>
           <KeyRound className="h-4 w-4" /> {done ? 'Contraseña cambiada' : 'Guardar contraseña'}
         </button>

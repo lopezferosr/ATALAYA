@@ -77,7 +77,7 @@ function InputField({ inp, value, onChange }: { inp: ScriptInputDef; value: Val;
   if (typeof inp.defaultValue === 'boolean') {
     return (
       <label className="flex min-w-0 flex-1 items-start gap-2 text-xs" title={inp.tooltip}>
-        <input type="checkbox" checked={Boolean(value)} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[#3b82f6]" />
+        <input type="checkbox" checked={Boolean(value)} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--accent)]" />
         <span className="min-w-0">{label}</span>
       </label>
     );

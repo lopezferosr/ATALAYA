@@ -90,12 +90,12 @@ export default function ReplayBar({ paneId, total, replay, candleTime, candles, 
 
   if (replay.mode === 'select') {
     return (
-      <div className="absolute bottom-10 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--elev)] px-3 py-2 text-xs compact:inset-x-2 compact:bottom-8 compact:translate-x-0 compact:py-1 text-[var(--text)] shadow-lg">
-        <MousePointerClick className="h-4 w-4 shrink-0 text-[#3b82f6]" />
+      <div className="absolute bottom-10 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-xl surface-pop px-3 py-2 text-xs compact:inset-x-2 compact:bottom-8 compact:translate-x-0 compact:py-1 text-[var(--text)]">
+        <MousePointerClick className="h-4 w-4 shrink-0 text-[var(--accent)]" />
         <span className="flex-1">Toca una vela para empezar desde ahí, o</span>
         <button
           onClick={() => goToRandomBar(paneId, total)}
-          className="flex shrink-0 items-center gap-1.5 rounded-md bg-[#3b82f6] px-2.5 py-1.5 font-semibold text-white hover:bg-[#2563eb] compact:py-2"
+          className="flex shrink-0 items-center gap-1.5 rounded-md bg-[var(--accent)] px-2.5 py-1.5 font-semibold text-white hover:bg-[var(--accent-hover)] compact:py-2"
         >
           <Shuffle className="h-3.5 w-3.5" /> Vela al azar
         </button>
@@ -113,15 +113,15 @@ export default function ReplayBar({ paneId, total, replay, candleTime, candles, 
 
   return (
     <>
-      <div className="absolute bottom-10 left-1/2 z-20 flex -translate-x-1/2 flex-col gap-1 rounded-lg border border-[var(--border)] bg-[var(--elev)] p-1 text-xs text-[var(--text)] shadow-lg compact:inset-x-2 compact:bottom-8 compact:translate-x-0">
+      <div className="absolute bottom-10 left-1/2 z-20 flex -translate-x-1/2 flex-col gap-1 rounded-xl surface-pop p-1 text-xs text-[var(--text)] compact:inset-x-2 compact:bottom-8 compact:translate-x-0">
         {/* Operar */}
         <div className="flex items-center gap-1">
           {openTrade ? (
             <>
-              <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold text-white ${openTrade.side === 'long' ? 'bg-[#22ab94]' : 'bg-[#f7525f]'}`}>
+              <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold text-white ${openTrade.side === 'long' ? 'bg-[var(--up)]' : 'bg-[var(--down)]'}`}>
                 {openTrade.side === 'long' ? 'LARGO' : 'CORTO'}
               </span>
-              <span className={`min-w-0 flex-1 truncate px-1 font-mono font-semibold ${pnl >= 0 ? 'text-[#22ab94]' : 'text-[#f7525f]'}`}>
+              <span className={`min-w-0 flex-1 truncate px-1 tabular-nums font-semibold ${pnl >= 0 ? 'text-[var(--up)]' : 'text-[var(--down)]'}`}>
                 {pnl >= 0 ? '+' : ''}{formatNumber(pnl, 2)} <span className="font-normal opacity-80">({rNow >= 0 ? '+' : ''}{rNow.toFixed(2)}R)</span>
               </span>
               <button
@@ -146,14 +146,14 @@ export default function ReplayBar({ paneId, total, replay, candleTime, candles, 
           ) : (
             <>
               <button
-                className="flex-1 rounded-md bg-[#22ab94] px-3 py-1.5 text-[11px] font-bold text-white hover:brightness-110 compact:py-2.5"
+                className="flex-1 rounded-md bg-[var(--up)] px-3 py-1.5 text-[11px] font-bold text-white hover:brightness-110 compact:py-2.5"
                 title="Comprar al cierre de esta vela (Shift+B)"
                 onClick={() => trade('long')}
               >
                 Comprar
               </button>
               <button
-                className="flex-1 rounded-md bg-[#f7525f] px-3 py-1.5 text-[11px] font-bold text-white hover:brightness-110 compact:py-2.5"
+                className="flex-1 rounded-md bg-[var(--down)] px-3 py-1.5 text-[11px] font-bold text-white hover:brightness-110 compact:py-2.5"
                 title="Vender al cierre de esta vela (Shift+S)"
                 onClick={() => trade('short')}
               >
@@ -163,13 +163,13 @@ export default function ReplayBar({ paneId, total, replay, candleTime, candles, 
           )}
           <button className={`${btn} flex items-center gap-1`} title="Operaciones, resultados y ajustes" onClick={() => setPanel(true)}>
             <BarChart3 className="h-4 w-4" />
-            {closedCount > 0 && <span className="font-mono text-[10px]">{closedCount}</span>}
+            {closedCount > 0 && <span className="tabular-nums text-[10px]">{closedCount}</span>}
           </button>
         </div>
 
         {/* Reproducción */}
         <div className="flex items-center gap-1 compact:justify-between compact:gap-0">
-          <span className="px-1 font-semibold text-[#3b82f6] compact:hidden">Replay</span>
+          <span className="px-1 font-semibold text-[var(--accent)] compact:hidden">Replay</span>
           <button className={btn} title="Retroceder vela (Shift+←)" disabled={replay.index <= 1} onClick={() => step(-1)}>
             <SkipBack className="h-4 w-4" />
           </button>
@@ -187,7 +187,7 @@ export default function ReplayBar({ paneId, total, replay, candleTime, candles, 
           >
             {[0.5, 1, 2, 5, 10].map((s) => <option key={s} value={s}>{s}x</option>)}
           </select>
-          <span className="px-2 font-mono text-[var(--muted)] compact:px-1 compact:text-[10px]">
+          <span className="px-2 tabular-nums text-[var(--muted)] compact:px-1 compact:text-[10px]">
             <span className="compact:hidden">{candleTime ? formatDateTime(candleTime, tz) : ''} · </span>{replay.index + 1}/{total}
           </span>
           <button className={btn} title="Ir a una vela al azar" onClick={() => goToRandomBar(paneId, total)}>
