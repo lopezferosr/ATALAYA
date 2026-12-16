@@ -1,13 +1,13 @@
 'use client';
 import type { TimezoneId } from '@/types';
 import type { TfReport } from '@/services/historyReport';
+import { tfLabel } from '@/services/historyReport';
 import { formatDateTime, formatNumber } from '@/utils/format';
 
 const GREEN = 'text-[var(--up)]';
 const RED = 'text-[var(--down)]';
 const sgn = (v: number, d = 0) => `${v >= 0 ? '+' : ''}${formatNumber(v, d)}`;
 const tone = (v: number) => (v > 0 ? GREEN : v < 0 ? RED : '');
-const tfLabel = (tf: string) => ({ '5m': 'M5', '15m': 'M15', '30m': 'M30', '1h': 'H1', '4h': 'H4', '1D': 'D1' } as Record<string, string>)[tf] ?? tf;
 
 /** Tabla de resultados del indicador por temporalidad sobre todo el historial disponible */
 export default function HistoryReportView({ report, running, name, symbol, tz }: {
@@ -102,7 +102,7 @@ export default function HistoryReportView({ report, running, name, symbol, tz }:
         </div>
       )}
       <p className="text-[10.5px] leading-snug text-[var(--muted)]">
-        Simulación con los datos gratuitos disponibles (Yahoo: M5-M30 unos 60 días, H1 y H4 unos 2 años, D1 todo). Resultados pasados no garantizan resultados futuros.
+        Simulación con los datos gratuitos disponibles (Yahoo: M3 unos 30 días, M5-M30 unos 60 días, H1 y H4 unos 2 años, D1 todo). Resultados pasados no garantizan resultados futuros.
       </p>
     </div>
   );

@@ -7,7 +7,7 @@ import { feedStatusStore, indicatorMetaStore } from '@/hooks/ephemeral';
 import { addIndicator, updateIndicator } from '@/hooks/layoutActions';
 import { getChart } from '@/utils/chartRegistry';
 import { formatNumber } from '@/utils/format';
-import { computeTf, createHistoryLoader, REPORT_TFS, runHistoryReport } from '@/services/historyReport';
+import { computeTf, createHistoryLoader, REPORT_TFS, runHistoryReport, tfLabel } from '@/services/historyReport';
 import type { HistoryLoader, TfResult } from '@/services/historyReport';
 import { alreadyApplied, combinable, combine, variantsFor } from '@/utils/myIndicators/variants';
 import type { Params, Variant } from '@/utils/myIndicators/variants';
@@ -22,7 +22,6 @@ const RED = 'text-[var(--down)]';
 const sgn = (v: number, d = 0) => `${v >= 0 ? '+' : ''}${formatNumber(v, d)}`;
 const tone = (v: number) => (v > 0 ? GREEN : v < 0 ? RED : '');
 const pfTxt = (r: TfResult) => (r.trades ? (Number.isFinite(r.profitFactor) ? formatNumber(r.profitFactor, 2) : '∞') : '—');
-const TF_LABEL: Record<string, string> = { '5m': 'M5', '15m': 'M15', '30m': 'M30', '1h': 'H1', '4h': 'H4', '1D': 'D1' };
 
 interface Source { key: string; scriptId: string; instId: string | null; name: string; code: string; params: Params }
 interface Row { v: Variant | null; r: TfResult }
@@ -209,7 +208,7 @@ export default function ResultsModal({ onClose }: { onClose: () => void }) {
           <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-2">
               <Button variant="primary" className="py-2 compact:w-full compact:py-3 compact:text-[13px]" disabled={!src || !!busy} onClick={() => src && runTf(src.params, src.name)}>
-                <History className="h-3.5 w-3.5" /> {busy?.what === 'temporalidades' ? `Calculando ${busy.done}/${busy.total}…` : 'Calcular todo el histórico (M5 a D1)'}
+                <History className="h-3.5 w-3.5" /> {busy?.what === 'temporalidades' ? `Calculando ${busy.done}/${busy.total}…` : 'Calcular todo el histórico (M3 a D1)'}
               </Button>
               {busy && <Button className="py-2 compact:w-full compact:py-3" onClick={() => { stop.current = true; }}><Square className="h-3 w-3" /> Parar</Button>}
             </div>
@@ -232,18 +231,18 @@ export default function ResultsModal({ onClose }: { onClose: () => void }) {
                   {REPORT_TFS.map((t) => (
                     <button key={t} disabled={!!busy} onClick={() => setTf(t)}
                       className={`rounded-md px-2.5 py-1 text-xs tabular-nums compact:px-3 compact:py-1.5 ${tf === t ? 'bg-[var(--accent)] text-white' : 'bg-[var(--hover)] text-[var(--muted)]'}`}>
-                      {TF_LABEL[t]}
+                      {tfLabel(t)}
                     </button>
                   ))}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <Button variant="primary" className="py-2 compact:w-full compact:py-3 compact:text-[13px]" disabled={!src || !!busy} onClick={runImprove}>
-                    <Sparkles className="h-3.5 w-3.5" /> {busy?.what === 'variantes' ? `Probando ${busy.done}/${busy.total}…` : `Buscar mejores ajustes en ${TF_LABEL[tf]}`}
+                    <Sparkles className="h-3.5 w-3.5" /> {busy?.what === 'variantes' ? `Probando ${busy.done}/${busy.total}…` : `Buscar mejores ajustes en ${tfLabel(tf)}`}
                   </Button>
                   {busy && <Button className="py-2 compact:w-full compact:py-3" onClick={() => { stop.current = true; }}><Square className="h-3 w-3" /> Parar</Button>}
                 </div>
                 <p className="text-[11px] leading-snug text-[var(--muted)]">
-                  Compara tus ajustes actuales con {variants.length} alternativas (opciones que ya tiene el indicador) sobre todo el historial de {TF_LABEL[tf]}, y después junta las que mejoran.
+                  Compara tus ajustes actuales con {variants.length} alternativas (opciones que ya tiene el indicador) sobre todo el historial de {tfLabel(tf)}, y después junta las que mejoran.
                   El indicador original no cambia: solo se aplican si tú lo pides.
                 </p>
 
@@ -262,7 +261,7 @@ export default function ResultsModal({ onClose }: { onClose: () => void }) {
                     )}
                     {!rec && !busy && (
                       <div className="rounded-md bg-[var(--hover)] px-3 py-2 text-xs">
-                        Ninguna alternativa mejora a tus ajustes de forma consistente en {TF_LABEL[tf]}: mejor dejarlos como están (prueba otra temporalidad).
+                        Ninguna alternativa mejora a tus ajustes de forma consistente en {tfLabel(tf)}: mejor dejarlos como están (prueba otra temporalidad).
                       </div>
                     )}
                     <ImproveTable rows={sorted} base={base} recId={rec?.v?.id} onApply={apply} onAllTf={(v) => src && runTf({ ...src.params, ...v.params }, `${src.name} · ${v.name}`)} canApply={!busy} onChart={!!src?.instId} />
