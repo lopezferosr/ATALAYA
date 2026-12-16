@@ -303,21 +303,26 @@ let L = null; // valores de la última vela para el dashboard
 // ejecuciones esas velas no se recalculan: se reutilizan las señales guardadas tal cual, así
 // los niveles no cambian aunque lleguen velas nuevas, se recargue la página o se refresquen
 // los datos de otras temporalidades. persist es null en el replay y en el probador.
-const MEM_V = 1;
+const MEM_V = 2; // v2: tramos de velas calculadas sin huecos (v1 congelaba también los huecos)
 const mem = persist;
-if (mem && mem.v !== MEM_V) { for (const k of Object.keys(mem)) delete mem[k]; }
-if (mem && mem.v !== MEM_V) { mem.v = MEM_V; mem.sig = []; mem.from = null; mem.until = null; }
+if (mem && mem.v !== MEM_V) { for (const k of Object.keys(mem)) delete mem[k]; mem.v = MEM_V; mem.sig = []; mem.cov = []; }
 const idxOfTime = new Map();
 for (let i = 0; i < n; i++) idxOfTime.set(time[i], i);
 if (mem && mem.sig.length > 0) {
-  // Si las velas ya no coinciden con las de las señales guardadas (otra fuente de datos,
-  // datos de ejemplo…), se descarta lo guardado y se vuelve a calcular.
+  // si las velas ya no son las mismas (otra fuente de datos, datos de ejemplo…) se empieza de cero
   let chk = 0, bad = 0;
   for (const g of mem.sig) { const k = idxOfTime.get(g.t); if (k === undefined) continue; chk++; if (Math.abs(close[k] - g.c) > Math.abs(g.c) * 0.01) bad++; }
-  if (chk > 0 && bad * 2 > chk) { mem.sig = []; mem.from = null; mem.until = null; }
+  if (chk > 0 && bad * 2 > chk) { mem.sig = []; mem.cov = []; }
 }
 const frozenSig = new Map(mem ? mem.sig.map((g) => [g.t, g]) : []);
-const isFrozen = (t) => !!mem && mem.from !== null && t >= mem.from && t <= mem.until;
+// Solo se congelan las velas que ya se calcularon de verdad (tramos sin huecos): si faltaban
+// velas (app en segundo plano, sin conexión…), al recargarlas se calculan con normalidad.
+const covList = mem ? mem.cov : [];
+const isFrozen = (t) => {
+  let lo = 0, hi = covList.length - 1;
+  while (lo <= hi) { const m = (lo + hi) >> 1; if (t < covList[m][0]) hi = m - 1; else if (t > covList[m][1]) lo = m + 1; else return true; }
+  return false;
+};
 
 const pushZ = (arr, z) => { if (arr.length >= MAXZ) arr.splice(0, 1); arr.push(z); };
 const tpMain = (t) => (mainTp === 'TP1' ? t.tp1 : mainTp === 'TP2' ? t.tp2 : t.tp3);
@@ -826,14 +831,21 @@ for (let i = 0; i < n; i++) {
 // Rango de velas cerradas ya calculado: en adelante sus señales quedan fijas
 if (mem && n > 0) {
   const lastConf = barstate.isconfirmed(n - 1) ? n - 1 : n - 2;
-  if (lastConf >= 0) {
-    if (mem.from === null || mem.until === null || time[0] > mem.until) mem.from = time[0];
-    else mem.from = Math.min(mem.from, time[0]);
-    mem.until = Math.max(mem.until ?? -Infinity, time[lastConf]);
-    // lo que ya quedó fuera del gráfico no hace falta guardarlo
-    mem.sig = mem.sig.filter((g) => g.t >= time[0]).slice(-400);
-    mem.from = Math.max(mem.from, time[0]);
+  const step = timeframe.seconds;
+  const segs = mem.cov.filter((s) => s[1] >= time[0]).map((s) => [Math.max(s[0], time[0]), s[1]]);
+  for (let i = 0; i <= lastConf; i++) {
+    if (i === 0 || time[i] - time[i - 1] > step) segs.push([time[i], time[i]]);
+    else segs[segs.length - 1][1] = time[i];
   }
+  segs.sort((a, b) => a[0] - b[0]);
+  const merged = [];
+  for (const s of segs) {
+    const L = merged[merged.length - 1];
+    if (L && s[0] <= L[1] + step) L[1] = Math.max(L[1], s[1]);
+    else merged.push([s[0], s[1]]);
+  }
+  mem.cov = merged.slice(-800);
+  mem.sig = mem.sig.filter((g) => g.t >= time[0]).slice(-400);
 }
 
 // ───────────────────────── ZONAS Y NIVELES (última vela) ─────────────────────────

@@ -1,8 +1,8 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronDown, Eye, EyeOff, FlaskConical, Play } from 'lucide-react';
+import { ChevronDown, Eye, EyeOff, FlaskConical, History, Play } from 'lucide-react';
 import { layoutStore, settingsStore, useAllScripts } from '@/hooks/stores';
-import { indicatorMetaStore } from '@/hooks/ephemeral';
+import { feedStatusStore, indicatorMetaStore } from '@/hooks/ephemeral';
 import { getChart } from '@/utils/chartRegistry';
 import { runScriptForPane } from '@/services/runScript';
 import { DEFAULT_BACKTEST, markersToEvents, runBacktest } from '@/services/backtest';
@@ -14,6 +14,9 @@ import { backtestOverlayStore, showBacktestOnChart } from '@/hooks/useBacktestOv
 import Modal from '@/components/ui/Modal';
 import Button from '@/components/ui/Button';
 import EquityChart from './EquityChart';
+import HistoryReportView from './HistoryReportView';
+import { runHistoryReport } from '@/services/historyReport';
+import type { TfReport } from '@/services/historyReport';
 
 const field = 'w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 py-1.5 text-xs outline-none focus:border-[var(--accent)] compact:py-2 compact:text-[13px]';
 const lbl = 'mb-1 block text-[10px] uppercase tracking-wider text-[var(--muted)]';
@@ -58,6 +61,9 @@ export default function BacktestModal({ onClose }: { onClose: () => void }) {
   const [tab, setTab] = useState<'summary' | 'trades' | 'monthly'>('summary');
   const [showSettings, setShowSettings] = useState(true);
   const [precision, setPrecision] = useState(2);
+  const [report, setReport] = useState<TfReport[] | null>(null);
+  const [reportProg, setReportProg] = useState<{ done: number; total: number } | null>(null);
+  const [spreadPips, setSpreadPips] = useState(3);
 
   useEffect(() => { setPrecision(getChart(pane.id)?.precision?.() ?? 2); }, [pane.id]);
 
@@ -83,6 +89,7 @@ export default function BacktestModal({ onClose }: { onClose: () => void }) {
     setRunning(true);
     setError(null);
     setNote(null);
+    setReport(null);
     try {
       const r = await runScriptForPane(pane.id, src.code, candles, src.params);
       if (r.error) { setError(r.error); setResult(null); return; }
@@ -104,6 +111,30 @@ export default function BacktestModal({ onClose }: { onClose: () => void }) {
       if (matches(COMPACT_QUERY)) setShowSettings(false);
     } finally {
       setRunning(false);
+    }
+  };
+
+  // Todo el historial que da el proveedor, en varias temporalidades (cálculo desde cero, sin repintado)
+  const runReport = async () => {
+    if (!src) return;
+    const chart = getChart(pane.id);
+    const feed = chart?.feed?.();
+    if (!feed) { setError('El gráfico activo aún no está listo.'); return; }
+    setError(null);
+    setNote(null);
+    setResult(null);
+    setReport([]);
+    setReportProg({ done: 0, total: 6 });
+    if (matches(COMPACT_QUERY)) setShowSettings(false);
+    try {
+      const r = await runHistoryReport({
+        code: src.code, params: src.params, sym: feed.sym, cfg: feed.cfg, precision: chart?.precision?.() ?? 2, spreadPips,
+        useSynthetic: feedStatusStore.get()[pane.id]?.feed === 'synthetic',
+        onProgress: (done, total, partial) => { setReportProg({ done, total }); setReport(partial); },
+      });
+      setReport(r);
+    } finally {
+      setReportProg(null);
     }
   };
 
@@ -209,6 +240,16 @@ export default function BacktestModal({ onClose }: { onClose: () => void }) {
           <Button variant="primary" className="w-full py-2 compact:py-3 compact:text-[13px]" onClick={run} disabled={!src || running}>
             <Play className="h-3.5 w-3.5" /> {running ? 'Calculando…' : 'Ejecutar backtest'}
           </Button>
+          <div className="space-y-1.5 rounded-lg border border-[var(--border)] p-2">
+            <Button className="w-full py-2 compact:py-3 compact:text-[13px]" onClick={runReport} disabled={!src || running || !!reportProg}>
+              <History className="h-3.5 w-3.5" /> {reportProg ? `Calculando ${reportProg.done}/${reportProg.total}…` : 'Todo el histórico · todas las temporalidades'}
+            </Button>
+            <label className="flex items-center justify-between gap-2 text-[11px] text-[var(--muted)]">
+              Spread por operación (pips)
+              <input className={`${field} w-16 tabular-nums`} inputMode="decimal" defaultValue="3"
+                onChange={(e) => { const v = Number(e.target.value.replace(',', '.')); if (Number.isFinite(v) && v >= 0) setSpreadPips(v); }} />
+            </label>
+          </div>
           <p className="text-[10.5px] leading-snug text-[var(--muted)]">
             Con las velas cargadas en el gráfico activo. Si una vela toca SL y TP a la vez, cuenta el SL. Resultados pasados no garantizan resultados futuros.
           </p>
@@ -217,7 +258,8 @@ export default function BacktestModal({ onClose }: { onClose: () => void }) {
         <div className="min-w-0 space-y-3">
           {error && <div className="rounded-md bg-[var(--down)]/10 px-3 py-2 text-xs text-[var(--down)]">{error}</div>}
           {note && <div className="rounded-md bg-[var(--hover)] px-3 py-2 text-[11px] text-[var(--muted)]">{note}</div>}
-          {!result && !error && (
+          {report && <HistoryReportView report={report} running={!!reportProg} name={src?.name ?? ''} symbol={pane.symbol} tz={tz} />}
+          {!result && !error && !report && (
             <div className="flex h-full min-h-48 flex-col items-center justify-center gap-2 text-center text-xs text-[var(--muted)]">
               <FlaskConical className="h-6 w-6" />
               Elige un indicador con señales (por ejemplo tus «Mis indicadores») y pulsa «Ejecutar backtest».

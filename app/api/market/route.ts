@@ -37,16 +37,18 @@ export async function GET(req: NextRequest) {
   const key = req.headers.get('x-twelvedata-key')?.trim() || envKey;
 
   /** Sin API key: metales con spot real (Swissquote) y, si falla, futuros de Yahoo */
+  // deep=1: todo el historial que dé el proveedor (probador de estrategias), hasta 20 000 velas
+  const deep = p.get('deep') === '1';
   const freeHistory = async (tf: Timeframe, limit: number): Promise<HistoryResponse> => {
     if (sq) {
       try {
-        const r = await spotHistory(yf, sq, ga, tf, limit);
+        const r = await spotHistory(yf, sq, ga, tf, limit, deep);
         return { provider: 'spot', symbol, candles: r.candles, source: r.source };
       } catch {
         /* sin spot: seguimos con Yahoo */
       }
     }
-    return { provider: 'yahoo', symbol, candles: await yfHistory(yf, tf, limit) };
+    return { provider: 'yahoo', symbol, candles: await yfHistory(yf, tf, limit, deep) };
   };
   const freePrice = async (now: number): Promise<PriceResponse> => {
     if (sq) {
@@ -65,7 +67,7 @@ export async function GET(req: NextRequest) {
     if (action === 'history') {
       const tf = p.get('tf') as Timeframe;
       if (!isValidTf(tf)) return NextResponse.json({ error: 'Temporalidad inválida' }, { status: 400 });
-      const limit = Math.max(50, Math.min(1000, Number(p.get('limit')) || 1000));
+      const limit = Math.max(50, Math.min(deep ? 20_000 : 1000, Number(p.get('limit')) || 1000));
       let body: HistoryResponse;
       if (useTd) {
         try {
