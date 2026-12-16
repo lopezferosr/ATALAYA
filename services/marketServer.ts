@@ -125,6 +125,9 @@ const YF_BASES: Partial<Record<Timeframe, [string, string]>> = {
   '1D': ['1d', '10y'], '1W': ['1wk', '20y'], '1M': ['1mo', 'max'],
 };
 
+/** Rango máximo que Yahoo sirve para cada intervalo (historial «profundo» para el probador) */
+const YF_MAX_RANGE: Record<string, string> = { '1m': '7d', '5m': '60d', '15m': '60d', '30m': '60d', '60m': '730d', '1d': 'max', '1wk': 'max', '1mo': 'max' };
+
 function yfPlan(tf: Timeframe): [string, string, Timeframe] {
   const builtIn = YF_INTERVAL[tf];
   if (builtIn) return builtIn;
@@ -156,9 +159,10 @@ async function yfFetch(symbol: string, interval: string, range: string): Promise
   return r;
 }
 
-export async function yfHistory(yfSymbol: string, tf: Timeframe, limit: number): Promise<Candle[]> {
-  const [interval, range, nativeTf] = yfPlan(tf);
-  return cached(`yf:h:${yfSymbol}:${tf}`, 30_000, async () => {
+export async function yfHistory(yfSymbol: string, tf: Timeframe, limit: number, deep = false): Promise<Candle[]> {
+  const [interval, normalRange, nativeTf] = yfPlan(tf);
+  const range = deep ? YF_MAX_RANGE[interval] ?? normalRange : normalRange;
+  return cached(`yf:h:${yfSymbol}:${tf}:${range}`, 30_000, async () => {
     const r = await yfFetch(yfSymbol, interval, range);
     const q = r.indicators.quote[0];
     const ts = r.timestamp ?? [];
@@ -233,8 +237,8 @@ async function spotBasis(yfSymbol: string, sqPair: string, gaCode: string): Prom
   });
 }
 
-export async function spotHistory(yfSymbol: string, sqPair: string, gaCode: string, tf: Timeframe, limit: number) {
-  const [candles, b] = await Promise.all([yfHistory(yfSymbol, tf, limit), spotBasis(yfSymbol, sqPair, gaCode)]);
+export async function spotHistory(yfSymbol: string, sqPair: string, gaCode: string, tf: Timeframe, limit: number, deep = false) {
+  const [candles, b] = await Promise.all([yfHistory(yfSymbol, tf, limit, deep), spotBasis(yfSymbol, sqPair, gaCode)]);
   return {
     candles: candles.map((c) => ({ ...c, open: c.open + b.basis, high: c.high + b.basis, low: c.low + b.basis, close: c.close + b.basis })),
     source: b.source,

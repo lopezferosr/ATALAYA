@@ -25,6 +25,7 @@ interface Job {
   params: Record<string, number | string | boolean>;
   ctx: ScriptContext;
   resolve: (r: ScriptResult) => void;
+  timeoutMs: number;
 }
 
 const columns = (c: Candle[]) => ({
@@ -52,10 +53,11 @@ class ScriptRunner {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private nextId = 1;
 
-  run(code: string, candles: Candle[], params: Record<string, number | string | boolean>, ctx: ScriptContext = {}): Promise<ScriptResult> {
+  /** timeoutMs: más margen para ejecuciones largas (historial completo del probador) */
+  run(code: string, candles: Candle[], params: Record<string, number | string | boolean>, ctx: ScriptContext = {}, timeoutMs = TIMEOUT_MS): Promise<ScriptResult> {
     if (typeof window === 'undefined') return Promise.resolve(emptyResult('Sin entorno de navegador'));
     return new Promise((resolve) => {
-      this.queue.push({ jobId: this.nextId++, code, candles, params, ctx, resolve });
+      this.queue.push({ jobId: this.nextId++, code, candles, params, ctx, resolve, timeoutMs });
       this.pump();
     });
   }
@@ -90,8 +92,8 @@ class ScriptRunner {
       // Script colgado: matamos el worker
       this.worker?.terminate();
       this.worker = null;
-      this.finish(emptyResult(`Tiempo de ejecución excedido (${TIMEOUT_MS} ms). ¿Bucle infinito?`));
-    }, TIMEOUT_MS);
+      this.finish(emptyResult(`Tiempo de ejecución excedido (${job.timeoutMs} ms). ¿Bucle infinito?`));
+    }, job.timeoutMs);
   }
 
   private finish(result: ScriptResult) {

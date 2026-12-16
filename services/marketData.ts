@@ -47,7 +47,8 @@ export interface FeedConfig {
 export interface MarketDataAdapter {
   readonly id: ProviderId;
   readonly label: string;
-  fetchHistory(sym: SymbolInfo, tf: Timeframe, limit?: number, signal?: AbortSignal): Promise<HistoryResult>;
+  /** deep: todo el historial que admita el proveedor (hasta `limit`, p. ej. 20 000 velas) */
+  fetchHistory(sym: SymbolInfo, tf: Timeframe, limit?: number, signal?: AbortSignal, deep?: boolean): Promise<HistoryResult>;
   subscribeLive(sym: SymbolInfo, tf: Timeframe, onUpdate: (u: LiveUpdate) => void): () => void;
   subscribeTicker(sym: SymbolInfo, onTicker: (t: TickerData) => void): () => void;
 }
@@ -215,12 +216,12 @@ class BinanceAdapter implements MarketDataAdapter {
   readonly id = 'binance' as const;
   readonly label = 'Binance';
 
-  async fetchHistory(sym: SymbolInfo, tf: Timeframe, limit = 1000, signal?: AbortSignal): Promise<HistoryResult> {
+  async fetchHistory(sym: SymbolInfo, tf: Timeframe, limit = 1000, signal?: AbortSignal, deep = false): Promise<HistoryResult> {
     const s = (sym.providerSymbol ?? sym.symbol).toUpperCase();
     const base = pickBase(tf, BINANCE_NATIVE);
-    if (base === tf) return { candles: await binanceKlines(s, binanceInterval(tf), limit, signal), feed: 'binance' };
-    // Temporalidad personalizada: paginamos la base hacia atrás y agregamos
-    const need = Math.min(limit * tfFactor(tf, base) + tfFactor(tf, base), BINANCE_MAX_PAGES * 1000);
+    if (base === tf && limit <= 1000) return { candles: await binanceKlines(s, binanceInterval(tf), limit, signal), feed: 'binance' };
+    // Temporalidad personalizada o más de 1000 velas: paginamos la base hacia atrás y agregamos
+    const need = Math.min(limit * tfFactor(tf, base) + tfFactor(tf, base), (deep ? 25 : BINANCE_MAX_PAGES) * 1000);
     let rows: Candle[] = [];
     let end: number | undefined;
     while (rows.length < need) {
@@ -510,8 +511,8 @@ class MarketProxyAdapter implements MarketDataAdapter {
     return k ? { 'x-twelvedata-key': k } : undefined;
   }
 
-  async fetchHistory(sym: SymbolInfo, tf: Timeframe, limit = 1000, signal?: AbortSignal): Promise<HistoryResult> {
-    const res = await fetch(`/api/market?action=history&${this.params(sym)}&tf=${tf}&limit=${limit}`, {
+  async fetchHistory(sym: SymbolInfo, tf: Timeframe, limit = 1000, signal?: AbortSignal, deep = false): Promise<HistoryResult> {
+    const res = await fetch(`/api/market?action=history&${this.params(sym)}&tf=${tf}&limit=${limit}${deep ? '&deep=1' : ''}`, {
       headers: this.headers(),
       signal,
       cache: 'no-store',
