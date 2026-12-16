@@ -19,7 +19,7 @@ export const FOREX_METAL_SYMBOLS: SymbolInfo[] = [
   { symbol: 'EURUSD', name: 'Euro / Dólar', provider: 'market', providerSymbol: 'EUR/USD', yahooSymbol: 'EURUSD=X', category: 'forex', precision: 5, basePrice: 1.085, dailyVol: 0.0045, contractSize: 100000 },
   { symbol: 'GBPUSD', name: 'Libra / Dólar', provider: 'market', providerSymbol: 'GBP/USD', yahooSymbol: 'GBPUSD=X', category: 'forex', precision: 5, basePrice: 1.27, dailyVol: 0.005, contractSize: 100000 },
   { symbol: 'USDJPY', name: 'Dólar / Yen', provider: 'market', providerSymbol: 'USD/JPY', yahooSymbol: 'JPY=X', category: 'forex', precision: 3, basePrice: 152, dailyVol: 0.006, contractSize: 100000 },
-  { symbol: 'NAS100', name: 'Nasdaq 100', provider: 'market', providerSymbol: 'NDX', yahooSymbol: '^NDX', category: 'index', precision: 2, basePrice: 21000, dailyVol: 0.012, contractSize: 1 },
+  { symbol: 'NAS100', name: 'Nasdaq 100', provider: 'market', providerSymbol: 'NDX', yahooSymbol: '^NDX', oandaSymbol: 'NAS100_USD', category: 'index', precision: 2, basePrice: 21000, dailyVol: 0.012, contractSize: 1 },
 ];
 
 export const SYMBOL_REGISTRY: SymbolInfo[] = [...CRYPTO_SYMBOLS, ...FOREX_METAL_SYMBOLS];
@@ -34,6 +34,12 @@ export const ASSET_CLASS_LABEL: Record<AssetClass, string> = { crypto: 'Cripto',
 export function toTwelveDataSymbol(s: SymbolInfo): string {
   if (s.providerSymbol) return s.providerSymbol;
   return /^[A-Z]{6}$/.test(s.symbol) ? `${s.symbol.slice(0, 3)}/${s.symbol.slice(3)}` : s.symbol;
+}
+
+/** OANDA: "XAU/USD" → "XAU_USD", "EURUSD" → "EUR_USD" si no hay mapeo explícito */
+export function toOandaSymbol(s: SymbolInfo): string {
+  if (s.oandaSymbol) return s.oandaSymbol;
+  return toTwelveDataSymbol(s).replace('/', '_');
 }
 
 /** Yahoo: "EURUSD" → "EURUSD=X", "XAU/USD" → "XAUUSD=X" si no hay mapeo explícito */

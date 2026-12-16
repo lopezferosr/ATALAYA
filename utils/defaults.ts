@@ -59,6 +59,8 @@ export const DEFAULT_SETTINGS: ChartSettings = {
   /** sigue el modo claro u oscuro del sistema con el tema Atalaya */
   autoAppearance: true,
   twelveDataApiKey: '',
+  oandaToken: '',
+  oandaEnv: 'practice',
   marketPollMs: 10000,
   watchlistViaYahoo: true,
   designVersion: 3,

@@ -27,7 +27,7 @@ export function useMarketData(sym: SymbolInfo, tf: Timeframe, cfg: FeedConfig, p
   const [attempt, setAttempt] = useState(0);
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
   const symKey = `${sym.symbol}|${sym.provider}|${sym.providerSymbol ?? ''}|${sym.yahooSymbol ?? ''}`;
-  const cfgKey = `${cfg.twelveDataApiKey}|${cfg.marketPollMs}|${cfg.watchlistViaYahoo}`;
+  const cfgKey = `${cfg.twelveDataApiKey}|${cfg.oandaToken ?? ''}|${cfg.oandaEnv ?? ''}|${cfg.marketPollMs}|${cfg.watchlistViaYahoo}`;
   const symRef = useRef(sym);
   symRef.current = sym;
   const cfgRef = useRef(cfg);

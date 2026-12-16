@@ -74,6 +74,7 @@ export async function createBackup(opts: { includeApiKey: boolean; includeShots:
       try {
         const s = JSON.parse(v) as Record<string, unknown>;
         s.twelveDataApiKey = '';
+        s.oandaToken = '';
         v = JSON.stringify(s);
       } catch { /* se exporta tal cual */ }
     }
@@ -134,17 +135,19 @@ export function parseBackup(text: string): { file: BackupFile; summary: string }
 export async function restoreBackup(file: BackupFile) {
   const current = Object.keys(localStorage).filter((k) => k.startsWith(PREFIX));
   // se conserva la API key local si la copia no trae una
-  let localKey = '';
+  let localKey = '', localOanda = '';
   try {
-    localKey = (JSON.parse(localStorage.getItem('atalaya:settings') ?? '{}') as { twelveDataApiKey?: string }).twelveDataApiKey ?? '';
+    const ls = JSON.parse(localStorage.getItem('atalaya:settings') ?? '{}') as { twelveDataApiKey?: string; oandaToken?: string };
+    localKey = ls.twelveDataApiKey ?? '';
+    localOanda = ls.oandaToken ?? '';
   } catch { /* */ }
   for (const k of current) localStorage.removeItem(k);
   for (const [k, v] of Object.entries(file.data)) {
     let val = v;
-    if (k === 'atalaya:settings' && localKey) {
+    if (k === 'atalaya:settings' && (localKey || localOanda)) {
       try {
-        const s = JSON.parse(v) as { twelveDataApiKey?: string };
-        if (!s.twelveDataApiKey) val = JSON.stringify({ ...s, twelveDataApiKey: localKey });
+        const s = JSON.parse(v) as { twelveDataApiKey?: string; oandaToken?: string };
+        val = JSON.stringify({ ...s, twelveDataApiKey: s.twelveDataApiKey || localKey, oandaToken: s.oandaToken || localOanda });
       } catch { /* */ }
     }
     localStorage.setItem(k, val);

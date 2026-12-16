@@ -4,6 +4,7 @@ import { friendlyError } from '@/utils/friendlyError';
 import type { ReactNode } from 'react';
 import type { ChartSettings, ChartType, LineStyleName, TimezoneId } from '@/types';
 import { settingsStore } from '@/hooks/stores';
+import { feedHeaders } from '@/services/marketData';
 import { DEFAULT_SETTINGS, THEME_PRESETS } from '@/utils/defaults';
 import { ATALAYA_DARK, ATALAYA_LIGHT, LOOK_KEYS, systemPrefersDark } from '@/utils/theme';
 import BackupTab from './BackupTab';
@@ -61,7 +62,7 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
       width="max-w-2xl"
       footer={
         <>
-          <Button variant="ghost" onClick={() => settingsStore.set({ ...DEFAULT_SETTINGS, twelveDataApiKey: s.twelveDataApiKey })}>
+          <Button variant="ghost" onClick={() => settingsStore.set({ ...DEFAULT_SETTINGS, twelveDataApiKey: s.twelveDataApiKey, oandaToken: s.oandaToken, oandaEnv: s.oandaEnv })}>
             Restablecer valores
           </Button>
           <Button variant="primary" onClick={onClose}>Listo</Button>
@@ -230,13 +231,13 @@ function DataProvidersTab({ s, set }: { s: ChartSettings; set: (p: Partial<Chart
   const runTest = async () => {
     setTest('Probando…');
     try {
-      const res = await fetch('/api/market?action=price&symbol=XAUUSD&td=XAU%2FUSD&yf=GC%3DF&sq=XAU%2FUSD&ga=XAU', {
-        headers: s.twelveDataApiKey.trim() ? { 'x-twelvedata-key': s.twelveDataApiKey.trim() } : undefined,
+      const res = await fetch('/api/market?action=price&symbol=XAUUSD&td=XAU%2FUSD&yf=GC%3DF&oa=XAU_USD&sq=XAU%2FUSD&ga=XAU', {
+        headers: feedHeaders(s),
         cache: 'no-store',
       });
       const j = (await res.json()) as { provider?: string; price?: number; warning?: string; error?: string };
       if (j.error) setTest(`Error: ${friendlyError(j.error, j.error)}`);
-      else setTest(`XAUUSD ${j.price} vía ${j.provider === 'twelvedata' ? 'Twelve Data' : j.provider === 'spot' ? 'spot en vivo (Swissquote)' : 'Yahoo Finance'}${j.warning ? ` (aviso: ${j.warning})` : ''}`);
+      else setTest(`XAUUSD ${j.price} vía ${j.provider === 'twelvedata' ? 'Twelve Data' : j.provider === 'oanda' ? `OANDA (${s.oandaEnv === 'live' ? 'cuenta real' : 'cuenta demo'})` : j.provider === 'spot' ? 'spot en vivo (Swissquote)' : 'Yahoo Finance'}${j.warning ? ` (aviso: ${j.warning})` : ''}`);
     } catch (e) {
       setTest(`Error: ${friendlyError(e)}`);
     }
@@ -250,6 +251,34 @@ function DataProvidersTab({ s, set }: { s: ChartSettings; set: (p: Partial<Chart
           BTCUSDT, ETHUSDT, SOLUSDT, BNBUSDT, XRPUSDT: 1000 velas por REST y WebSocket público kline para la vela
           viva, sin API key. Si Binance no responde, se usa el generador sintético y se avisa en el gráfico.
         </p>
+      </section>
+      <section className="space-y-2 rounded-lg border border-[var(--accent)]/40 p-3">
+        <h3 className="font-semibold">Oro, Forex e índices · OANDA (gratis con cuenta demo) — recomendado</h3>
+        <p className="text-[var(--muted)]">
+          Precio y velas reales de bróker (XAU/USD spot, divisas, NAS100), de M1 a D1, sin el ajuste de futuros de Yahoo.
+          Gratis: abre una cuenta demo en oanda.com y, en tu área de cliente, «Gestionar acceso a la API» → genera un token y pégalo aquí.
+          Si OANDA falla, Atalaya usa automáticamente las otras fuentes.
+        </p>
+        <label className="block">
+          <span className="mb-1 block text-[var(--muted)]">Token de API de OANDA</span>
+          <input
+            type="password"
+            value={s.oandaToken}
+            onChange={(e) => set({ oandaToken: e.target.value.trim() })}
+            placeholder="Pega aquí tu token"
+            className="w-full rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1.5 font-mono"
+          />
+          <span className="mt-1 block text-[var(--muted)]">
+            Se guarda solo en este dispositivo (no se sube a la nube) y viaja únicamente a tu servidor de Atalaya en la cabecera <code>x-oanda-token</code>.
+            Atalaya solo lee precios: no puede operar con tu cuenta.
+          </span>
+        </label>
+        <Row label="Tipo de cuenta">
+          <select className={selectCls} value={s.oandaEnv} onChange={(e) => set({ oandaEnv: e.target.value === 'live' ? 'live' : 'practice' })}>
+            <option value="practice">Demo (práctica)</option>
+            <option value="live">Real</option>
+          </select>
+        </Row>
       </section>
       <section className="space-y-2">
         <h3 className="font-semibold">Forex y metales · Twelve Data / Yahoo Finance</h3>

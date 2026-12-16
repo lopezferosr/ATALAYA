@@ -29,7 +29,7 @@ export default function FeedIndicator() {
     text = fresh ? 'Binance Live' : 'Binance · reconectando…';
     color = fresh ? '#34c08a' : 'var(--warn)';
   } else {
-    const prov = st.feed === 'twelvedata' ? 'Twelve Data' : st.feed === 'spot' ? 'Spot' : 'Yahoo Feed';
+    const prov = st.feed === 'twelvedata' ? 'Twelve Data' : st.feed === 'oanda' ? 'OANDA' : st.feed === 'spot' ? 'Spot' : 'Yahoo Feed';
     if (!st.marketOpen) {
       text = `${st.symbol} · ${prov} · mercado cerrado`;
       color = 'var(--muted)';
