@@ -5,6 +5,8 @@ import { isValidTf } from '@/utils/timeframes';
 import { spotHistory, spotLive, tdHistory, tdPrice, yfHistory, yfPrice } from '@/services/marketServer';
 import type { HistoryResponse, PriceResponse } from '@/services/marketServer';
 import { oandaHistory, oandaPrice } from '@/services/oandaServer';
+import { capitalHistory, capitalPrice } from '@/services/capitalServer';
+import type { CapitalCreds } from '@/services/capitalServer';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -69,6 +71,17 @@ export async function GET(req: NextRequest) {
   const oa = (p.get('oa') ?? '').slice(0, 20);
   const useOa = oaToken.length > 0 && oa.length > 0;
   let oaWarn = '';
+  // Capital.com (clave de API + email + contraseña de la clave; demo gratis, válida en España)
+  const b64 = (v: string | null) => { try { return v ? Buffer.from(v, 'base64').toString('utf8').trim() : ''; } catch { return ''; } };
+  const cc = (p.get('cc') ?? '').slice(0, 20);
+  const ccCreds: CapitalCreds = {
+    apiKey: req.headers.get('x-capital-key')?.trim() ?? '',
+    login: b64(req.headers.get('x-capital-login')),
+    password: b64(req.headers.get('x-capital-pass')),
+    env: req.headers.get('x-capital-env') === 'live' ? 'live' : 'demo',
+  };
+  const useCc = cc.length > 0 && !!ccCreds.apiKey && !!ccCreds.login && !!ccCreds.password;
+  const addWarn = (m: string) => { oaWarn = oaWarn ? `${oaWarn} · ${m}` : m; };
 
   try {
     if (action === 'history') {
@@ -80,7 +93,16 @@ export async function GET(req: NextRequest) {
         try {
           return NextResponse.json({ provider: 'oanda', symbol, candles: await oandaHistory(oa, tf, limit, oaToken, oaEnv, deep) } satisfies HistoryResponse, { headers: { 'Cache-Control': 'no-store' } });
         } catch (e) {
-          oaWarn = `${(e as Error).message} → usando otra fuente`;
+          addWarn(`${(e as Error).message} → usando otra fuente`);
+        }
+      }
+      if (useCc) {
+        try {
+          const body: HistoryResponse = { provider: 'capital', symbol, candles: await capitalHistory(cc, tf, limit, ccCreds, deep) };
+          if (oaWarn) body.warning = oaWarn;
+          return NextResponse.json(body, { headers: { 'Cache-Control': 'no-store' } });
+        } catch (e) {
+          addWarn(`${(e as Error).message} → usando otra fuente`);
         }
       }
       if (useTd) {
@@ -104,7 +126,16 @@ export async function GET(req: NextRequest) {
         try {
           return NextResponse.json({ provider: 'oanda', symbol, time: now, ...(await oandaPrice(oa, oaToken, oaEnv, Math.max(1000, pollMs - 500))) } satisfies PriceResponse, { headers: { 'Cache-Control': 'no-store' } });
         } catch (e) {
-          oaWarn = (e as Error).message;
+          addWarn((e as Error).message);
+        }
+      }
+      if (useCc) {
+        try {
+          const body: PriceResponse = { provider: 'capital', symbol, time: now, ...(await capitalPrice(cc, ccCreds, Math.max(1000, pollMs - 500))) };
+          if (oaWarn) body.warning = oaWarn;
+          return NextResponse.json(body, { headers: { 'Cache-Control': 'no-store' } });
+        } catch (e) {
+          addWarn((e as Error).message);
         }
       }
       if (useTd) {

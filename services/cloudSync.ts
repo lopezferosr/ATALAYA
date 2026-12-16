@@ -27,7 +27,7 @@ const META_KEY = 'atalaya-cloud-meta';
 const DEVICE_KEY = 'atalaya-device-id';
 // campos que no salen de este dispositivo: secretos y el estado de paneles (en el móvil y el PC son distintos)
 const SECRET_FIELDS: Record<string, string[]> = {
-  'atalaya:settings': ['twelveDataApiKey', 'oandaToken'],
+  'atalaya:settings': ['twelveDataApiKey', 'oandaToken', 'capitalKey', 'capitalLogin', 'capitalPassword'],
   'atalaya:ui': ['rightPanelOpen', 'rightTab', 'editorOpen', 'editorHeight'],
 };
 /** claves que se fusionan en vez de sobrescribirse */

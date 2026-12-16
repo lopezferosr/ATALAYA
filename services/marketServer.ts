@@ -6,7 +6,7 @@ import type { Candle, Timeframe } from '@/types';
 import { pickBase, tfFactor } from '@/utils/timeframes';
 import { aggregateCandles } from '@/utils/candles';
 
-export type FeedProvider = 'twelvedata' | 'yahoo' | 'spot' | 'oanda';
+export type FeedProvider = 'twelvedata' | 'yahoo' | 'spot' | 'oanda' | 'capital';
 
 export interface HistoryResponse {
   provider: FeedProvider;

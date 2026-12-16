@@ -64,6 +64,9 @@ async function writeShots(shots: Record<string, string>) {
   });
 }
 
+/** Claves y credenciales de proveedores: solo se exportan si el usuario lo pide */
+const SECRET_SETTINGS = ['twelveDataApiKey', 'oandaToken', 'capitalKey', 'capitalLogin', 'capitalPassword'];
+
 export async function createBackup(opts: { includeApiKey: boolean; includeShots: boolean }): Promise<BackupFile> {
   const data: Record<string, string> = {};
   for (let i = 0; i < localStorage.length; i++) {
@@ -73,8 +76,7 @@ export async function createBackup(opts: { includeApiKey: boolean; includeShots:
     if (k === 'atalaya:settings' && !opts.includeApiKey) {
       try {
         const s = JSON.parse(v) as Record<string, unknown>;
-        s.twelveDataApiKey = '';
-        s.oandaToken = '';
+        for (const f of SECRET_SETTINGS) s[f] = '';
         v = JSON.stringify(s);
       } catch { /* se exporta tal cual */ }
     }
@@ -135,19 +137,19 @@ export function parseBackup(text: string): { file: BackupFile; summary: string }
 export async function restoreBackup(file: BackupFile) {
   const current = Object.keys(localStorage).filter((k) => k.startsWith(PREFIX));
   // se conserva la API key local si la copia no trae una
-  let localKey = '', localOanda = '';
+  let local: Record<string, unknown> = {};
   try {
-    const ls = JSON.parse(localStorage.getItem('atalaya:settings') ?? '{}') as { twelveDataApiKey?: string; oandaToken?: string };
-    localKey = ls.twelveDataApiKey ?? '';
-    localOanda = ls.oandaToken ?? '';
+    local = JSON.parse(localStorage.getItem('atalaya:settings') ?? '{}') as Record<string, unknown>;
   } catch { /* */ }
+  const localSecrets = SECRET_SETTINGS.filter((f) => typeof local[f] === 'string' && local[f]);
   for (const k of current) localStorage.removeItem(k);
   for (const [k, v] of Object.entries(file.data)) {
     let val = v;
-    if (k === 'atalaya:settings' && (localKey || localOanda)) {
+    if (k === 'atalaya:settings' && localSecrets.length) {
       try {
-        const s = JSON.parse(v) as { twelveDataApiKey?: string; oandaToken?: string };
-        val = JSON.stringify({ ...s, twelveDataApiKey: s.twelveDataApiKey || localKey, oandaToken: s.oandaToken || localOanda });
+        const s = JSON.parse(v) as Record<string, unknown>;
+        for (const f of localSecrets) if (!s[f]) s[f] = local[f];
+        val = JSON.stringify(s);
       } catch { /* */ }
     }
     localStorage.setItem(k, val);

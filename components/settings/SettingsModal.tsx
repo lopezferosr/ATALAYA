@@ -62,7 +62,7 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
       width="max-w-2xl"
       footer={
         <>
-          <Button variant="ghost" onClick={() => settingsStore.set({ ...DEFAULT_SETTINGS, twelveDataApiKey: s.twelveDataApiKey, oandaToken: s.oandaToken, oandaEnv: s.oandaEnv })}>
+          <Button variant="ghost" onClick={() => settingsStore.set({ ...DEFAULT_SETTINGS, twelveDataApiKey: s.twelveDataApiKey, oandaToken: s.oandaToken, oandaEnv: s.oandaEnv, capitalKey: s.capitalKey, capitalLogin: s.capitalLogin, capitalPassword: s.capitalPassword, capitalEnv: s.capitalEnv })}>
             Restablecer valores
           </Button>
           <Button variant="primary" onClick={onClose}>Listo</Button>
@@ -231,13 +231,13 @@ function DataProvidersTab({ s, set }: { s: ChartSettings; set: (p: Partial<Chart
   const runTest = async () => {
     setTest('Probando…');
     try {
-      const res = await fetch('/api/market?action=price&symbol=XAUUSD&td=XAU%2FUSD&yf=GC%3DF&oa=XAU_USD&sq=XAU%2FUSD&ga=XAU', {
+      const res = await fetch('/api/market?action=price&symbol=XAUUSD&td=XAU%2FUSD&yf=GC%3DF&oa=XAU_USD&cc=GOLD&sq=XAU%2FUSD&ga=XAU', {
         headers: feedHeaders(s),
         cache: 'no-store',
       });
       const j = (await res.json()) as { provider?: string; price?: number; warning?: string; error?: string };
       if (j.error) setTest(`Error: ${friendlyError(j.error, j.error)}`);
-      else setTest(`XAUUSD ${j.price} vía ${j.provider === 'twelvedata' ? 'Twelve Data' : j.provider === 'oanda' ? `OANDA (${s.oandaEnv === 'live' ? 'cuenta real' : 'cuenta demo'})` : j.provider === 'spot' ? 'spot en vivo (Swissquote)' : 'Yahoo Finance'}${j.warning ? ` (aviso: ${j.warning})` : ''}`);
+      else setTest(`XAUUSD ${j.price} vía ${j.provider === 'twelvedata' ? 'Twelve Data' : j.provider === 'oanda' ? `OANDA (${s.oandaEnv === 'live' ? 'cuenta real' : 'cuenta demo'})` : j.provider === 'capital' ? `Capital.com (${s.capitalEnv === 'live' ? 'cuenta real' : 'cuenta demo'})` : j.provider === 'spot' ? 'spot en vivo (Swissquote)' : 'Yahoo Finance'}${j.warning ? ` (aviso: ${j.warning})` : ''}`);
     } catch (e) {
       setTest(`Error: ${friendlyError(e)}`);
     }
@@ -253,7 +253,58 @@ function DataProvidersTab({ s, set }: { s: ChartSettings; set: (p: Partial<Chart
         </p>
       </section>
       <section className="space-y-2 rounded-lg border border-[var(--accent)]/40 p-3">
-        <h3 className="font-semibold">Oro, Forex e índices · OANDA (gratis con cuenta demo) — recomendado</h3>
+        <h3 className="font-semibold">Oro, Forex e índices · Capital.com (gratis con cuenta demo) — recomendado en España</h3>
+        <p className="text-[var(--muted)]">
+          Precio y velas reales de bróker (oro, plata, divisas, NAS100), de M1 a semanal, sin el ajuste de futuros de Yahoo.
+          Gratis: abre una cuenta en capital.com (con la demo basta), activa la verificación en dos pasos y en
+          «Ajustes → Integraciones API» genera una clave con su propia contraseña. Pega aquí la clave, tu email de Capital.com
+          y esa contraseña. Si Capital.com falla, Atalaya usa automáticamente las otras fuentes.
+        </p>
+        <label className="block">
+          <span className="mb-1 block text-[var(--muted)]">Clave de API</span>
+          <input
+            type="password"
+            value={s.capitalKey}
+            onChange={(e) => set({ capitalKey: e.target.value.trim() })}
+            placeholder="Pega aquí la clave"
+            autoComplete="off"
+            className="w-full rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1.5 font-mono"
+          />
+        </label>
+        <label className="block">
+          <span className="mb-1 block text-[var(--muted)]">Email de tu cuenta de Capital.com</span>
+          <input
+            type="email"
+            value={s.capitalLogin}
+            onChange={(e) => set({ capitalLogin: e.target.value.trim() })}
+            placeholder="tu@email.com"
+            autoComplete="off"
+            className="w-full rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1.5"
+          />
+        </label>
+        <label className="block">
+          <span className="mb-1 block text-[var(--muted)]">Contraseña de la clave de API (la que pusiste al crearla)</span>
+          <input
+            type="password"
+            value={s.capitalPassword}
+            onChange={(e) => set({ capitalPassword: e.target.value })}
+            autoComplete="new-password"
+            className="w-full rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1.5 font-mono"
+          />
+          <span className="mt-1 block text-[var(--muted)]">
+            Se guardan solo en este dispositivo (no se suben a la nube ni a las copias) y viajan únicamente a tu servidor de Atalaya.
+            Atalaya solo lee precios: no abre ni cierra operaciones.
+          </span>
+        </label>
+        <Row label="Tipo de cuenta">
+          <select className={selectCls} value={s.capitalEnv} onChange={(e) => set({ capitalEnv: e.target.value === 'live' ? 'live' : 'demo' })}>
+            <option value="demo">Demo</option>
+            <option value="live">Real</option>
+          </select>
+        </Row>
+      </section>
+      <section className="space-y-2 rounded-lg border border-[var(--border)] p-3">
+        <h3 className="font-semibold">Oro, Forex e índices · OANDA (cuenta demo gratis, no disponible en España)</h3>
         <p className="text-[var(--muted)]">
           Precio y velas reales de bróker (XAU/USD spot, divisas, NAS100), de M1 a D1, sin el ajuste de futuros de Yahoo.
           Gratis: abre una cuenta demo en oanda.com y, en tu área de cliente, «Gestionar acceso a la API» → genera un token y pégalo aquí.
