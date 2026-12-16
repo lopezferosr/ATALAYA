@@ -1,7 +1,8 @@
 'use client';
 import type { TimezoneId } from '@/types';
 import type { TfReport } from '@/services/historyReport';
-import { tfLabel } from '@/services/historyReport';
+import { moneyStats, tfLabel } from '@/services/historyReport';
+import type { TfResult } from '@/services/historyReport';
 import { formatDateTime, formatNumber } from '@/utils/format';
 
 const GREEN = 'text-[var(--up)]';
@@ -10,9 +11,12 @@ const sgn = (v: number, d = 0) => `${v >= 0 ? '+' : ''}${formatNumber(v, d)}`;
 const tone = (v: number) => (v > 0 ? GREEN : v < 0 ? RED : '');
 
 /** Tabla de resultados del indicador por temporalidad sobre todo el historial disponible */
-export default function HistoryReportView({ report, running, name, symbol, tz }: {
+export default function HistoryReportView({ report, running, name, symbol, tz, money }: {
   report: TfReport[]; running: boolean; name: string; symbol: string; tz: TimezoneId;
+  /** con capital y % de riesgo: añade la ganancia en dinero (interés compuesto) */
+  money?: { capital: number; riskPct: number };
 }) {
+  const m = (r: TfReport) => (money && 'list' in r ? moneyStats(r as TfResult, money.capital, money.riskPct) : null);
   const ok = report.filter((r) => !r.error && r.trades > 0);
   const total = ok.reduce((a, r) => a + r.pips, 0);
   const best = ok.length ? ok.reduce((a, r) => (r.pips > a.pips ? r : a)) : null;
@@ -39,6 +43,7 @@ export default function HistoryReportView({ report, running, name, symbol, tz }:
               <th className="px-2 py-1.5 text-right">Media</th>
               <th className="px-2 py-1.5 text-right">Factor</th>
               <th className="px-2 py-1.5 text-right">DD máx.</th>
+              {money && <th className="px-2 py-1.5 text-right">Ganancia ({formatNumber(money.riskPct, 1)} %/op)</th>}
             </tr>
           </thead>
           <tbody>
@@ -46,7 +51,7 @@ export default function HistoryReportView({ report, running, name, symbol, tz }:
               <tr key={r.tf} className="border-b border-[var(--border)] last:border-0">
                 <td className="px-2 py-1.5 font-semibold">{tfLabel(r.tf)}</td>
                 {r.error ? (
-                  <td colSpan={7} className="px-2 py-1.5 text-[var(--down)]">{r.error}</td>
+                  <td colSpan={money ? 8 : 7} className="px-2 py-1.5 text-[var(--down)]">{r.error}</td>
                 ) : (
                   <>
                     <td className="px-2 py-1.5 text-[var(--muted)]">
@@ -59,6 +64,11 @@ export default function HistoryReportView({ report, running, name, symbol, tz }:
                     <td className={`px-2 py-1.5 text-right ${tone(r.avgPips)}`}>{r.trades ? sgn(r.avgPips, 1) : '—'}</td>
                     <td className={`px-2 py-1.5 text-right ${r.trades ? (r.profitFactor >= 1 ? GREEN : RED) : ''}`}>{r.trades ? (Number.isFinite(r.profitFactor) ? formatNumber(r.profitFactor, 2) : '∞') : '—'}</td>
                     <td className="px-2 py-1.5 text-right text-[var(--down)]">{r.trades ? `-${formatNumber(r.maxDdPips, 0)}` : '—'}</td>
+                    {money && (() => { const k = m(r); return (
+                      <td className="px-2 py-1.5 text-right">
+                        {k && r.trades ? <><span className={`font-semibold ${tone(k.retPct)}`}>{sgn(k.retPct, 1)} %</span> <span className="text-[10.5px] text-[var(--muted)]">DD -{formatNumber(k.maxDdPct, 1)} %</span></> : '—'}
+                      </td>
+                    ); })()}
                   </>
                 )}
               </tr>
@@ -73,7 +83,12 @@ export default function HistoryReportView({ report, running, name, symbol, tz }:
           <div key={r.tf} className="rounded-lg border border-[var(--border)] p-2.5 text-[13px]">
             <div className="flex items-baseline justify-between">
               <span className="font-semibold">{tfLabel(r.tf)}</span>
-              {!r.error && <span className={`font-semibold tabular-nums ${tone(r.pips)}`}>{r.trades ? `${sgn(r.pips)} pips` : 'sin operaciones'}</span>}
+              {!r.error && (
+                <span className="text-right">
+                  <span className={`font-semibold tabular-nums ${tone(r.pips)}`}>{r.trades ? `${sgn(r.pips)} pips` : 'sin operaciones'}</span>
+                  {(() => { const k = m(r); return k && r.trades ? <span className={`ml-2 text-xs tabular-nums ${tone(k.retPct)}`}>{sgn(k.retPct, 1)} %</span> : null; })()}
+                </span>
+              )}
             </div>
             {r.error ? (
               <div className="text-xs text-[var(--down)]">{r.error}</div>

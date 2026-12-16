@@ -67,7 +67,11 @@ export function createHistoryLoader(sym: SymbolInfo, cfg: FeedConfig, useSynthet
   };
 }
 
+/** Operación resumida: hora de la vela de la señal, dirección, pips netos y riesgo inicial en pips */
+export interface LiteTrade { t: number; d: 1 | -1; pips: number; risk: number }
+
 export interface TfResult extends TfReport {
+  list: LiteTrade[];
   /** primer 70 % del historial y último 30 % (lo más reciente) */
   first: PartStats;
   last: PartStats;
@@ -81,7 +85,7 @@ export async function computeTf(load: HistoryLoader, o: {
   const { code, params, sym, precision, tf, spreadPips } = o;
   const pip = pipSizeFor(sym, precision);
   const zero: PartStats = { trades: 0, pips: 0, winRate: 0 };
-  const empty: TfResult = { tf, bars: 0, from: 0, to: 0, trades: 0, wins: 0, winRate: 0, pips: 0, grossWin: 0, grossLoss: 0, profitFactor: 0, avgPips: 0, maxDdPips: 0, bestPips: 0, worstPips: 0, synthetic: false, first: zero, last: zero, splitTime: 0 };
+  const empty: TfResult = { list: [], tf, bars: 0, from: 0, to: 0, trades: 0, wins: 0, winRate: 0, pips: 0, grossWin: 0, grossLoss: 0, profitFactor: 0, avgPips: 0, maxDdPips: 0, bestPips: 0, worstPips: 0, synthetic: false, first: zero, last: zero, splitTime: 0 };
   try {
     const { candles, synthetic } = await load(tf);
     if (candles.length < 100) throw new Error('El proveedor no da historial suficiente');
@@ -109,6 +113,13 @@ export async function computeTf(load: HistoryLoader, o: {
       return g / pip - spreadPips;
     };
     const splitTime = candles[Math.floor(candles.length * 0.7)].time;
+    const list: LiteTrade[] = closed.map((t) => ({
+      // con entrada en la apertura siguiente, la señal es la vela anterior a la de entrada
+      t: candles[Math.max(0, t.entryIndex - 1)].time,
+      d: t.side === 'long' ? 1 : -1,
+      pips: pipsOf(t),
+      risk: t.stop !== null ? Math.abs(t.entryPrice - t.stop) / pip : 0,
+    }));
     const parts = { first: { trades: 0, pips: 0, wins: 0 }, last: { trades: 0, pips: 0, wins: 0 } };
     let eq = 0, peak = 0, dd = 0, gw = 0, gl = 0, wins = 0, best = -Infinity, worst = Infinity;
     for (const t of closed) {
@@ -126,7 +137,7 @@ export async function computeTf(load: HistoryLoader, o: {
       pips: eq, grossWin: gw, grossLoss: gl, profitFactor: gl < 0 ? gw / Math.abs(gl) : gw > 0 ? Infinity : 0,
       avgPips: closed.length ? eq / closed.length : 0, maxDdPips: dd,
       bestPips: closed.length ? best : 0, worstPips: closed.length ? worst : 0, synthetic,
-      first: ps(parts.first), last: ps(parts.last), splitTime,
+      first: ps(parts.first), last: ps(parts.last), splitTime, list,
     };
   } catch (e) {
     return { ...empty, error: friendlyError(e, 'No se pudo calcular') };
@@ -157,4 +168,35 @@ export async function runHistoryReport(opts: {
     opts.onProgress?.(out.length, tfs.length, [...out]);
   }
   return out;
+}
+
+/** Resultado en dinero arriesgando un % fijo del saldo en cada operación (interés compuesto) */
+export interface MoneyStats { final: number; retPct: number; maxDdPct: number; rTotal: number; rFirst: number; rLast: number }
+
+export function moneyStats(r: TfResult, capital: number, riskPct: number): MoneyStats {
+  const risks = r.list.filter((t) => t.risk > 0).map((t) => t.risk);
+  const avgRisk = risks.length ? risks.reduce((a, b) => a + b, 0) / risks.length : 0;
+  let eq = capital, peak = capital, dd = 0, rT = 0, rF = 0, rL = 0;
+  for (const t of r.list) {
+    const risk = t.risk > 0 ? t.risk : avgRisk;
+    const R = risk > 0 ? Math.max(-3, t.pips / risk) : 0; // un hueco enorme no puede perder más de 3 veces lo arriesgado
+    rT += R; if (t.t < r.splitTime) rF += R; else rL += R;
+    eq = Math.max(0, eq * (1 + (riskPct / 100) * R));
+    peak = Math.max(peak, eq); dd = Math.max(dd, peak > 0 ? (peak - eq) / peak : 0);
+  }
+  return { final: eq, retPct: capital > 0 ? (eq / capital - 1) * 100 : 0, maxDdPct: dd * 100, rTotal: rT, rFirst: rF, rLast: rL };
+}
+
+/** Resumen por grupo (hora UTC, día de la semana, dirección) de las operaciones de una parte del historial */
+export interface Bucket { key: number; trades: number; wins: number; pips: number; r: number }
+export function breakdown(list: LiteTrade[], by: 'hour' | 'day' | 'dir'): Bucket[] {
+  const m = new Map<number, Bucket>();
+  for (const t of list) {
+    const dt = new Date(t.t * 1000);
+    const key = by === 'hour' ? dt.getUTCHours() : by === 'day' ? dt.getUTCDay() : t.d;
+    const b = m.get(key) ?? { key, trades: 0, wins: 0, pips: 0, r: 0 };
+    b.trades++; if (t.pips > 0) b.wins++; b.pips += t.pips; b.r += t.risk > 0 ? Math.max(-3, t.pips / t.risk) : 0;
+    m.set(key, b);
+  }
+  return [...m.values()].sort((a, b) => a.key - b.key);
 }

@@ -117,6 +117,20 @@ const alSweep   = input('Liquidity Sweep', true, { group: G_AL });
 const alTrade   = input('SL / TP1 / TP2 / TP3 alcanzados', true, { group: G_AL });
 const alTrend   = input('Cambio de tendencia', true, { group: G_AL });
 
+// Filtros extra (apartado Resultados → Mejorar). Desactivados por defecto: el indicador funciona igual que el original.
+const G_XF = 'Filtros extra (apartado Resultados)';
+const xfDir   = input('Dirección de las operaciones', 'Ambas', { options: ['Ambas', 'Solo compras', 'Solo ventas'], group: G_XF });
+const xfHours = input('Horas sin operar (UTC, p. ej. 13,14,20)', '', { group: G_XF, tooltip: 'Hora de apertura de la vela de la señal, en UTC (Madrid = UTC+1 en invierno, UTC+2 en verano).' });
+const xfDays  = input('Días sin operar (lu,ma,mi,ju,vi)', '', { group: G_XF });
+const xfH = new Set(String(xfHours).split(/[\s,;]+/).filter((x) => x !== '').map(Number).filter((h) => Number.isInteger(h) && h >= 0 && h < 24));
+const xfD = new Set(String(xfDays).toLowerCase().split(/[\s,;]+/).map((d) => ['do', 'lu', 'ma', 'mi', 'ju', 'vi', 'sa'].indexOf(d.slice(0, 2))).filter((d) => d >= 0));
+const xfOk = (k, d) => {
+  if ((xfDir === 'Solo compras' && d === -1) || (xfDir === 'Solo ventas' && d === 1)) return false;
+  if (xfH.size === 0 && xfD.size === 0) return true;
+  const dt = new Date(time[k] * 1000);
+  return !xfH.has(dt.getUTCHours()) && !xfD.has(dt.getUTCDay());
+};
+
 // ───────────────────────── MOTOR GENERAL ─────────────────────────
 const n = bar_count;
 const NONE = 9999;
@@ -717,6 +731,8 @@ for (let i = 0; i < n; i++) {
   let sigS = baseOk && evS.ok && evS.score >= minScore && !repS;
   if (sigL && sigS) { const l = evL.score > evS.score, s = evS.score > evL.score; sigL = l; sigS = s; }
   // Velas ya vistas y cerradas: manda lo guardado (ni señales nuevas ni niveles distintos)
+  if (sigL && !xfOk(i, 1)) sigL = false;
+  if (sigS && !xfOk(i, -1)) sigS = false;
   const frozenBar = isFrozen(time[i]);
   const fz = frozenBar ? frozenSig.get(time[i]) : undefined;
   if (frozenBar) { sigL = !!fz && fz.d === 1; sigS = !!fz && fz.d === -1; }

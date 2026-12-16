@@ -106,6 +106,20 @@ const G_ALR = 'Avisos (alerta: cualquier llamada a alert())';
 const alertExits  = input('Avisar también de TP1, TP2, SL y Break Even', true, { group: G_ALR });
 const preAlert    = input('Preaviso mientras se forma una señal (NO es para entrar)', true, { group: G_ALR });
 
+// Filtros extra (apartado Resultados → Mejorar). Desactivados por defecto: el indicador funciona igual que el original.
+const G_XF = 'Filtros extra (apartado Resultados)';
+const xfDir   = input('Dirección de las operaciones', 'Ambas', { options: ['Ambas', 'Solo compras', 'Solo ventas'], group: G_XF });
+const xfHours = input('Horas sin operar (UTC, p. ej. 13,14,20)', '', { group: G_XF, tooltip: 'Hora de apertura de la vela de la señal, en UTC (Madrid = UTC+1 en invierno, UTC+2 en verano).' });
+const xfDays  = input('Días sin operar (lu,ma,mi,ju,vi)', '', { group: G_XF });
+const xfH = new Set(String(xfHours).split(/[\s,;]+/).filter((x) => x !== '').map(Number).filter((h) => Number.isInteger(h) && h >= 0 && h < 24));
+const xfD = new Set(String(xfDays).toLowerCase().split(/[\s,;]+/).map((d) => ['do', 'lu', 'ma', 'mi', 'ju', 'vi', 'sa'].indexOf(d.slice(0, 2))).filter((d) => d >= 0));
+const xfOk = (k, d) => {
+  if ((xfDir === 'Solo compras' && d === -1) || (xfDir === 'Solo ventas' && d === 1)) return false;
+  if (xfH.size === 0 && xfD.size === 0) return true;
+  const dt = new Date(time[k] * 1000);
+  return !xfH.has(dt.getUTCHours()) && !xfD.has(dt.getUTCDay());
+};
+
 // ───────────────────────── 2. CÁLCULOS BASE ─────────────────────────
 const n = bar_count;
 const NA = () => new Array(n).fill(null);
@@ -443,6 +457,8 @@ for (let i = 0; i < n; i++) {
   const canTrade = !inTrade;
   let buySignal  = buySetup && canTrade && !addBuy;
   let sellSignal = sellSetup && canTrade && !addSell;
+  if (buySignal && !xfOk(i, 1)) buySignal = false;
+  if (sellSignal && !xfOk(i, -1)) sellSignal = false;
   // Velas ya vistas y cerradas: manda lo guardado
   const fz = isFrozen(time[i]) ? frozenSig.get(time[i]) : undefined;
   if (isFrozen(time[i])) { buySignal = !!fz && fz.d === 1; sellSignal = !!fz && fz.d === -1; }
