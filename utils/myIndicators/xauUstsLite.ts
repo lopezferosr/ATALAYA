@@ -608,25 +608,39 @@ for (let i = 0; i < n; i++) {
 
   // Avanza una operación una vela. 1/3 en TP1, 1/3 en TP2, 1/3 en TP3; tras TP1 el SL pasa a
   // breakeven (opcional). Si en la misma vela se tocan SL y TP se asume primero el SL.
+  // Las operaciones del sistema guardan en la memoria su entrada real y cada TP/SL alcanzado (rec.f, rec.x):
+  // en las velas ya vistas se repite lo guardado aunque el proveedor mande precios algo distintos al recargar.
   const stepT = (tr) => {
     let h1 = false, h2 = false, h3 = false, hs = false, exitPx = null;
     if (tr.open && i > tr.startBar) {
-      if (tr.pend) { tr.fill = o; tr.pend = false; }
+      if (tr.pend) {
+        tr.fill = tr.rec && tr.rec.f !== undefined ? tr.rec.f : o; tr.pend = false;
+        if (tr.rec && tr.rec.f === undefined && confirmed && !isFrozen(time[i])) tr.rec.f = tr.fill;
+      }
       const ef = tr.fill; // precio real de entrada (la entrada dibujada no cambia)
       const isL = tr.dir === 1;
-      if (isL ? lo <= tr.stop : hi >= tr.stop) {
+      const fx = tr.fx && isFrozen(time[i]) ? tr.fx : null;
+      if (fx) {
+        const e = fx.get(time[i]);
+        if (e) { h1 = !!(e[0] & 1); h2 = !!(e[0] & 2); h3 = !!(e[0] & 4); hs = !!(e[0] & 8); exitPx = e[1]; }
+      } else if (isL ? lo <= tr.stop : hi >= tr.stop) {
         hs = true;
         exitPx = isL ? Math.min(o, tr.stop) : Math.max(o, tr.stop);
       } else {
-        if (!tr.hit1 && (isL ? hi >= tr.tp1 : lo <= tr.tp1)) { tr.hit1 = true; h1 = true; tr.r += (tr.tp1 - ef) * tr.dir / tr.risk / 3; }
-        if (!tr.hit2 && (isL ? hi >= tr.tp2 : lo <= tr.tp2)) { tr.hit2 = true; h2 = true; tr.r += (tr.tp2 - ef) * tr.dir / tr.risk / 3; }
-        if (!tr.hit3 && (isL ? hi >= tr.tp3 : lo <= tr.tp3)) { tr.hit3 = true; h3 = true; tr.r += (tr.tp3 - ef) * tr.dir / tr.risk / 3; tr.open = false; }
-        if (h1 && moveBE && tr.open) {
-          tr.stop = ef;
-          // Peor escenario: si en la MISMA vela del TP1 volvió a la entrada, el resto sale en BE
-          if (isL ? lo <= ef : hi >= ef) { hs = true; exitPx = ef; }
-        }
+        h1 = !tr.hit1 && (isL ? hi >= tr.tp1 : lo <= tr.tp1);
+        h2 = !tr.hit2 && (isL ? hi >= tr.tp2 : lo <= tr.tp2);
+        h3 = !tr.hit3 && (isL ? hi >= tr.tp3 : lo <= tr.tp3);
+        // Peor escenario: si en la MISMA vela del TP1 volvió a la entrada, el resto sale en BE
+        if (h1 && moveBE && !h3 && (isL ? lo <= ef : hi >= ef)) { hs = true; exitPx = ef; }
       }
+      if (!fx && tr.rec && Array.isArray(tr.rec.x) && confirmed && (h1 || h2 || h3 || hs)) {
+        tr.rec.x = tr.rec.x.filter((e) => e[0] !== time[i]);
+        tr.rec.x.push([time[i], (h1 ? 1 : 0) | (h2 ? 2 : 0) | (h3 ? 4 : 0) | (hs ? 8 : 0), exitPx]);
+      }
+      if (h1) { tr.hit1 = true; tr.r += (tr.tp1 - ef) * tr.dir / tr.risk / 3; }
+      if (h2) { tr.hit2 = true; tr.r += (tr.tp2 - ef) * tr.dir / tr.risk / 3; }
+      if (h3) { tr.hit3 = true; tr.r += (tr.tp3 - ef) * tr.dir / tr.risk / 3; tr.open = false; }
+      if (h1 && moveBE && tr.open) tr.stop = ef;
       if (hs) {
         const nh = (tr.hit1 ? 1 : 0) + (tr.hit2 ? 1 : 0);
         tr.r += (3 - nh) / 3 * (exitPx - ef) * tr.dir / tr.risk;
@@ -748,9 +762,11 @@ for (let i = 0; i < n; i++) {
     const sc = fz ? fz.sc : d === 1 ? evL.score : evS.score;
     act = newTradeObj(d, d === 1 ? slL : slS, d === 1 ? riskL : riskS, d === 1 ? evL.best : evS.best, d === 1 ? tBuyId : tSellId, sc);
     if (fz) {
-      Object.assign(act, { entry: fz.e, fill: fz.e, sl: fz.sl, stop: fz.sl, risk: fz.risk, tp1: fz.tp1, tp2: fz.tp2, tp3: fz.tp3, engine: fz.eng, zoneId: fz.zid });
+      Object.assign(act, { entry: fz.e, fill: fz.e, sl: fz.sl, stop: fz.sl, risk: fz.risk, tp1: fz.tp1, tp2: fz.tp2, tp3: fz.tp3, engine: fz.eng, zoneId: fz.zid, rec: fz });
+      if (Array.isArray(fz.x)) act.fx = new Map(fz.x.map((e) => [e[0], [e[1], e[2]]]));
     } else if (mem && confirmed) {
-      mem.sig.push({ t: time[i], c, d, e: act.entry, sl: act.sl, risk: act.risk, tp1: act.tp1, tp2: act.tp2, tp3: act.tp3, sc, eng: act.engine, zid: act.zoneId });
+      act.rec = { t: time[i], c, d, e: act.entry, sl: act.sl, risk: act.risk, tp1: act.tp1, tp2: act.tp2, tp3: act.tp3, sc, eng: act.engine, zid: act.zoneId, x: [] };
+      mem.sig.push(act.rec);
     }
     lastSigDir = d; lastSigZone = act.zoneId; lastSigBar = i; lastSigTime = time[i]; nSignals++;
     actOpen = true;

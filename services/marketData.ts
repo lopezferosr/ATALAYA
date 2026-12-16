@@ -496,6 +496,29 @@ class PricePoller {
 
 const pollers = new Map<string, PricePoller>();
 
+/**
+ * Sin API key, el historial del oro/plata son futuros de Yahoo + la base spot − futuro de ese momento.
+ * Esa base baila unos dólares entre cargas, así que cada recarga movía todas las velas (y con ellas
+ * los TP/SL que tocaban las operaciones de los indicadores). Se fija la base por símbolo y solo se
+ * actualiza si se aleja más de un 0,1 % (p. ej. al cambiar de contrato de futuros).
+ */
+const BASIS_KEY = 'atalaya:spotBasis';
+function pinBasis(symbol: string, candles: Candle[], basis: number): Candle[] {
+  if (typeof localStorage === 'undefined' || !candles.length) return candles;
+  let pins: Record<string, number> = {};
+  try { pins = JSON.parse(localStorage.getItem(BASIS_KEY) ?? '{}') ?? {}; } catch { /* nada guardado */ }
+  const last = candles[candles.length - 1].close;
+  const pin = pins[symbol];
+  if (typeof pin !== 'number' || !Number.isFinite(pin) || Math.abs(pin - basis) > Math.abs(last) * 0.001) {
+    pins[symbol] = basis;
+    try { localStorage.setItem(BASIS_KEY, JSON.stringify(pins)); } catch { /* almacenamiento lleno */ }
+    return candles;
+  }
+  const d = pin - basis;
+  if (d === 0) return candles;
+  return candles.map((c) => ({ ...c, open: c.open + d, high: c.high + d, low: c.low + d, close: c.close + d }));
+}
+
 class MarketProxyAdapter implements MarketDataAdapter {
   readonly id = 'market' as const;
   readonly label = 'Twelve Data / Yahoo';
@@ -517,9 +540,10 @@ class MarketProxyAdapter implements MarketDataAdapter {
       signal,
       cache: 'no-store',
     });
-    const json = (await res.json()) as { provider?: 'twelvedata' | 'yahoo' | 'spot'; candles?: Candle[]; warning?: string; error?: string };
+    const json = (await res.json()) as { provider?: 'twelvedata' | 'yahoo' | 'spot'; candles?: Candle[]; warning?: string; error?: string; basis?: number };
     if (!res.ok || json.error || !json.candles?.length) throw new Error(json.error ?? `/api/market respondió ${res.status}`);
-    return { candles: json.candles, feed: json.provider ?? 'yahoo', warning: json.warning };
+    const candles = json.provider === 'spot' && typeof json.basis === 'number' ? pinBasis(sym.symbol, json.candles, json.basis) : json.candles;
+    return { candles, feed: json.provider ?? 'yahoo', warning: json.warning };
   }
 
   private subscribePrice(sym: SymbolInfo, preferYahoo: boolean, intervalMs: number, fn: PriceListener) {

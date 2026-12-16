@@ -207,6 +207,8 @@ const zTop = [], zBot = [], zDir = [], zBox = [];
 const obTop = [], obBot = [], obDir = [], obTime = [];
 let inTrade = false, tDir = 0, tBar = 0, tTime = 0, tEntry = null, tSL = null, tTP1 = null, tTP2 = null;
 let tBE = false, tBeEarly = false, tTrail = null, tSlDist = null, tAdds = 0, tPend = false, tTp2Seen = false;
+// registro guardado de la operación en curso (entrada real y TP/SL alcanzados) y sus eventos por vela
+let tRec = null, tFx = null;
 let lnE = null, lnS = null, lnT1 = null, lnT2 = null, bxS = null, bxT = null;
 const tradePips = [], tradeWin = [], tradeTime = [];
 const trailPlot = NA(), bgCol = NA(), buyArr = new Array(n).fill(false), sellArr = new Array(n).fill(false);
@@ -352,9 +354,22 @@ for (let i = 0; i < n; i++) {
   let aNow = '', aOut = '';
 
   if (inTrade && i > tBar) {
-    if (tPend) { tEntry = o; tPend = false; }
+    if (tPend) {
+      tEntry = tRec && tRec.f !== undefined ? tRec.f : o; tPend = false;
+      if (tRec && tRec.f === undefined && confirmed && !isFrozen(time[i])) tRec.f = tEntry;
+    }
     const stopLvl = tBE ? (useTrail ? tTrail : tEntry) : tBeEarly ? tEntry : tSL;
-    if (tDir === 1) {
+    // Velas ya vistas: se repite lo que pasó (aunque al recargar el proveedor mande precios algo distintos)
+    const fxm = tFx && isFrozen(time[i]) ? tFx : null;
+    if (fxm) {
+      const e = fxm.get(time[i]);
+      if (e) {
+        if (e[0] & 1) { tBE = true; tp1Hit = true; beLvl = tTP1; beDir = tDir; tTrail = tEntry; }
+        if (e[0] & 2) { tBeEarly = true; beEarlyHit = true; }
+        if (e[0] & 4) { tp2Hit = true; if (useTrail) tTp2Seen = true; }
+        if (e[0] & 8) { inTrade = false; exitPx = e[1]; exitKind = e[2]; }
+      }
+    } else if (tDir === 1) {
       if (lo <= stopLvl) {
         inTrade = false;
         exitPx = Math.min(o, stopLvl);   // si la vela abre ya por debajo del stop (hueco), sale a la apertura
@@ -396,6 +411,11 @@ for (let i = 0; i < n; i++) {
           else { inTrade = false; exitPx = tTP2; exitKind = 3; }
         }
       }
+    }
+    const bits = (tp1Hit ? 1 : 0) | (beEarlyHit ? 2 : 0) | (tp2Hit ? 4 : 0) | (!inTrade ? 8 : 0);
+    if (!fxm && tRec && Array.isArray(tRec.x) && confirmed && bits) {
+      tRec.x = tRec.x.filter((e) => e[0] !== time[i]);
+      tRec.x.push([time[i], bits, exitPx, exitKind]);
     }
   }
 
@@ -500,9 +520,12 @@ for (let i = 0; i < n; i++) {
     }
     if (fz) {
       ({ e: entry, sd: slDist, d1: tp1Dist, d2: tp2Dist, sl: slLvl, tp1: tp1Lvl, tp2: tp2Lvl, st: strongNow, h4: tp2AtH4 } = fz);
+      tRec = fz; tFx = Array.isArray(fz.x) ? new Map(fz.x.map((e) => [e[0], [e[1], e[2], e[3]]])) : null;
     } else if (mem && confirmed) {
-      mem.sig.push({ t: time[i], c, d: dir, e: entry, sd: slDist, d1: tp1Dist, d2: tp2Dist, sl: slLvl, tp1: tp1Lvl, tp2: tp2Lvl, st: strongNow, h4: tp2AtH4 });
-    }
+      tRec = { t: time[i], c, d: dir, e: entry, sd: slDist, d1: tp1Dist, d2: tp2Dist, sl: slLvl, tp1: tp1Lvl, tp2: tp2Lvl, st: strongNow, h4: tp2AtH4, x: [] };
+      tFx = null;
+      mem.sig.push(tRec);
+    } else { tRec = null; tFx = null; }
     inTrade = true; tDir = dir; tBar = i; tTime = time[i]; tEntry = entry; tSL = slLvl; tTP1 = tp1Lvl; tTP2 = tp2Lvl;
     tBE = false; tBeEarly = false; tTrail = null; tSlDist = slDist; tAdds = 0; tTp2Seen = false; tPend = entryNext;
     strategy.entry(i, dir === 1 ? 'long' : 'short', { sl: slLvl, tp: tp2Lvl, nextOpen: entryNext, comment: dir === 1 ? 'Compra' : 'Venta' });

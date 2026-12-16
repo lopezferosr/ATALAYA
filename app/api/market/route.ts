@@ -43,7 +43,7 @@ export async function GET(req: NextRequest) {
     if (sq) {
       try {
         const r = await spotHistory(yf, sq, ga, tf, limit, deep);
-        return { provider: 'spot', symbol, candles: r.candles, source: r.source };
+        return { provider: 'spot', symbol, candles: r.candles, source: r.source, basis: r.basis };
       } catch {
         /* sin spot: seguimos con Yahoo */
       }
