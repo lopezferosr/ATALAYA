@@ -15,7 +15,7 @@ import Modal from '@/components/ui/Modal';
 import Button from '@/components/ui/Button';
 import EquityChart from './EquityChart';
 import HistoryReportView from './HistoryReportView';
-import { runHistoryReport } from '@/services/historyReport';
+import { REPORT_TFS, runHistoryReport } from '@/services/historyReport';
 import type { TfReport } from '@/services/historyReport';
 
 const field = 'w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 py-1.5 text-xs outline-none focus:border-[var(--accent)] compact:py-2 compact:text-[13px]';
@@ -124,7 +124,7 @@ export default function BacktestModal({ onClose }: { onClose: () => void }) {
     setNote(null);
     setResult(null);
     setReport([]);
-    setReportProg({ done: 0, total: 6 });
+    setReportProg({ done: 0, total: REPORT_TFS.length });
     if (matches(COMPACT_QUERY)) setShowSettings(false);
     try {
       const r = await runHistoryReport({

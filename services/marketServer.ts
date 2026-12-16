@@ -148,7 +148,10 @@ interface YahooChart {
 }
 
 async function yfFetch(symbol: string, interval: string, range: string): Promise<NonNullable<YahooChart['chart']['result']>[number]> {
-  const res = await fetch(`${YF}/${encodeURIComponent(symbol)}?interval=${interval}&range=${range}&includePrePost=false`, {
+  // range = «p<inicio>-<fin>» (segundos): ventana concreta con period1/period2
+  const win = /^p(\d+)-(\d+)$/.exec(range);
+  const q = win ? `period1=${win[1]}&period2=${win[2]}` : `range=${range}`;
+  const res = await fetch(`${YF}/${encodeURIComponent(symbol)}?interval=${interval}&${q}&includePrePost=false`, {
     cache: 'no-store',
     headers: { 'User-Agent': 'Mozilla/5.0 (compatible; Atalaya/1.0)', Accept: 'application/json' },
   });
@@ -163,14 +166,27 @@ export async function yfHistory(yfSymbol: string, tf: Timeframe, limit: number, 
   const [interval, normalRange, nativeTf] = yfPlan(tf);
   const range = deep ? YF_MAX_RANGE[interval] ?? normalRange : normalRange;
   return cached(`yf:h:${yfSymbol}:${tf}:${range}`, 30_000, async () => {
-    const r = await yfFetch(yfSymbol, interval, range);
-    const q = r.indicators.quote[0];
-    const ts = r.timestamp ?? [];
-    const raw: Candle[] = [];
-    for (let i = 0; i < ts.length; i++) {
-      const o = q.open[i], h = q.high[i], l = q.low[i], c = q.close[i];
-      if (o == null || h == null || l == null || c == null) continue;
-      raw.push({ time: ts[i], open: o, high: h, low: l, close: c, volume: q.volume?.[i] ?? 0 });
+    const toRaw = (r: Awaited<ReturnType<typeof yfFetch>>) => {
+      const q = r.indicators.quote[0];
+      const ts = r.timestamp ?? [];
+      const out: Candle[] = [];
+      for (let i = 0; i < ts.length; i++) {
+        const o = q.open[i], h = q.high[i], l = q.low[i], c = q.close[i];
+        if (o == null || h == null || l == null || c == null) continue;
+        out.push({ time: ts[i], open: o, high: h, low: l, close: c, volume: q.volume?.[i] ?? 0 });
+      }
+      return out;
+    };
+    let raw: Candle[];
+    if (deep && interval === '1m') {
+      // Yahoo da velas de 1 minuto de los últimos 30 días, pero como mucho 7 días por petición
+      const now = Math.floor(Date.now() / 1000), D = 86_400;
+      const wins = [0, 1, 2, 3].map((k) => [now - (k + 1) * 7 * D, now - k * 7 * D] as const);
+      const parts = await Promise.all(wins.map(([a, b], k) => yfFetch(yfSymbol, interval, `p${a}-${b}`).then(toRaw).catch((e) => { if (k === 0) throw e; return [] as Candle[]; })));
+      const seen = new Set<number>();
+      raw = parts.reverse().flat().filter((c) => !seen.has(c.time) && (seen.add(c.time), true)).sort((a, b) => a.time - b.time);
+    } else {
+      raw = toRaw(await yfFetch(yfSymbol, interval, range));
     }
     if (raw.length === 0) throw new Error('Yahoo Finance: sin velas');
     // Velas D/W de Yahoo empiezan a las 22-23h UTC del día anterior: desplazamos 6h antes de alinear
