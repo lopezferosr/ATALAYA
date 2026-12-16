@@ -1,6 +1,7 @@
 import type { UserScript } from '@/types';
 import { XAU_EMA_RSI_ADX } from './myIndicators/xauEmaRsiAdx';
 import { XAU_USTS_LITE } from './myIndicators/xauUstsLite';
+import { XAU_MEAN_REVERSION, XAU_SESSION_BREAKOUT, XAU_TREND_PULLBACK } from './myIndicators/strategies';
 
 /**
  * Indicadores integrados de un clic. Son scripts normales de Atalaya (mismo motor,
@@ -200,6 +201,10 @@ export const BUILTIN_SCRIPTS: UserScript[] = [
   // Indicadores propios de Rubén, portados de TradingView (Pine Script v6)
   b('xau-ema-rsi-adx', 'XAUUSD EMA RSI ADX', 'Mis indicadores', 'Pullback a la EMA 20 con RSI, ADX, gestión ATR, panel y avisos', XAU_EMA_RSI_ADX),
   b('xau-usts-lite', 'XAUUSD Smart Trading System PRO LITE', 'Mis indicadores', 'Confluencias SMC/ICT, 8 estrategias, zonas, SL/TP, dashboard y avisos', XAU_USTS_LITE),
+  // Estrategias para el apartado Resultados (SL/TP, variantes optimizables)
+  b('xau-london-breakout', 'XAUUSD Ruptura de Londres', 'Mis indicadores', 'Rango de Asia y ruptura en la apertura de Londres, con SL/TP y panel', XAU_SESSION_BREAKOUT),
+  b('xau-trend-pullback', 'XAUUSD Pullback de tendencia', 'Mis indicadores', 'EMA 50/200 a favor, retroceso a la EMA 21 y giro del RSI, con SL/TP y panel', XAU_TREND_PULLBACK),
+  b('xau-mean-reversion', 'XAUUSD Reversión a la media', 'Mis indicadores', 'Vuelta dentro de Bollinger en mercado lateral hacia la banda media, con SL/TP', XAU_MEAN_REVERSION),
   b('sma', 'Media móvil simple (SMA)', 'Tendencia', 'Promedio de los últimos N cierres', SMA),
   b('ema', 'Media móvil exponencial (EMA)', 'Tendencia', 'Media que pondera más las velas recientes', EMA),
   b('vwap', 'VWAP', 'Tendencia', 'Precio medio ponderado por volumen de la sesión, con bandas', VWAP),
