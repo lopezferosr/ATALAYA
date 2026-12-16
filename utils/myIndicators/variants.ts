@@ -57,9 +57,58 @@ const EMA: Variant[] = [
   { id: 'sess', name: 'Solo Londres + Nueva York', desc: 'De 08:00 a 17:00 UTC', params: { 'Operar solo Londres + Nueva York (08:00-17:00 UTC)': true } },
 ];
 
+/** Variantes del motor común de las estrategias nuevas (strategies.ts) */
+const ENGINE_V: Variant[] = [
+  { id: 'rr15', name: 'Objetivo 1,5R', desc: 'TP más cerca: más aciertos, menos ganancia por operación', params: { 'Objetivo (R = veces el riesgo)': 1.5 } },
+  { id: 'rr3', name: 'Objetivo 3R', desc: 'TP más lejos: menos aciertos, más ganancia por operación', params: { 'Objetivo (R = veces el riesgo)': 3 } },
+  { id: 'be1', name: 'Break Even a 1R', desc: 'El SL pasa a la entrada al ir ganando 1 vez el riesgo', params: { 'Break Even al ir ganando (R, 0 = no)': 1 } },
+  { id: 'htf-h1', name: 'Tendencia de H1 a favor', desc: 'Solo a favor de la EMA 200 de H1', params: { 'Tendencia del marco mayor a favor (EMA 200)': 'H1' } },
+  { id: 'htf-h4', name: 'Tendencia de H4 a favor', desc: 'Solo a favor de la EMA 200 de H4', params: { 'Tendencia del marco mayor a favor (EMA 200)': 'H4' } },
+  { id: 'sess', name: 'Solo Londres + Nueva York', desc: 'Señales de 07:00 a 17:00 UTC', params: { 'Solo Londres + Nueva York (07:00-17:00 UTC)': true } },
+  { id: 'news', name: 'Evitar datos de EE. UU.', desc: 'Sin señales de 12:00 a 14:59 UTC', params: { 'Evitar 12:00-14:59 UTC (datos de EE. UU.)': true } },
+  { id: 'slmax2', name: 'SL máximo 2×ATR', desc: 'Descarta operaciones con el SL muy lejos', params: { 'SL máximo (×ATR, 0 = sin tope)': 2 } },
+  { id: 'slmin1', name: 'SL mínimo 1×ATR', desc: 'Descarta operaciones con el SL muy pegado', params: { 'SL mínimo (×ATR)': 1 } },
+];
+const BREAKOUT: Variant[] = [
+  { id: 'sl-opp', name: 'SL al otro lado del rango', desc: 'Más margen que el SL en la mitad del rango', params: { 'SL en': 'Lado contrario del rango' } },
+  { id: 'last10', name: 'Entrar solo hasta las 10:00 UTC', desc: 'Solo rupturas tempranas (por defecto hasta las 12:00)', params: { 'Última hora para entrar (UTC)': 10 } },
+  { id: 'last15', name: 'Entrar hasta las 15:00 UTC', desc: 'También rupturas en la apertura de Nueva York', params: { 'Última hora para entrar (UTC)': 15 } },
+  { id: 'rmin100', name: 'Rango mínimo 100 pips', desc: 'Descarta días con Asia demasiado estrecha', params: { 'Rango mínimo (pips)': 100 } },
+  { id: 'rmax200', name: 'Rango máximo 200 pips', desc: 'Descarta días con Asia demasiado ancha', params: { 'Rango máximo (pips)': 200 } },
+  { id: 'buf25', name: 'Ruptura más clara', desc: 'Margen de ruptura 0,25×ATR (por defecto 0,1)', params: { 'Margen de la ruptura (×ATR)': 0.25 } },
+  { id: 'noexit', name: 'Sin cierre a las 20:00 UTC', desc: 'La operación sigue hasta SL o TP', params: { 'Cerrar la operación a esta hora UTC (-1 = no)': -1 } },
+  { id: 'exit16', name: 'Cerrar a las 16:00 UTC', desc: 'Cierra antes de la tarde americana', params: { 'Cerrar la operación a esta hora UTC (-1 = no)': 16 } },
+  ...ENGINE_V.filter((v) => v.id !== 'sess'),
+];
+const PULLBACK: Variant[] = [
+  { id: 'adx25', name: 'ADX mínimo 25', desc: 'Solo con tendencia clara (por defecto 18)', params: { 'ADX mínimo (0 = sin filtro)': 25 } },
+  { id: 'adx0', name: 'Sin filtro de ADX', desc: 'Más señales', params: { 'ADX mínimo (0 = sin filtro)': 0 } },
+  { id: 'rsi40', name: 'RSI más enfriado (40)', desc: 'Retrocesos más profundos', params: { 'RSI enfriado (compra < nivel; venta > 100 - nivel)': 40 } },
+  { id: 'rsi50', name: 'RSI enfriado 50', desc: 'Retrocesos más suaves, más señales', params: { 'RSI enfriado (compra < nivel; venta > 100 - nivel)': 50 } },
+  { id: 'look10', name: 'Buscar el retroceso en 10 velas', desc: 'Por defecto 5', params: { 'Velas para buscar el retroceso': 10 } },
+  { id: 'swing10', name: 'SL bajo el mínimo de 10 velas', desc: 'SL más protegido (por defecto 5)', params: { 'Velas para el mínimo/máximo del SL': 10 } },
+  { id: 'slbuf5', name: 'Margen del SL 0,5×ATR', desc: 'Por defecto 0,3', params: { 'Margen del SL (×ATR)': 0.5 } },
+  { id: 'ema50', name: 'Retroceso a la EMA 50', desc: 'Retroceso más profundo que a la EMA 21', params: { 'EMA del retroceso': 50 } },
+  ...ENGINE_V,
+];
+const REVERSION: Variant[] = [
+  { id: 'tgt-r', name: 'Objetivo por múltiplo del riesgo', desc: 'TP a 1,5R en vez de la banda media', params: { Objetivo: 'Múltiplo del riesgo' } },
+  { id: 'adx20', name: 'ADX máximo 20', desc: 'Solo en mercado muy lateral', params: { 'ADX máximo (mercado lateral)': 20 } },
+  { id: 'adx35', name: 'ADX máximo 35', desc: 'Más señales', params: { 'ADX máximo (mercado lateral)': 35 } },
+  { id: 'bb25', name: 'Bandas a 2,5 desviaciones', desc: 'Extremos más claros', params: { 'Bollinger: desviaciones': 2.5 } },
+  { id: 'rsi25', name: 'RSI 25 / 75', desc: 'Sobreventa y sobrecompra más fuertes', params: { 'RSI sobrevendido (venta: 100 - nivel)': 25 } },
+  { id: 'rsi35', name: 'RSI 35 / 65', desc: 'Más señales', params: { 'RSI sobrevendido (venta: 100 - nivel)': 35 } },
+  { id: 'slbuf5', name: 'Margen del SL 0,5×ATR', desc: 'Por defecto 0,3', params: { 'Margen del SL (×ATR)': 0.5 } },
+  { id: 'minrr12', name: 'Beneficio mínimo 1,2R', desc: 'Solo si la banda media queda lejos', params: { 'Beneficio mínimo hasta la banda media (R)': 1.2 } },
+  ...ENGINE_V.filter((v) => !v.id.startsWith('rr')),
+];
+
 const BY_SCRIPT: Record<string, Variant[]> = {
   'ind-xau-usts-lite': USTS,
   'ind-xau-ema-rsi-adx': EMA,
+  'ind-xau-london-breakout': BREAKOUT,
+  'ind-xau-trend-pullback': PULLBACK,
+  'ind-xau-mean-reversion': REVERSION,
 };
 
 /** Variantes conocidas para un script (por id del integrado o, si es una copia, por su nombre) */
@@ -67,6 +116,9 @@ export function variantsFor(scriptId: string, name: string): Variant[] {
   if (BY_SCRIPT[scriptId]) return BY_SCRIPT[scriptId];
   if (/smart trading/i.test(name)) return USTS;
   if (/ema rsi adx/i.test(name)) return EMA;
+  if (/ruptura de londres/i.test(name)) return BREAKOUT;
+  if (/pullback de tendencia/i.test(name)) return PULLBACK;
+  if (/reversi[oó]n a la media/i.test(name)) return REVERSION;
   return [];
 }
 
@@ -91,7 +143,7 @@ export function combine(list: Variant[]): Variant {
   };
 }
 
-/** Nombres de los inputs de «Filtros extra» (iguales en los dos indicadores) */
+/** Nombres de los inputs de «Filtros extra» (iguales en todos los indicadores de Mis indicadores) */
 export const XF = {
   dir: 'Dirección de las operaciones',
   hours: 'Horas sin operar (UTC, p. ej. 13,14,20)',
