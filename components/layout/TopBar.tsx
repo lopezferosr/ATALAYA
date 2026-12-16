@@ -5,7 +5,7 @@ import {
   ChartCandlestick, ChartBar, ChartLine, ChartArea, CandlestickChart, Square, Columns2, Rows2, LayoutGrid,
   Crosshair, Link2, History, Settings, PanelRightClose, PanelRightOpen, CodeXml, ChevronDown, Bell, Share2, CircleHelp,
 } from 'lucide-react';
-import { FlaskConical, NotebookPen, Radio } from 'lucide-react';
+import { ChartColumnIncreasing, FlaskConical, NotebookPen, Radio } from 'lucide-react';
 import type { ChartType, LayoutMode } from '@/types';
 import { layoutStore, settingsStore, uiStore } from '@/hooks/stores';
 import { alertsStore } from '@/hooks/alerts';
@@ -130,6 +130,10 @@ export default function TopBar({ onOpenSettings }: { onOpenSettings: () => void 
         onClick={() => (replayOn ? replayStore.set((s) => ({ ...s, [pane.id]: REPLAY_OFF })) : setReplay(pane.id, { mode: 'select', playing: false }))}
       >
         <History className="h-4 w-4" />
+      </button>
+      <button className={iconBtn(modal === 'results')} title="Resultados de tus indicadores en todo el histórico" onClick={() => modalStore.set('results')}>
+        <ChartColumnIncreasing className="h-4 w-4" />
+        <span className="max-lg:hidden">Resultados</span>
       </button>
       <button className={`${iconBtn()} max-sm:hidden`} title="Probador de estrategias" onClick={() => modalStore.set('backtest')}>
         <FlaskConical className="h-4 w-4" />
