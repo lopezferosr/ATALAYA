@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import type { ChartSettings, ChartType, LineStyleName, TimezoneId } from '@/types';
 import { settingsStore } from '@/hooks/stores';
 import { feedHeaders } from '@/services/marketData';
+import { clearVault } from '@/services/candleVault';
 import { DEFAULT_SETTINGS, THEME_PRESETS } from '@/utils/defaults';
 import { ATALAYA_DARK, ATALAYA_LIGHT, LOOK_KEYS, systemPrefersDark } from '@/utils/theme';
 import BackupTab from './BackupTab';
@@ -221,6 +222,7 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
 function DataProvidersTab({ s, set }: { s: ChartSettings; set: (p: Partial<ChartSettings>) => void }) {
   const [envKey, setEnvKey] = useState<boolean | null>(null);
   const [test, setTest] = useState<string | null>(null);
+  const [vault, setVault] = useState<string | null>(null);
   useEffect(() => {
     fetch('/api/market?action=status')
       .then((r) => r.json())
@@ -321,6 +323,18 @@ function DataProvidersTab({ s, set }: { s: ChartSettings; set: (p: Partial<Chart
         <div className="flex items-center gap-2">
           <Button onClick={runTest}>Probar conexión (XAUUSD)</Button>
           {test && <span className="text-[var(--muted)]">{test}</span>}
+        </div>
+      </section>
+      <section className="space-y-2">
+        <h3 className="font-semibold">Velas guardadas (oro, divisas e índices)</h3>
+        <p className="text-[var(--muted)]">
+          Cada vela cerrada se guarda en este dispositivo la primera vez que la ves y ya no cambia al recargar, aunque la fuente
+          gratuita devuelva otros valores. Así las operaciones de los indicadores quedan fijas. Bórralas solo si quieres volver
+          a descargar todo el historial tal como lo da ahora la fuente.
+        </p>
+        <div className="flex items-center gap-2">
+          <Button onClick={async () => { await clearVault(); setVault('Borradas. Recarga la página para volver a descargarlas.'); }}>Borrar velas guardadas</Button>
+          {vault && <span className="text-[var(--muted)]">{vault}</span>}
         </div>
       </section>
     </div>

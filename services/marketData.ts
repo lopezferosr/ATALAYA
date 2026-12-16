@@ -14,6 +14,7 @@
 import type { Candle, ProviderId, SymbolInfo, TickerData, Timeframe } from '@/types';
 import { alignTime, nowSec, pickBase, prevBar, tfFactor, tfSeconds } from '@/utils/timeframes';
 import { aggregateCandles } from '@/utils/candles';
+import { mergeWithVault } from './candleVault';
 import { toOandaSymbol, toTwelveDataSymbol, toYahooSymbol } from '@/config/symbols';
 
 /** Fuente real de los datos (para el indicador de conexión) */
@@ -30,7 +31,8 @@ export const FEED_LABEL: Record<FeedKind, string> = {
 
 export type LiveUpdate =
   | { kind: 'candle'; candle: Candle }
-  | { kind: 'tick'; time: number; price: number; volume: number }
+  /** sim: tick animado del modo gratuito (no es un precio real: no puede crear máximos/mínimos ni velas) */
+  | { kind: 'tick'; time: number; price: number; volume: number; sim?: boolean }
   | { kind: 'status'; feed: FeedKind; marketOpen: boolean; warning?: string };
 
 export interface HistoryResult {
@@ -70,6 +72,12 @@ export function applyLiveUpdate(candles: Candle[], u: LiveUpdate, tf: Timeframe)
     return candles;
   }
   const t = alignTime(u.time, tf);
+  if (u.sim) {
+    // solo mueve el cierre dentro del rango real ya visto; nunca abre vela ni marca máximos/mínimos falsos
+    if (t !== last.time) return candles;
+    const px = Math.min(last.high, Math.max(last.low, u.price));
+    return [...candles.slice(0, -1), { ...last, close: px }];
+  }
   if (t === last.time) {
     const upd: Candle = {
       ...last,
@@ -554,7 +562,9 @@ class MarketProxyAdapter implements MarketDataAdapter {
     });
     const json = (await res.json()) as { provider?: 'twelvedata' | 'yahoo' | 'spot' | 'oanda'; candles?: Candle[]; warning?: string; error?: string; basis?: number };
     if (!res.ok || json.error || !json.candles?.length) throw new Error(json.error ?? `/api/market respondió ${res.status}`);
-    const candles = json.provider === 'spot' && typeof json.basis === 'number' ? pinBasis(sym.symbol, json.candles, json.basis) : json.candles;
+    const pinned = json.provider === 'spot' && typeof json.basis === 'number' ? pinBasis(sym.symbol, json.candles, json.basis) : json.candles;
+    // las velas cerradas ya vistas en este dispositivo no cambian al recargar
+    const candles = await mergeWithVault(sym.symbol, tf, pinned);
     return { candles, feed: json.provider ?? 'yahoo', warning: json.warning };
   }
 
@@ -594,7 +604,7 @@ class MarketProxyAdapter implements MarketDataAdapter {
       const band = real * 0.0004;
       next = Math.min(real + band, Math.max(real - band, next));
       shown = next;
-      onUpdate({ kind: 'tick', time: nowSec(), price: next, volume: 0 });
+      onUpdate({ kind: 'tick', time: nowSec(), price: next, volume: 0, sim: true });
     }, 1000);
 
     return () => {
