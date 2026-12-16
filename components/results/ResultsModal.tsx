@@ -1,15 +1,16 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, ChartNoAxesColumn, History, Plus, Sparkles, Square } from 'lucide-react';
+import { Check, ChartNoAxesColumn, Filter, History, Plus, Sparkles, Square } from 'lucide-react';
 import type { Timeframe } from '@/types';
 import { layoutStore, settingsStore, useAllScripts } from '@/hooks/stores';
 import { feedStatusStore, indicatorMetaStore } from '@/hooks/ephemeral';
 import { addIndicator, updateIndicator } from '@/hooks/layoutActions';
 import { getChart } from '@/utils/chartRegistry';
+import { createPersistentStore } from '@/utils/persistentStore';
 import { formatNumber } from '@/utils/format';
-import { computeTf, createHistoryLoader, REPORT_TFS, runHistoryReport, tfLabel } from '@/services/historyReport';
-import type { HistoryLoader, TfResult } from '@/services/historyReport';
-import { alreadyApplied, combinable, combine, variantsFor } from '@/utils/myIndicators/variants';
+import { breakdown, computeTf, createHistoryLoader, moneyStats, REPORT_TFS, runHistoryReport, tfLabel } from '@/services/historyReport';
+import type { HistoryLoader, MoneyStats, TfResult } from '@/services/historyReport';
+import { alreadyApplied, combinable, combine, DAY_CODES, DAY_NAMES, variantsFor, XF } from '@/utils/myIndicators/variants';
 import type { Params, Variant } from '@/utils/myIndicators/variants';
 import Modal from '@/components/ui/Modal';
 import Button from '@/components/ui/Button';
@@ -21,7 +22,11 @@ const GREEN = 'text-[var(--up)]';
 const RED = 'text-[var(--down)]';
 const sgn = (v: number, d = 0) => `${v >= 0 ? '+' : ''}${formatNumber(v, d)}`;
 const tone = (v: number) => (v > 0 ? GREEN : v < 0 ? RED : '');
-const pfTxt = (r: TfResult) => (r.trades ? (Number.isFinite(r.profitFactor) ? formatNumber(r.profitFactor, 2) : '∞') : '—');
+
+/** Capital, riesgo y spread del apartado (se recuerdan) */
+export interface ResultsPrefs { capital: number; riskPct: number; spreadPips: number }
+export const resultsPrefsStore = createPersistentStore<ResultsPrefs>('atalaya:results', { capital: 10_000, riskPct: 1, spreadPips: 3 },
+  (s, d) => ({ ...d, ...(s as Partial<ResultsPrefs>) }));
 
 interface Source { key: string; scriptId: string; instId: string | null; name: string; code: string; params: Params }
 interface Row { v: Variant | null; r: TfResult }
@@ -32,15 +37,27 @@ const last: {
   improve?: { key: string; tf: Timeframe; rows: Row[] };
 } = {};
 
+/** Diferencia de la zona horaria elegida respecto a UTC, ahora */
+function tzOffsetHours(tz: string): number {
+  try {
+    const d = new Date();
+    const zone = tz === 'local' || tz === 'exchange' ? undefined : tz;
+    const loc = new Date(d.toLocaleString('en-US', { timeZone: zone }));
+    const utc = new Date(d.toLocaleString('en-US', { timeZone: 'UTC' }));
+    return Math.round((loc.getTime() - utc.getTime()) / 3_600_000);
+  } catch { return 0; }
+}
+
 /**
  * Apartado «Resultados»: cómo le ha ido a un indicador en todo el historial disponible, por
- * temporalidad, y qué ajustes alternativos le habrían ido mejor (comparados con los actuales).
+ * temporalidad, y qué ajustes alternativos le habrían dado más ganancia (comparados con los actuales).
  */
 export default function ResultsModal({ onClose }: { onClose: () => void }) {
   const layout = layoutStore.use();
   const meta = indicatorMetaStore.use();
   const all = useAllScripts();
   const tz = settingsStore.use().timezone;
+  const prefs = resultsPrefsStore.use();
   const paneIndex = layout.activePane;
   const pane = layout.panes[paneIndex];
 
@@ -60,7 +77,7 @@ export default function ResultsModal({ onClose }: { onClose: () => void }) {
   const src = sources.find((s) => s.key === srcKey) ?? sources[0];
   const variants = src ? variantsFor(src.scriptId, src.name) : [];
   const [tab, setTab] = useState<'tf' | 'improve'>('tf');
-  const [spreadPips, setSpreadPips] = useState(3);
+  const { capital, riskPct, spreadPips } = prefs;
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<{ done: number; total: number; what: string } | null>(null);
   const defTf: Timeframe = (REPORT_TFS as string[]).includes(pane.timeframe) ? (pane.timeframe as Timeframe) : '1h';
@@ -68,6 +85,7 @@ export default function ResultsModal({ onClose }: { onClose: () => void }) {
   const keyOf = (s?: Source) => `${s?.key}|${pane.symbol}|${JSON.stringify(s?.params ?? {})}|${spreadPips}`;
   const [report, setReport] = useState<{ label: string; rows: TfResult[] } | null>(() => (last.report && src && last.report.key === keyOf(src) ? last.report : null));
   const [rows, setRows] = useState<Row[] | null>(() => (last.improve && src && last.improve.key === keyOf(src) ? last.improve.rows : null));
+  const [detail, setDetail] = useState<string | null>(null);
   const [applied, setApplied] = useState<string | null>(null);
   const stop = useRef(false);
   const loaderRef = useRef<{ key: string; load: HistoryLoader } | null>(null);
@@ -82,8 +100,15 @@ export default function ResultsModal({ onClose }: { onClose: () => void }) {
     if (loaderRef.current?.key !== lk) loaderRef.current = { key: lk, load: createHistoryLoader(feed.sym, feed.cfg, synthetic) };
     return { feed, precision: chart?.precision?.() ?? 2, load: loaderRef.current.load };
   };
+  type Env = NonNullable<ReturnType<typeof env>>;
 
-  const pick = (k: string) => { setSrcKey(k); setReport(null); setRows(null); setError(null); setApplied(null); };
+  const showDetail = (id: string) => {
+    setDetail(id);
+    setTimeout(() => document.getElementById('results-breakdown')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+  };
+  const pick = (k: string) => { setSrcKey(k); setReport(null); setRows(null); setError(null); setApplied(null); setDetail(null); };
+  const setPref = (k: keyof ResultsPrefs, v: number) => resultsPrefsStore.set((p) => ({ ...p, [k]: v }));
+  const money = (r: TfResult) => moneyStats(r, capital, riskPct);
 
   const runTf = async (params: Params, label: string) => {
     if (!src) return;
@@ -102,44 +127,63 @@ export default function ResultsModal({ onClose }: { onClose: () => void }) {
     } finally { setBusy(null); }
   };
 
+  // Calcula una variante y la añade a la tabla
+  const calcInto = async (e: Env, s: Source, out: Row[], v: Variant | null) => {
+    const r = await computeTf(e.load, { code: s.code, params: { ...s.params, ...(v?.params ?? {}) }, sym: e.feed.sym, precision: e.precision, tf, spreadPips });
+    out.push({ v, r });
+    setRows([...out]);
+    return r;
+  };
+
   const runImprove = async () => {
     if (!src) return;
     const e = env();
     if (!e) { setError('El gráfico activo aún no está listo.'); return; }
     const list = variants.filter((v) => !alreadyApplied(src.params, v));
-    setError(null); setApplied(null); stop.current = false;
+    setError(null); setApplied(null); setDetail(null); stop.current = false;
     const out: Row[] = [];
-    const calc = async (v: Variant | null) => {
-      const r = await computeTf(e.load, { code: src.code, params: { ...src.params, ...(v?.params ?? {}) }, sym: e.feed.sym, precision: e.precision, tf, spreadPips });
-      out.push({ v, r });
-      setRows([...out]);
-      return r;
-    };
     let total = list.length + 1;
     setRows([]);
     setBusy({ done: 0, total, what: 'variantes' });
+    const score = (r: TfResult) => (r.error ? -Infinity : money(r).retPct);
     try {
-      const base = await calc(null);
+      const base = await calcInto(e, src, out, null);
       if (base.error) { setError(base.error); return; }
       for (const v of list) {
         if (stop.current) return;
-        await calc(v);
+        await calcInto(e, src, out, v);
         setBusy({ done: out.length, total, what: 'variantes' });
       }
-      // las que mejoran por separado se prueban juntas (2 y 3 mejores que no tocan los mismos ajustes)
-      const better = out.filter((x) => x.v && !x.r.error && x.r.pips > base.pips && x.r.trades >= 5).sort((a, b) => b.r.pips - a.r.pips).map((x) => x.v!);
-      const combos: Variant[] = [];
-      for (const n of [2, 3]) {
-        const pickN: Variant[] = [];
-        for (const v of better) { if (combinable([...pickN, v])) pickN.push(v); if (pickN.length === n) break; }
-        if (pickN.length === n) combos.push(combine(pickN));
+      // Selección hacia delante: parte de la mejor y le va sumando las que también mejoran por
+      // separado, quedándose con cada suma solo si gana más
+      const better = out.filter((x) => x.v && score(x.r) > score(base) && x.r.trades >= 5).sort((a, b) => score(b.r) - score(a.r));
+      if (better.length > 1) {
+        let set = [better[0].v!];
+        let bestScore = score(better[0].r);
+        const cands = better.slice(1, 7);
+        total += cands.length;
+        for (const cand of cands) {
+          if (stop.current) return;
+          if (!combinable([...set, cand.v!])) { total--; setBusy({ done: out.length, total, what: 'variantes' }); continue; }
+          const r = await calcInto(e, src, out, combine([...set, cand.v!]));
+          setBusy({ done: out.length, total, what: 'variantes' });
+          if (score(r) > bestScore) { set = [...set, cand.v!]; bestScore = score(r); }
+        }
       }
-      total += combos.length;
-      for (const v of combos) {
-        if (stop.current) return;
-        await calc(v);
-        setBusy({ done: out.length, total, what: 'variantes' });
-      }
+      last.improve = { key: keyOf(src), tf, rows: out };
+    } finally { setBusy(null); }
+  };
+
+  // Prueba una variante extra (filtro de horas/días/dirección) y la añade a la tabla
+  const runExtra = async (v: Variant) => {
+    const e = env();
+    if (!e || !rows || !src) return;
+    stop.current = false;
+    const out = rows.filter((x) => x.v?.id !== v.id);
+    setBusy({ done: 0, total: 1, what: 'filtro' });
+    try {
+      await calcInto(e, src, out, v);
+      setDetail(v.id);
       last.improve = { key: keyOf(src), tf, rows: out };
     } finally { setBusy(null); }
   };
@@ -158,15 +202,18 @@ export default function ResultsModal({ onClose }: { onClose: () => void }) {
   };
 
   const base = rows?.find((x) => !x.v)?.r;
-  const sorted = rows ? [...rows].sort((a, b) => (a.r.error ? 1 : 0) - (b.r.error ? 1 : 0) || b.r.pips - a.r.pips) : [];
-  // recomendada: gana al original en total y también en la parte reciente, con un mínimo de operaciones
-  const rec = base && !busy ? sorted.find((x) => x.v && !x.r.error && x.r.pips > base.pips && x.r.last.pips >= base.last.pips && x.r.trades >= Math.max(5, base.trades * 0.3)) : undefined;
+  const ms = new Map<Row, MoneyStats>((rows ?? []).map((x) => [x, money(x.r)]));
+  const sorted = rows ? [...rows].sort((a, b) => (a.r.error ? 1 : 0) - (b.r.error ? 1 : 0) || ms.get(b)!.retPct - ms.get(a)!.retPct) : [];
+  const baseM = base ? money(base) : null;
+  // recomendada: gana más que tus ajustes en total y también en la parte reciente, con un mínimo de operaciones
+  const rec = base && baseM && !busy ? sorted.find((x) => x.v && !x.r.error && ms.get(x)!.retPct > baseM.retPct && ms.get(x)!.rLast >= baseM.rLast && x.r.trades >= Math.max(5, base.trades * 0.3)) : undefined;
+  const detailRow = rows?.find((x) => (x.v?.id ?? 'base') === detail) ?? rows?.find((x) => !x.v);
 
   return (
     <Modal title="Resultados" onClose={onClose} width="max-w-5xl">
       <div className="space-y-3 p-4 compact:p-3">
-        <div className="grid gap-2 sm:grid-cols-[1fr_150px]">
-          <label className="block">
+        <div className="grid grid-cols-3 gap-2 sm:grid-cols-[1fr_110px_90px_90px]">
+          <label className="col-span-3 block sm:col-span-1">
             <span className={lbl}>Indicador · {pane.symbol}</span>
             <select className={field} value={src?.key ?? ''} onChange={(e) => pick(e.target.value)}>
               {sources.some((s) => s.instId) && (
@@ -181,11 +228,9 @@ export default function ResultsModal({ onClose }: { onClose: () => void }) {
               )}
             </select>
           </label>
-          <label className="block">
-            <span className={lbl}>Spread por operación (pips)</span>
-            <input className={`${field} tabular-nums`} inputMode="decimal" defaultValue={String(spreadPips)}
-              onChange={(e) => { const v = Number(e.target.value.replace(',', '.')); if (Number.isFinite(v) && v >= 0) setSpreadPips(v); }} />
-          </label>
+          <NumField label="Capital" value={capital} onChange={(v) => setPref('capital', v)} />
+          <NumField label="Riesgo % / op." value={riskPct} onChange={(v) => v <= 20 && setPref('riskPct', v)} />
+          <NumField label="Spread pips" value={spreadPips} onChange={(v) => setPref('spreadPips', v)} />
         </div>
 
         <div className="flex gap-1 rounded-lg bg-[var(--hover)] p-1">
@@ -213,7 +258,7 @@ export default function ResultsModal({ onClose }: { onClose: () => void }) {
               {busy && <Button className="py-2 compact:w-full compact:py-3" onClick={() => { stop.current = true; }}><Square className="h-3 w-3" /> Parar</Button>}
             </div>
             {report ? (
-              <HistoryReportView report={report.rows} running={!!busy} name={report.label} symbol={pane.symbol} tz={tz} />
+              <HistoryReportView report={report.rows} running={!!busy} name={report.label} symbol={pane.symbol} tz={tz} money={{ capital, riskPct }} />
             ) : (
               <Empty icon={ChartNoAxesColumn} text="Elige un indicador y pulsa «Calcular». Se descarga todo el historial disponible de cada temporalidad y se simulan sus operaciones, sin repintado." />
             )}
@@ -237,22 +282,22 @@ export default function ResultsModal({ onClose }: { onClose: () => void }) {
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <Button variant="primary" className="py-2 compact:w-full compact:py-3 compact:text-[13px]" disabled={!src || !!busy} onClick={runImprove}>
-                    <Sparkles className="h-3.5 w-3.5" /> {busy?.what === 'variantes' ? `Probando ${busy.done}/${busy.total}…` : `Buscar mejores ajustes en ${tfLabel(tf)}`}
+                    <Sparkles className="h-3.5 w-3.5" /> {busy?.what === 'variantes' ? `Probando ${busy.done}/${busy.total}…` : busy?.what === 'filtro' ? 'Probando el filtro…' : `Buscar los ajustes que más ganan en ${tfLabel(tf)}`}
                   </Button>
                   {busy && <Button className="py-2 compact:w-full compact:py-3" onClick={() => { stop.current = true; }}><Square className="h-3 w-3" /> Parar</Button>}
                 </div>
                 <p className="text-[11px] leading-snug text-[var(--muted)]">
-                  Compara tus ajustes actuales con {variants.length} alternativas (opciones que ya tiene el indicador) sobre todo el historial de {tfLabel(tf)}, y después junta las que mejoran.
-                  El indicador original no cambia: solo se aplican si tú lo pides.
+                  Compara tus ajustes con {variants.length} alternativas (opciones que ya tiene el indicador) sobre todo el historial de {tfLabel(tf)} y después las va juntando mientras sigan sumando.
+                  La ganancia es arriesgando un {formatNumber(riskPct, 1)} % del saldo por operación (lote según la distancia al SL), con interés compuesto. El indicador no cambia: solo se aplican si tú lo pides.
                 </p>
 
-                {rows && rows.length > 0 && base && (
+                {rows && rows.length > 0 && base && baseM && (
                   <>
-                    {rec && !busy && (
+                    {rec && (
                       <div className="flex flex-wrap items-center gap-2 rounded-lg border border-[var(--accent)]/40 bg-[var(--accent)]/8 px-3 py-2 text-xs">
                         <Sparkles className="h-4 w-4 shrink-0 text-[var(--accent)]" />
                         <span className="min-w-0 flex-1">
-                          Recomendada: <b>{rec.v!.name}</b> · {sgn(rec.r.pips)} pips frente a {sgn(base.pips)} con tus ajustes ({sgn(rec.r.pips - base.pips)}), y también mejora en lo más reciente.
+                          Recomendada: <b>{rec.v!.name}</b> · {sgn(ms.get(rec)!.retPct, 1)} % ({sgn(ms.get(rec)!.final - capital, 0)}) frente a {sgn(baseM.retPct, 1)} % con tus ajustes, y también gana más en lo más reciente.
                         </span>
                         <Button variant="primary" className="py-1.5 compact:w-full compact:py-2.5" onClick={() => apply(rec.v!)}>
                           {src?.instId ? <><Check className="h-3.5 w-3.5" /> Aplicar al gráfico</> : <><Plus className="h-3.5 w-3.5" /> Añadir al gráfico así</>}
@@ -261,23 +306,38 @@ export default function ResultsModal({ onClose }: { onClose: () => void }) {
                     )}
                     {!rec && !busy && (
                       <div className="rounded-md bg-[var(--hover)] px-3 py-2 text-xs">
-                        Ninguna alternativa mejora a tus ajustes de forma consistente en {tfLabel(tf)}: mejor dejarlos como están (prueba otra temporalidad).
+                        Ninguna alternativa gana más que tus ajustes de forma consistente en {tfLabel(tf)}: mejor dejarlos como están (prueba otra temporalidad o los filtros del desglose).
                       </div>
                     )}
-                    <ImproveTable rows={sorted} base={base} recId={rec?.v?.id} onApply={apply} onAllTf={(v) => src && runTf({ ...src.params, ...v.params }, `${src.name} · ${v.name}`)} canApply={!busy} onChart={!!src?.instId} />
+                    <ImproveTable rows={sorted} ms={ms} capital={capital} base={baseM} recId={rec?.v?.id} detailId={detailRow?.v?.id ?? 'base'}
+                      onApply={apply} onDetail={(x) => showDetail(x.v?.id ?? 'base')}
+                      onAllTf={(v) => src && runTf({ ...src.params, ...v.params }, `${src.name} · ${v.name}`)} canApply={!busy} onChart={!!src?.instId} />
+                    {detailRow && !detailRow.r.error && !busy && (
+                      <Breakdown row={detailRow} tz={tz} busy={!!busy} onTry={runExtra} />
+                    )}
                   </>
                 )}
-                {!rows && <Empty icon={Sparkles} text="Pulsa «Buscar mejores ajustes». Tarda alrededor de un minuto: cada alternativa se calcula sobre todo el historial." />}
+                {!rows && <Empty icon={Sparkles} text="Pulsa «Buscar». Tarda uno o dos minutos: cada alternativa se calcula sobre todo el historial." />}
               </>
             )}
             <p className="text-[10.5px] leading-snug text-[var(--muted)]">
-              «Antes» es el 70 % más antiguo del historial y «Reciente» el 30 % final. Una mejora que solo funciona en lo antiguo suele ser casualidad: fíjate en que «Reciente» también mejore.
-              Resultados pasados no garantizan resultados futuros.
+              «Antes» es el 70 % más antiguo del historial y «Reciente» el 30 % final, en R (veces lo arriesgado). Una mejora que solo funciona en lo antiguo suele ser casualidad:
+              por eso solo se recomienda si «Reciente» también mejora. Resultados pasados no garantizan resultados futuros.
             </p>
           </div>
         )}
       </div>
     </Modal>
+  );
+}
+
+function NumField({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
+  return (
+    <label className="block">
+      <span className={lbl}>{label}</span>
+      <input className={`${field} tabular-nums`} inputMode="decimal" defaultValue={String(value)}
+        onChange={(e) => { const v = Number(e.target.value.replace(',', '.')); if (Number.isFinite(v) && v >= 0) onChange(v); }} />
+    </label>
   );
 }
 
@@ -289,18 +349,21 @@ function Empty({ icon: I, text }: { icon: typeof History; text: string }) {
   );
 }
 
-function ImproveTable({ rows, base, recId, onApply, onAllTf, canApply, onChart }: {
-  rows: Row[]; base: TfResult; recId?: string; onApply: (v: Variant) => void; onAllTf: (v: Variant) => void; canApply: boolean; onChart: boolean;
+function ImproveTable({ rows, ms, capital, base, recId, detailId, onApply, onAllTf, onDetail, canApply, onChart }: {
+  rows: Row[]; ms: Map<Row, MoneyStats>; capital: number; base: MoneyStats; recId?: string; detailId: string;
+  onApply: (v: Variant) => void; onAllTf: (v: Variant) => void; onDetail: (x: Row) => void; canApply: boolean; onChart: boolean;
 }) {
   const name = (x: Row) => (x.v ? x.v.name : 'Tus ajustes actuales');
-  const delta = (x: Row) => (x.v && !x.r.error ? <span className={`text-[10.5px] ${tone(x.r.pips - base.pips)}`}>{sgn(x.r.pips - base.pips)} vs. actuales</span> : null);
-  const actions = (x: Row) => x.v && !x.r.error && (
-    <div className="flex gap-1">
-      <button disabled={!canApply} onClick={() => onAllTf(x.v!)} className="rounded px-1.5 py-1 text-[11px] text-[var(--accent)] hover:bg-[var(--hover)] disabled:opacity-40 compact:py-1.5">Todas las TF</button>
-      <button disabled={!canApply} onClick={() => onApply(x.v!)} className="rounded px-1.5 py-1 text-[11px] font-semibold text-[var(--accent)] hover:bg-[var(--hover)] disabled:opacity-40 compact:py-1.5">{onChart ? 'Aplicar' : 'Añadir'}</button>
+  const delta = (x: Row) => (x.v && !x.r.error ? <div className={`text-[10.5px] ${tone(ms.get(x)!.retPct - base.retPct)}`}>{sgn(ms.get(x)!.retPct - base.retPct, 1)} pts vs. actuales</div> : null);
+  const actions = (x: Row) => !x.r.error && (
+    <div className="flex justify-end gap-1">
+      <button onClick={() => onDetail(x)} className={`rounded px-1.5 py-1 text-[11px] hover:bg-[var(--hover)] compact:py-1.5 ${(x.v?.id ?? 'base') === detailId ? 'font-semibold text-[var(--text)]' : 'text-[var(--accent)]'}`}>Desglose</button>
+      {x.v && <button disabled={!canApply} onClick={() => onAllTf(x.v!)} className="rounded px-1.5 py-1 text-[11px] text-[var(--accent)] hover:bg-[var(--hover)] disabled:opacity-40 compact:py-1.5">Todas las TF</button>}
+      {x.v && <button disabled={!canApply} onClick={() => onApply(x.v!)} className="rounded px-1.5 py-1 text-[11px] font-semibold text-[var(--accent)] hover:bg-[var(--hover)] disabled:opacity-40 compact:py-1.5">{onChart ? 'Aplicar' : 'Añadir'}</button>}
     </div>
   );
   const rowCls = (x: Row) => (!x.v ? 'bg-[var(--hover)]' : x.v.id === recId ? 'bg-[var(--accent)]/8' : '');
+  const R = (v: number) => `${v >= 0 ? '+' : ''}${formatNumber(v, 1)}R`;
   return (
     <>
       <div className="overflow-x-auto rounded-lg border border-[var(--border)] phone:hidden">
@@ -310,8 +373,8 @@ function ImproveTable({ rows, base, recId, onApply, onAllTf, canApply, onChart }
               <th className="px-2 py-1.5 text-left">Ajustes</th>
               <th className="px-2 py-1.5 text-right">Ops</th>
               <th className="px-2 py-1.5 text-right">Acierto</th>
-              <th className="px-2 py-1.5 text-right">Pips netos</th>
-              <th className="px-2 py-1.5 text-right">Factor</th>
+              <th className="px-2 py-1.5 text-right">Pips</th>
+              <th className="px-2 py-1.5 text-right">Ganancia</th>
               <th className="px-2 py-1.5 text-right">DD máx.</th>
               <th className="px-2 py-1.5 text-right">Antes</th>
               <th className="px-2 py-1.5 text-right">Reciente</th>
@@ -319,53 +382,155 @@ function ImproveTable({ rows, base, recId, onApply, onAllTf, canApply, onChart }
             </tr>
           </thead>
           <tbody>
-            {rows.map((x) => (
-              <tr key={x.v?.id ?? 'base'} className={`border-b border-[var(--border)] last:border-0 ${rowCls(x)}`}>
-                <td className="max-w-72 px-2 py-1.5">
-                  <div className="font-medium">{name(x)}{x.v?.id === recId && <span className="ml-1.5 rounded bg-[var(--accent)] px-1 py-px text-[9.5px] font-semibold text-white">RECOMENDADA</span>}</div>
-                  <div className="truncate text-[10.5px] text-[var(--muted)]" title={x.v?.desc}>{x.v ? x.v.desc : 'Como lo tienes ahora'}</div>
-                </td>
-                {x.r.error ? <td colSpan={8} className="px-2 py-1.5 text-[var(--down)]">{x.r.error}</td> : (
-                  <>
-                    <td className="px-2 py-1.5 text-right">{x.r.trades}</td>
-                    <td className="px-2 py-1.5 text-right">{x.r.trades ? `${formatNumber(x.r.winRate, 1)} %` : '—'}</td>
-                    <td className="px-2 py-1.5 text-right"><div className={`font-semibold ${tone(x.r.pips)}`}>{x.r.trades ? sgn(x.r.pips) : '—'}</div>{delta(x)}</td>
-                    <td className={`px-2 py-1.5 text-right ${x.r.trades ? (x.r.profitFactor >= 1 ? GREEN : RED) : ''}`}>{pfTxt(x.r)}</td>
-                    <td className="px-2 py-1.5 text-right text-[var(--down)]">{x.r.trades ? `-${formatNumber(x.r.maxDdPips, 0)}` : '—'}</td>
-                    <td className={`px-2 py-1.5 text-right ${tone(x.r.first.pips)}`}>{x.r.first.trades ? sgn(x.r.first.pips) : '—'}</td>
-                    <td className={`px-2 py-1.5 text-right ${tone(x.r.last.pips)}`}>{x.r.last.trades ? sgn(x.r.last.pips) : '—'}</td>
-                    <td className="px-2 py-1.5 text-right">{actions(x)}</td>
-                  </>
-                )}
-              </tr>
-            ))}
+            {rows.map((x) => {
+              const m = ms.get(x)!;
+              return (
+                <tr key={x.v?.id ?? 'base'} className={`border-b border-[var(--border)] last:border-0 ${rowCls(x)}`}>
+                  <td className="max-w-64 px-2 py-1.5">
+                    <div className="font-medium">{name(x)}{x.v?.id === recId && <span className="ml-1.5 rounded bg-[var(--accent)] px-1 py-px text-[9.5px] font-semibold text-white">RECOMENDADA</span>}</div>
+                    <div className="truncate text-[10.5px] text-[var(--muted)]" title={x.v?.desc}>{x.v ? x.v.desc : 'Como lo tienes ahora'}</div>
+                  </td>
+                  {x.r.error ? <td colSpan={8} className="px-2 py-1.5 text-[var(--down)]">{x.r.error}</td> : (
+                    <>
+                      <td className="px-2 py-1.5 text-right">{x.r.trades}</td>
+                      <td className="px-2 py-1.5 text-right">{x.r.trades ? `${formatNumber(x.r.winRate, 1)} %` : '—'}</td>
+                      <td className={`px-2 py-1.5 text-right ${tone(x.r.pips)}`}>{x.r.trades ? sgn(x.r.pips) : '—'}</td>
+                      <td className="px-2 py-1.5 text-right">
+                        <div className={`font-semibold ${tone(m.retPct)}`}>{x.r.trades ? `${sgn(m.retPct, 1)} %` : '—'}</div>
+                        <div className="text-[10.5px] text-[var(--muted)]">{x.r.trades ? sgn(m.final - capital) : ''}</div>
+                        {delta(x)}
+                      </td>
+                      <td className="px-2 py-1.5 text-right text-[var(--down)]">{x.r.trades ? `-${formatNumber(m.maxDdPct, 1)} %` : '—'}</td>
+                      <td className={`px-2 py-1.5 text-right ${tone(m.rFirst)}`}>{x.r.first.trades ? R(m.rFirst) : '—'}</td>
+                      <td className={`px-2 py-1.5 text-right ${tone(m.rLast)}`}>{x.r.last.trades ? R(m.rLast) : '—'}</td>
+                      <td className="px-2 py-1.5 text-right">{actions(x)}</td>
+                    </>
+                  )}
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
 
       <div className="hidden space-y-2 phone:block">
-        {rows.map((x) => (
-          <div key={x.v?.id ?? 'base'} className={`rounded-lg border border-[var(--border)] p-2.5 text-[13px] ${rowCls(x)}`}>
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <div className="font-semibold">{name(x)}</div>
-                {x.v?.id === recId && <span className="rounded bg-[var(--accent)] px-1 py-px text-[9.5px] font-semibold text-white">RECOMENDADA</span>}
-                <div className="text-[11px] text-[var(--muted)]">{x.v ? x.v.desc : 'Como lo tienes ahora'}</div>
+        {rows.map((x) => {
+          const m = ms.get(x)!;
+          return (
+            <div key={x.v?.id ?? 'base'} className={`rounded-lg border border-[var(--border)] p-2.5 text-[13px] ${rowCls(x)}`}>
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="font-semibold">{name(x)}</div>
+                  {x.v?.id === recId && <span className="rounded bg-[var(--accent)] px-1 py-px text-[9.5px] font-semibold text-white">RECOMENDADA</span>}
+                  <div className="text-[11px] text-[var(--muted)]">{x.v ? x.v.desc : 'Como lo tienes ahora'}</div>
+                </div>
+                {!x.r.error && (
+                  <div className="shrink-0 text-right">
+                    <div className={`font-semibold tabular-nums ${tone(m.retPct)}`}>{x.r.trades ? `${sgn(m.retPct, 1)} %` : 'sin ops'}</div>
+                    {delta(x)}
+                  </div>
+                )}
               </div>
-              {!x.r.error && <div className="shrink-0 text-right"><div className={`font-semibold tabular-nums ${tone(x.r.pips)}`}>{x.r.trades ? `${sgn(x.r.pips)} pips` : 'sin ops'}</div>{delta(x)}</div>}
+              {x.r.error ? <div className="text-xs text-[var(--down)]">{x.r.error}</div> : (
+                <div className="mt-1.5 grid grid-cols-4 gap-1 text-xs tabular-nums">
+                  <div><div className="text-[10px] text-[var(--muted)]">Ops</div>{x.r.trades}</div>
+                  <div><div className="text-[10px] text-[var(--muted)]">Pips</div><span className={tone(x.r.pips)}>{x.r.trades ? sgn(x.r.pips) : '—'}</span></div>
+                  <div><div className="text-[10px] text-[var(--muted)]">DD máx.</div><span className="text-[var(--down)]">{x.r.trades ? `-${formatNumber(m.maxDdPct, 0)} %` : '—'}</span></div>
+                  <div><div className="text-[10px] text-[var(--muted)]">Reciente</div><span className={tone(m.rLast)}>{x.r.last.trades ? R(m.rLast) : '—'}</span></div>
+                </div>
+              )}
+              {actions(x) && <div className="mt-1.5 border-t border-[var(--border)] pt-1.5">{actions(x)}</div>}
             </div>
-            {x.r.error ? <div className="text-xs text-[var(--down)]">{x.r.error}</div> : (
-              <div className="mt-1.5 grid grid-cols-4 gap-1 text-xs tabular-nums">
-                <div><div className="text-[10px] text-[var(--muted)]">Ops</div>{x.r.trades}</div>
-                <div><div className="text-[10px] text-[var(--muted)]">Acierto</div>{x.r.trades ? `${formatNumber(x.r.winRate, 0)} %` : '—'}</div>
-                <div><div className="text-[10px] text-[var(--muted)]">Factor</div>{pfTxt(x.r)}</div>
-                <div><div className="text-[10px] text-[var(--muted)]">Reciente</div><span className={tone(x.r.last.pips)}>{x.r.last.trades ? sgn(x.r.last.pips) : '—'}</span></div>
-              </div>
-            )}
-            {actions(x) && <div className="mt-1.5 flex justify-end border-t border-[var(--border)] pt-1.5">{actions(x)}</div>}
-          </div>
-        ))}
+          );
+        })}
       </div>
     </>
+  );
+}
+
+/** Dónde gana y dónde pierde (hora, día, compras/ventas) y filtros sugeridos para quitar lo que pierde */
+function Breakdown({ row, tz, busy, onTry }: { row: Row; tz: string; busy: boolean; onTry: (v: Variant) => void }) {
+  const off = tzOffsetHours(tz);
+  const list = row.r.list;
+  // lo que pierde se elige SOLO con el 70 % antiguo: así «Reciente» sirve de prueba limpia del filtro
+  const old = list.filter((t) => t.t < row.r.splitTime);
+  const hours = breakdown(list, 'hour'), days = breakdown(list, 'day'), dirs = breakdown(list, 'dir');
+  const badH = breakdown(old, 'hour').filter((b) => b.trades >= 3 && b.r < 0).sort((a, b) => a.r - b.r).slice(0, 8).map((b) => b.key).sort((a, b) => a - b);
+  const badD = breakdown(old, 'day').filter((b) => b.trades >= 5 && b.r < 0).map((b) => b.key);
+  const od = breakdown(old, 'dir');
+  const dirR = (d: number) => od.find((b) => b.key === d)?.r ?? 0;
+  const onlyDir = dirR(1) > 0 && dirR(-1) < 0 ? 'Solo compras' : dirR(-1) > 0 && dirR(1) < 0 ? 'Solo ventas' : null;
+  const baseParams = row.v?.params ?? {};
+  const isFilter = !!row.v?.id.startsWith('xf-');
+  const mk = (id: string, what: string, p: Params): Variant => ({
+    id: `xf-${id}-${row.v?.id ?? 'base'}`, name: `${row.v ? row.v.name : 'Tus ajustes'} + ${what}`, desc: 'Filtro sacado solo del 70 % antiguo del historial', params: { ...baseParams, ...p },
+  });
+  const parts: { id: string; what: string; p: Params }[] = [];
+  if (badH.length) parts.push({ id: 'h', what: `sin las horas que pierden (${badH.join(', ')} UTC)`, p: { [XF.hours]: badH.join(',') } });
+  if (badD.length && badD.length < 5) parts.push({ id: 'd', what: `sin ${badD.map((d) => DAY_NAMES[d].toLowerCase()).join(', ')}`, p: { [XF.days]: badD.map((d) => DAY_CODES[d]).join(',') } });
+  if (onlyDir) parts.push({ id: 'dir', what: onlyDir.toLowerCase(), p: { [XF.dir]: onlyDir } });
+  const sugg = parts.map((x) => mk(x.id, x.what, x.p));
+  if (parts.length > 1) sugg.push(mk('all', 'todos esos filtros', Object.assign({}, ...parts.map((x) => x.p))));
+  const two = (h: number) => String(h).padStart(2, '0');
+  const hourLabel = (h: number) => `${two(h)} h UTC${off ? ` · ${two((h + off + 24) % 24)} h tuya` : ''}`;
+  const maxAbs = Math.max(1, ...hours.map((b) => Math.abs(b.r)));
+
+  return (
+    <div id="results-breakdown" className="scroll-mt-2 space-y-2 rounded-lg border border-[var(--border)] p-3">
+      <div className="flex items-center gap-2 text-sm font-semibold"><Filter className="h-4 w-4" /> Desglose · {row.v ? row.v.name : 'tus ajustes actuales'}</div>
+      <div className="grid gap-3 md:grid-cols-[1fr_230px]">
+        <div>
+          <div className="mb-1 text-[10px] uppercase tracking-wider text-[var(--muted)]">Por hora de la señal · en R (veces lo arriesgado)</div>
+          <div className="space-y-0.5">
+            {hours.map((b) => (
+              <div key={b.key} className="flex items-center gap-2 text-[11px] tabular-nums">
+                <span className={`w-32 shrink-0 ${badH.includes(b.key) ? 'font-semibold text-[var(--down)]' : 'text-[var(--muted)]'}`}>{hourLabel(b.key)}</span>
+                <div className="relative h-2 flex-1 rounded bg-[var(--hover)]">
+                  <div className={`absolute top-0 h-2 rounded ${b.r >= 0 ? 'left-1/2 bg-[var(--up)]' : 'right-1/2 bg-[var(--down)]'}`} style={{ width: `${(Math.abs(b.r) / maxAbs) * 50}%` }} />
+                </div>
+                <span className={`w-12 text-right ${tone(b.r)}`}>{sgn(b.r, 1)}R</span>
+                <span className="w-10 text-right text-[var(--muted)]">{b.trades} op</span>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="space-y-3">
+          <div>
+            <div className="mb-1 text-[10px] uppercase tracking-wider text-[var(--muted)]">Por día</div>
+            {days.map((b) => (
+              <div key={b.key} className="flex justify-between text-[11px] tabular-nums">
+                <span className={badD.includes(b.key) ? 'font-semibold text-[var(--down)]' : 'text-[var(--muted)]'}>{DAY_NAMES[b.key]}</span>
+                <span><span className={tone(b.r)}>{sgn(b.r, 1)}R</span> <span className="text-[var(--muted)]">· {b.trades} op</span></span>
+              </div>
+            ))}
+          </div>
+          <div>
+            <div className="mb-1 text-[10px] uppercase tracking-wider text-[var(--muted)]">Compras / ventas</div>
+            {dirs.map((b) => (
+              <div key={b.key} className="flex justify-between text-[11px] tabular-nums">
+                <span className="text-[var(--muted)]">{b.key === 1 ? 'Compras' : 'Ventas'}</span>
+                <span><span className={tone(b.r)}>{sgn(b.r, 1)}R</span> <span className="text-[var(--muted)]">· {b.trades} op · {b.trades ? formatNumber((100 * b.wins) / b.trades, 0) : 0} %</span></span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+      {!isFilter && (sugg.length > 0 ? (
+        <div className="space-y-1.5 border-t border-[var(--border)] pt-2">
+          <div className="text-[11px] text-[var(--muted)]">
+            Filtros sugeridos (en rojo, lo que perdía en el 70 % antiguo). Al probarlos se añaden a la tabla y ves si también ganan en lo reciente:
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {sugg.map((s) => (
+              <Button key={s.id} className="py-1.5 text-left compact:w-full compact:py-2.5" disabled={busy} onClick={() => onTry(s)}>
+                <Filter className="h-3.5 w-3.5 shrink-0" /> Probar {s.name.split(' + ').slice(-1)[0]}
+              </Button>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <div className="border-t border-[var(--border)] pt-2 text-[11px] text-[var(--muted)]">No hay horas, días ni dirección que pierdan de forma clara: no hace falta filtrar.</div>
+      ))}
+    </div>
   );
 }
