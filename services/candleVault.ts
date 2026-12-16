@@ -7,6 +7,9 @@
  * se movieran. Aquí cada vela cerrada se guarda la primera vez que se ve y, desde entonces, se usa
  * siempre esa: lo que ya has visto en el gráfico no vuelve a cambiar.
  *
+ * Solo se guardan velas del historial (minuto a minuto del proveedor), no las formadas en vivo con
+ * el precio consultado cada pocos segundos, que tienen las mechas incompletas.
+ *
  * Solo se guardan velas reales (nunca las de ejemplo) y solo en este dispositivo.
  */
 import type { Candle, Timeframe } from '@/types';
@@ -27,8 +30,12 @@ function db(): Promise<IDBDatabase | null> {
   if (!dbp) {
     dbp = new Promise((resolve) => {
       try {
-        const req = indexedDB.open(DB, 1);
-        req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains(STORE)) req.result.createObjectStore(STORE); };
+        // v2: la v1 también guardaba velas formadas en vivo (mechas incompletas); se descartan
+        const req = indexedDB.open(DB, 2);
+        req.onupgradeneeded = () => {
+          if (req.result.objectStoreNames.contains(STORE)) req.result.deleteObjectStore(STORE);
+          req.result.createObjectStore(STORE);
+        };
         req.onsuccess = () => resolve(req.result);
         req.onerror = () => resolve(null);
       } catch {
@@ -113,16 +120,6 @@ export async function mergeWithVault(symbol: string, tf: Timeframe, candles: Can
   for (const [t, c] of m) if (t >= first && t <= last && !out.has(t)) out.set(t, c);
   if (added) save(key);
   return [...out.values()].sort((a, b) => a.time - b.time);
-}
-
-/** Vela que acaba de cerrar en vivo: se guarda tal como se vio (si no estaba ya) */
-export function keepClosed(symbol: string, tf: Timeframe, c: Candle) {
-  const key = vaultKey(symbol, tf);
-  load(key).then((m) => {
-    if (m.has(c.time) || !Number.isFinite(c.close)) return;
-    m.set(c.time, { ...c });
-    save(key);
-  }).catch(() => { /* sin IndexedDB */ });
 }
 
 /** Borra todas las velas guardadas (Ajustes → Proveedores de datos) */
