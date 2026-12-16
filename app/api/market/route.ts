@@ -4,6 +4,7 @@ import type { Timeframe } from '@/types';
 import { isValidTf } from '@/utils/timeframes';
 import { spotHistory, spotLive, tdHistory, tdPrice, yfHistory, yfPrice } from '@/services/marketServer';
 import type { HistoryResponse, PriceResponse } from '@/services/marketServer';
+import { oandaHistory, oandaPrice } from '@/services/oandaServer';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -43,7 +44,7 @@ export async function GET(req: NextRequest) {
     if (sq) {
       try {
         const r = await spotHistory(yf, sq, ga, tf, limit, deep);
-        return { provider: 'spot', symbol, candles: r.candles, source: r.source };
+        return { provider: 'spot', symbol, candles: r.candles, source: r.source, basis: r.basis };
       } catch {
         /* sin spot: seguimos con Yahoo */
       }
@@ -62,6 +63,12 @@ export async function GET(req: NextRequest) {
     return { provider: 'yahoo', symbol, time: now, ...(await yfPrice(yf)) };
   };
   const useTd = key.length > 0 && p.get('prefer') !== 'yahoo';
+  // OANDA (token personal, cuenta demo gratuita): precio real de bróker; si falla, seguimos como siempre
+  const oaToken = req.headers.get('x-oanda-token')?.trim() ?? '';
+  const oaEnv = req.headers.get('x-oanda-env') === 'live' ? 'live' : 'practice';
+  const oa = (p.get('oa') ?? '').slice(0, 20);
+  const useOa = oaToken.length > 0 && oa.length > 0;
+  let oaWarn = '';
 
   try {
     if (action === 'history') {
@@ -69,6 +76,13 @@ export async function GET(req: NextRequest) {
       if (!isValidTf(tf)) return NextResponse.json({ error: 'Temporalidad inválida' }, { status: 400 });
       const limit = Math.max(50, Math.min(deep ? 20_000 : 1000, Number(p.get('limit')) || 1000));
       let body: HistoryResponse;
+      if (useOa) {
+        try {
+          return NextResponse.json({ provider: 'oanda', symbol, candles: await oandaHistory(oa, tf, limit, oaToken, oaEnv, deep) } satisfies HistoryResponse, { headers: { 'Cache-Control': 'no-store' } });
+        } catch (e) {
+          oaWarn = `${(e as Error).message} → usando otra fuente`;
+        }
+      }
       if (useTd) {
         try {
           body = { provider: 'twelvedata', symbol, candles: await tdHistory(td, tf, limit, key) };
@@ -78,6 +92,7 @@ export async function GET(req: NextRequest) {
       } else {
         body = await freeHistory(tf, limit);
       }
+      if (oaWarn) body.warning = body.warning ? `${oaWarn} · ${body.warning}` : oaWarn;
       return NextResponse.json(body, { headers: { 'Cache-Control': 'no-store' } });
     }
 
@@ -85,6 +100,13 @@ export async function GET(req: NextRequest) {
       const pollMs = Math.max(2000, Math.min(120_000, Number(p.get('poll')) || 10_000));
       let body: PriceResponse;
       const now = Math.floor(Date.now() / 1000);
+      if (useOa) {
+        try {
+          return NextResponse.json({ provider: 'oanda', symbol, time: now, ...(await oandaPrice(oa, oaToken, oaEnv, Math.max(1000, pollMs - 500))) } satisfies PriceResponse, { headers: { 'Cache-Control': 'no-store' } });
+        } catch (e) {
+          oaWarn = (e as Error).message;
+        }
+      }
       if (useTd) {
         try {
           body = { provider: 'twelvedata', symbol, time: now, ...(await tdPrice(td, key, pollMs - 500)) };
@@ -94,11 +116,12 @@ export async function GET(req: NextRequest) {
       } else {
         body = await freePrice(now);
       }
+      if (oaWarn) body.warning = body.warning ? `${oaWarn} · ${body.warning}` : oaWarn;
       return NextResponse.json(body, { headers: { 'Cache-Control': 'no-store' } });
     }
 
     return NextResponse.json({ error: 'Acción desconocida' }, { status: 400 });
   } catch (e) {
-    return NextResponse.json({ error: (e as Error).message }, { status: 502 });
+    return NextResponse.json({ error: oaWarn ? `${oaWarn} · ${(e as Error).message}` : (e as Error).message }, { status: 502 });
   }
 }

@@ -27,6 +27,8 @@ export interface SymbolInfo {
   providerSymbol?: string;
   /** Símbolo en Yahoo Finance (respaldo sin API key, p. ej. "GC=F") */
   yahooSymbol?: string;
+  /** Instrumento de OANDA (XAU_USD, NAS100_USD…) si no se deduce del símbolo */
+  oandaSymbol?: string;
   /** Spot real sin API key (metales): par en Swissquote y código en gold-api.com */
   spot?: { swissquote: string; goldApi: string };
   category: SymbolCategory;
@@ -84,6 +86,9 @@ export interface ChartSettings {
   /** Apariencia automática: tema Atalaya claro u oscuro según el sistema (se desactiva al tocar colores) */
   autoAppearance: boolean;
   twelveDataApiKey: string;
+  /** Token personal de OANDA (cuenta demo gratuita o real): precio y velas de bróker */
+  oandaToken: string;
+  oandaEnv: 'practice' | 'live';
   /** Intervalo de sondeo del precio en vivo para Forex/metales (ms) */
   marketPollMs: number;
   /** La watchlist usa Yahoo para Forex aunque haya API key (ahorra créditos de Twelve Data) */

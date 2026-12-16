@@ -20,14 +20,14 @@ import { mergeScripts, sameScripts } from '@/utils/scriptMerge';
 
 const PREFIX = 'atalaya:';
 /** claves que son de este aparato y no se suben */
-const LOCAL_ONLY = new Set(['atalaya:pwa', 'atalaya:scriptState']);
+const LOCAL_ONLY = new Set(['atalaya:pwa', 'atalaya:scriptState', 'atalaya:spotBasis']);
 /** si alguna tiene contenido, el dispositivo «tiene datos» y al vincular se pregunta qué conservar */
 const MEANINGFUL = ['atalaya:drawings', 'atalaya:scripts', 'atalaya:alerts', 'atalaya:journal', 'atalaya:templates', 'atalaya:customSymbols'];
 const META_KEY = 'atalaya-cloud-meta';
 const DEVICE_KEY = 'atalaya-device-id';
 // campos que no salen de este dispositivo: secretos y el estado de paneles (en el móvil y el PC son distintos)
 const SECRET_FIELDS: Record<string, string[]> = {
-  'atalaya:settings': ['twelveDataApiKey'],
+  'atalaya:settings': ['twelveDataApiKey', 'oandaToken'],
   'atalaya:ui': ['rightPanelOpen', 'rightTab', 'editorOpen', 'editorHeight'],
 };
 /** claves que se fusionan en vez de sobrescribirse */

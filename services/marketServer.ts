@@ -6,7 +6,7 @@ import type { Candle, Timeframe } from '@/types';
 import { pickBase, tfFactor } from '@/utils/timeframes';
 import { aggregateCandles } from '@/utils/candles';
 
-export type FeedProvider = 'twelvedata' | 'yahoo' | 'spot';
+export type FeedProvider = 'twelvedata' | 'yahoo' | 'spot' | 'oanda';
 
 export interface HistoryResponse {
   provider: FeedProvider;
@@ -14,6 +14,8 @@ export interface HistoryResponse {
   candles: Candle[];
   /** origen del precio spot (Swissquote / gold-api.com) */
   source?: string;
+  /** base spot − futuro sumada a las velas (solo provider 'spot') */
+  basis?: number;
   warning?: string;
 }
 
@@ -258,6 +260,7 @@ export async function spotHistory(yfSymbol: string, sqPair: string, gaCode: stri
   return {
     candles: candles.map((c) => ({ ...c, open: c.open + b.basis, high: c.high + b.basis, low: c.low + b.basis, close: c.close + b.basis })),
     source: b.source,
+    basis: b.basis,
   };
 }
 

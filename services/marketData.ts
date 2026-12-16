@@ -14,14 +14,15 @@
 import type { Candle, ProviderId, SymbolInfo, TickerData, Timeframe } from '@/types';
 import { alignTime, nowSec, pickBase, prevBar, tfFactor, tfSeconds } from '@/utils/timeframes';
 import { aggregateCandles } from '@/utils/candles';
-import { toTwelveDataSymbol, toYahooSymbol } from '@/config/symbols';
+import { toOandaSymbol, toTwelveDataSymbol, toYahooSymbol } from '@/config/symbols';
 
 /** Fuente real de los datos (para el indicador de conexión) */
-export type FeedKind = 'binance' | 'twelvedata' | 'yahoo' | 'spot' | 'synthetic';
+export type FeedKind = 'binance' | 'twelvedata' | 'oanda' | 'yahoo' | 'spot' | 'synthetic';
 
 export const FEED_LABEL: Record<FeedKind, string> = {
   binance: 'Binance',
   twelvedata: 'Twelve Data',
+  oanda: 'OANDA',
   yahoo: 'Yahoo Feed',
   spot: 'Spot (Swissquote)',
   synthetic: 'Sintético',
@@ -40,6 +41,8 @@ export interface HistoryResult {
 
 export interface FeedConfig {
   twelveDataApiKey: string;
+  oandaToken?: string;
+  oandaEnv?: 'practice' | 'live';
   marketPollMs: number;
   watchlistViaYahoo: boolean;
 }
@@ -428,7 +431,7 @@ class SyntheticAdapter implements MarketDataAdapter {
 
 // ─── Forex / Metales vía /api/market ────────────────────────────────
 interface PriceMsg {
-  provider: 'twelvedata' | 'yahoo' | 'spot';
+  provider: 'twelvedata' | 'yahoo' | 'spot' | 'oanda';
   price: number;
   prevClose: number | null;
   marketOpen: boolean;
@@ -442,13 +445,23 @@ type PriceListener = (m: PriceMsg) => void;
  * misma petición. El intervalo es el mínimo pedido por los suscriptores, y el
  * servidor además cachea las respuestas para no gastar créditos de Twelve Data.
  */
+/** Cabeceras con las claves del usuario (solo viajan a su propio servidor /api/market) */
+export function feedHeaders(cfg: FeedConfig, withTd = true): Record<string, string> | undefined {
+  const h: Record<string, string> = {};
+  const k = cfg.twelveDataApiKey.trim();
+  if (k && withTd) h['x-twelvedata-key'] = k;
+  const t = cfg.oandaToken?.trim();
+  if (t) { h['x-oanda-token'] = t; h['x-oanda-env'] = cfg.oandaEnv === 'live' ? 'live' : 'practice'; }
+  return Object.keys(h).length ? h : undefined;
+}
+
 class PricePoller {
   private listeners = new Map<PriceListener, number>();
   private timer: ReturnType<typeof setTimeout> | null = null;
   private last: PriceMsg | null = null;
   private failures = 0;
 
-  constructor(private url: string, private apiKey: string, private onEmpty: () => void) {}
+  constructor(private url: string, private headers: Record<string, string> | undefined, private onEmpty: () => void) {}
 
   add(fn: PriceListener, intervalMs: number): () => void {
     this.listeners.set(fn, intervalMs);
@@ -475,7 +488,7 @@ class PricePoller {
     this.timer = null;
     try {
       const res = await fetch(`${this.url}&poll=${this.interval()}`, {
-        headers: this.apiKey ? { 'x-twelvedata-key': this.apiKey } : undefined,
+        headers: this.headers,
         cache: 'no-store',
       });
       const json = (await res.json()) as PriceMsg & { error?: string };
@@ -496,6 +509,29 @@ class PricePoller {
 
 const pollers = new Map<string, PricePoller>();
 
+/**
+ * Sin API key, el historial del oro/plata son futuros de Yahoo + la base spot − futuro de ese momento.
+ * Esa base baila unos dólares entre cargas, así que cada recarga movía todas las velas (y con ellas
+ * los TP/SL que tocaban las operaciones de los indicadores). Se fija la base por símbolo y solo se
+ * actualiza si se aleja más de un 0,1 % (p. ej. al cambiar de contrato de futuros).
+ */
+const BASIS_KEY = 'atalaya:spotBasis';
+function pinBasis(symbol: string, candles: Candle[], basis: number): Candle[] {
+  if (typeof localStorage === 'undefined' || !candles.length) return candles;
+  let pins: Record<string, number> = {};
+  try { pins = JSON.parse(localStorage.getItem(BASIS_KEY) ?? '{}') ?? {}; } catch { /* nada guardado */ }
+  const last = candles[candles.length - 1].close;
+  const pin = pins[symbol];
+  if (typeof pin !== 'number' || !Number.isFinite(pin) || Math.abs(pin - basis) > Math.abs(last) * 0.001) {
+    pins[symbol] = basis;
+    try { localStorage.setItem(BASIS_KEY, JSON.stringify(pins)); } catch { /* almacenamiento lleno */ }
+    return candles;
+  }
+  const d = pin - basis;
+  if (d === 0) return candles;
+  return candles.map((c) => ({ ...c, open: c.open + d, high: c.high + d, low: c.low + d, close: c.close + d }));
+}
+
 class MarketProxyAdapter implements MarketDataAdapter {
   readonly id = 'market' as const;
   readonly label = 'Twelve Data / Yahoo';
@@ -503,12 +539,11 @@ class MarketProxyAdapter implements MarketDataAdapter {
 
   private params(sym: SymbolInfo) {
     const spot = sym.spot ? `&sq=${encodeURIComponent(sym.spot.swissquote)}&ga=${encodeURIComponent(sym.spot.goldApi)}` : '';
-    return `symbol=${encodeURIComponent(sym.symbol)}&td=${encodeURIComponent(toTwelveDataSymbol(sym))}&yf=${encodeURIComponent(toYahooSymbol(sym))}${spot}`;
+    return `symbol=${encodeURIComponent(sym.symbol)}&td=${encodeURIComponent(toTwelveDataSymbol(sym))}&yf=${encodeURIComponent(toYahooSymbol(sym))}&oa=${encodeURIComponent(toOandaSymbol(sym))}${spot}`;
   }
 
-  private headers(): HeadersInit | undefined {
-    const k = this.cfg.twelveDataApiKey.trim();
-    return k ? { 'x-twelvedata-key': k } : undefined;
+  private headers(): Record<string, string> | undefined {
+    return feedHeaders(this.cfg);
   }
 
   async fetchHistory(sym: SymbolInfo, tf: Timeframe, limit = 1000, signal?: AbortSignal, deep = false): Promise<HistoryResult> {
@@ -517,19 +552,20 @@ class MarketProxyAdapter implements MarketDataAdapter {
       signal,
       cache: 'no-store',
     });
-    const json = (await res.json()) as { provider?: 'twelvedata' | 'yahoo' | 'spot'; candles?: Candle[]; warning?: string; error?: string };
+    const json = (await res.json()) as { provider?: 'twelvedata' | 'yahoo' | 'spot' | 'oanda'; candles?: Candle[]; warning?: string; error?: string; basis?: number };
     if (!res.ok || json.error || !json.candles?.length) throw new Error(json.error ?? `/api/market respondió ${res.status}`);
-    return { candles: json.candles, feed: json.provider ?? 'yahoo', warning: json.warning };
+    const candles = json.provider === 'spot' && typeof json.basis === 'number' ? pinBasis(sym.symbol, json.candles, json.basis) : json.candles;
+    return { candles, feed: json.provider ?? 'yahoo', warning: json.warning };
   }
 
   private subscribePrice(sym: SymbolInfo, preferYahoo: boolean, intervalMs: number, fn: PriceListener) {
-    const key = this.cfg.twelveDataApiKey.trim();
+    const key = `${this.cfg.twelveDataApiKey.trim().slice(-6)}|${(this.cfg.oandaToken ?? '').trim().slice(-6)}|${this.cfg.oandaEnv ?? ''}`;
     const mode = preferYahoo ? 'yahoo' : 'auto';
     const id = `${sym.symbol}|${mode}|${key.slice(-6)}`;
     let p = pollers.get(id);
     if (!p) {
       const url = `/api/market?action=price&${this.params(sym)}${preferYahoo ? '&prefer=yahoo' : ''}`;
-      p = new PricePoller(url, preferYahoo ? '' : key, () => pollers.delete(id));
+      p = new PricePoller(url, feedHeaders(this.cfg, !preferYahoo), () => pollers.delete(id));
       pollers.set(id, p);
     }
     return p.add(fn, intervalMs);
@@ -546,7 +582,7 @@ class MarketProxyAdapter implements MarketDataAdapter {
       onUpdate({ kind: 'status', feed: m.provider, marketOpen: m.marketOpen, warning: m.warning });
       real = m.price;
       // Modo gratuito (Yahoo / spot): animamos ticks ligeros sobre el último precio real
-      simulate = m.provider !== 'twelvedata' && m.marketOpen;
+      simulate = m.provider !== 'twelvedata' && m.provider !== 'oanda' && m.marketOpen;
       shown = m.price;
       onUpdate({ kind: 'tick', time: nowSec(), price: m.price, volume: 0 });
     });
@@ -569,7 +605,8 @@ class MarketProxyAdapter implements MarketDataAdapter {
 
   subscribeTicker(sym: SymbolInfo, onTicker: (t: TickerData) => void): () => void {
     const preferYahoo = this.cfg.watchlistViaYahoo || !this.cfg.twelveDataApiKey.trim();
-    const interval = preferYahoo ? Math.max(this.cfg.marketPollMs, 10_000) : Math.max(this.cfg.marketPollMs, 60_000);
+    const oanda = !!this.cfg.oandaToken?.trim();
+    const interval = oanda ? Math.max(this.cfg.marketPollMs, 5_000) : preferYahoo ? Math.max(this.cfg.marketPollMs, 10_000) : Math.max(this.cfg.marketPollMs, 60_000);
     return this.subscribePrice(sym, preferYahoo, interval, (m) => {
       onTicker({
         symbol: sym.symbol,
@@ -588,7 +625,7 @@ const proxyCache = new Map<string, MarketProxyAdapter>();
 export function resolveAdapter(sym: SymbolInfo, cfg: FeedConfig): MarketDataAdapter {
   if (sym.provider === 'binance') return binance;
   if (sym.provider === 'market') {
-    const k = `${cfg.twelveDataApiKey.trim()}|${cfg.marketPollMs}|${cfg.watchlistViaYahoo}`;
+    const k = `${cfg.twelveDataApiKey.trim()}|${cfg.oandaToken?.trim() ?? ''}|${cfg.oandaEnv ?? ''}|${cfg.marketPollMs}|${cfg.watchlistViaYahoo}`;
     let a = proxyCache.get(k);
     if (!a) {
       a = new MarketProxyAdapter(cfg);
