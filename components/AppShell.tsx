@@ -24,6 +24,7 @@ import { useAutoAppearance } from '@/hooks/useAutoAppearance';
 
 // Ventanas pesadas: se descargan sólo al abrirlas
 const BacktestModal = dynamic(() => import('./backtest/BacktestModal'), { ssr: false });
+const ResultsModal = dynamic(() => import('./results/ResultsModal'), { ssr: false });
 const JournalModal = dynamic(() => import('./journal/JournalModal'), { ssr: false });
 const ShareModal = dynamic(() => import('./share/ShareModal'), { ssr: false });
 const WelcomeTour = dynamic(() => import('./onboarding/WelcomeTour'), { ssr: false });
@@ -75,6 +76,7 @@ export default function AppShell() {
       <BottomNav />
       {settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} />}
       {modal === 'backtest' && <BacktestModal onClose={closeModal} />}
+      {modal === 'results' && <ResultsModal onClose={closeModal} />}
       {modal === 'journal' && <JournalModal onClose={closeModal} />}
       {modal === 'share' && <ShareModal />}
       {modal === 'tour' && <WelcomeTour />}

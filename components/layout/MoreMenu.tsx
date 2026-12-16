@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import type { ComponentType, ReactNode } from 'react';
 import {
-  Bell, CalendarDays, ChevronLeft, CodeXml, Download, Ellipsis, FlaskConical, History, LayoutGrid, LayoutTemplate,
+  Bell, CalendarDays, ChartColumnIncreasing, ChevronLeft, CodeXml, Download, Ellipsis, FlaskConical, History, LayoutGrid, LayoutTemplate,
   List, NotebookPen, Radio, Scale, Settings, Share2, CircleHelp,
 } from 'lucide-react';
 import { layoutStore, settingsStore, uiStore, type UiState } from '@/hooks/stores';
@@ -118,6 +118,7 @@ function Body({ close, onOpenSettings }: { close: () => void; onOpenSettings: ()
       )}
       <Section title="Herramientas">
         <div className="grid grid-cols-4 gap-2">
+          <Tile icon={ChartColumnIncreasing} label="Resultados" onClick={run(() => modalStore.set('results'))} />
           <Tile icon={Share2} label="Compartir" onClick={run(() => modalStore.set('share'))} />
           <Tile
             icon={History}

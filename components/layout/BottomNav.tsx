@@ -1,13 +1,15 @@
 'use client';
 import type { ComponentType } from 'react';
-import { Bell, CalendarDays, ChartCandlestick, List, Scale } from 'lucide-react';
+import { Bell, CalendarDays, ChartCandlestick, ChartColumnIncreasing, List, Scale } from 'lucide-react';
+import { modalStore } from '@/hooks/ephemeral';
 import { uiStore, type UiState } from '@/hooks/stores';
 import { alertsStore } from '@/hooks/alerts';
 import { usePhone } from '@/hooks/useMedia';
 
 type Icon = ComponentType<{ className?: string }>;
-const ITEMS: { id: 'chart' | UiState['rightTab']; label: string; icon: Icon }[] = [
+const ITEMS: { id: 'chart' | 'results' | UiState['rightTab']; label: string; icon: Icon }[] = [
   { id: 'chart', label: 'Gráfico', icon: ChartCandlestick },
+  { id: 'results', label: 'Resultados', icon: ChartColumnIncreasing },
   { id: 'watchlist', label: 'Lista', icon: List },
   { id: 'alerts', label: 'Alertas', icon: Bell },
   { id: 'calendar', label: 'Agenda', icon: CalendarDays },
@@ -30,7 +32,7 @@ export default function BottomNav() {
             key={it.id}
             aria-current={on ? 'page' : undefined}
             onClick={() =>
-              uiStore.set({
+              it.id === 'results' ? modalStore.set('results') : uiStore.set({
                 ...uiStore.get(),
                 ...(it.id === 'chart' ? { rightPanelOpen: false } : { rightPanelOpen: true, rightTab: it.id, editorOpen: false }),
               })
