@@ -4,6 +4,7 @@ import { applyLiveUpdate, resolveAdapter, syntheticAdapter, FEED_LABEL } from '@
 import type { FeedConfig, FeedKind, LiveUpdate } from '@/services/marketData';
 import type { Candle, SymbolInfo, Timeframe } from '@/types';
 import { feedStatusStore } from './ephemeral';
+import { keepClosed } from '@/services/candleVault';
 import { friendlyError } from '@/utils/friendlyError';
 
 export interface MarketDataState {
@@ -68,6 +69,7 @@ export function useMarketData(sym: SymbolInfo, tf: Timeframe, cfg: FeedConfig, p
       raf = 0;
       if (disposed) return;
       let ticked = false;
+      const before = candles.length;
       for (const u of pending) {
         if (u.kind === 'status') {
           if (u.feed !== feed || u.warning) {
@@ -82,6 +84,10 @@ export function useMarketData(sym: SymbolInfo, tf: Timeframe, cfg: FeedConfig, p
         }
       }
       pending.length = 0;
+      // velas que acaban de cerrar en vivo (oro, divisas…): se guardan tal como se han visto
+      if (candles.length > before && before > 0 && s.provider === 'market' && feed !== 'synthetic') {
+        for (let k = before - 1; k < candles.length - 1; k++) keepClosed(s.symbol, tf, candles[k]);
+      }
       if (ticked) {
         publish({ live: true });
         setState((st) => ({ ...st, candles }));
