@@ -133,6 +133,10 @@ export interface IndicatorInstance {
   params: Record<string, number | string | boolean>;
   /** Colores personalizados por título de plot */
   colors: Record<string, string>;
+  /** Temporalidades en las que se calcula y se ve (vacío o sin definir = todas), como en TradingView */
+  tfs?: Timeframe[];
+  /** Temporalidades en las que NO se muestra (para «todas menos…», p. ej. tras crear una copia para M15) */
+  notTfs?: Timeframe[];
 }
 
 export interface PaneState {

@@ -147,3 +147,10 @@ export function tfLongLabel(tf: Timeframe): string {
   if (!p) return tf;
   return `${p.n} ${UNIT_LABEL[p.unit][p.n === 1 ? 0 : 1]}`;
 }
+
+/** Nombre corto estilo MetaTrader: 3m → M3, 1h → H1, 1D → D1, 1W → W1, 1M → MN1 */
+export function tfShortLabel(tf: Timeframe): string {
+  const p = parseTf(tf);
+  if (!p) return tf;
+  return p.unit === 'm' ? `M${p.n}` : p.unit === 'h' ? `H${p.n}` : p.unit === 'D' ? `D${p.n}` : p.unit === 'W' ? `W${p.n}` : `MN${p.n}`;
+}

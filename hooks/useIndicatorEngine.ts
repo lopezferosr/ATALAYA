@@ -12,6 +12,7 @@ import type { FeedConfig } from '@/services/marketData';
 import { isValidTf, tfEnd, tfSeconds } from '@/utils/timeframes';
 import type { ScriptGraphics } from '@/components/chart/primitives/ScriptGraphicsPrimitive';
 import { allScripts, useAllScripts } from './stores';
+import { shownOnTf } from './layoutActions';
 import { indicatorResultsStore, replayStore } from './ephemeral';
 import { indicatorMetaStore } from './ephemeral';
 import { evaluateIndicatorAlerts } from './alerts';
@@ -53,7 +54,7 @@ export function useIndicatorEngine(
 
   // Clave de lo que afecta al cálculo (no a los colores/visibilidad)
   const calcKey = JSON.stringify(
-    pane.indicators.map((i) => [i.id, i.scriptId, i.params, scripts.find((s) => s.id === i.scriptId)?.code ?? '']),
+    pane.indicators.map((i) => [i.id, i.scriptId, i.params, scripts.find((s) => s.id === i.scriptId)?.code ?? '', shownOnTf(i, pane.timeframe)]),
   );
 
   // ── Ejecución ──
@@ -79,6 +80,8 @@ export function useIndicatorEngine(
       const times = data.map((c) => c.time);
       const out: Record<string, LocalResult> = {};
       for (const inst of pane.indicators) {
+        // solo en las temporalidades elegidas para este indicador (no se calcula en las demás)
+        if (!shownOnTf(inst, pane.timeframe)) continue;
         const script = allScripts().find((s) => s.id === inst.scriptId);
         if (!script) continue;
         // Un script que excedió el tiempo no se re-ejecuta en cada tick

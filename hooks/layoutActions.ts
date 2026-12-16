@@ -1,6 +1,6 @@
 'use client';
 import { layoutStore } from './stores';
-import type { IndicatorInstance, PaneState } from '@/types';
+import type { IndicatorInstance, PaneState, Timeframe } from '@/types';
 import { uid } from '@/utils/id';
 
 export function updatePane(index: number, patch: Partial<PaneState>) {
@@ -16,6 +16,12 @@ export function updatePane(index: number, patch: Partial<PaneState>) {
 
 export function setActiveSymbol(symbol: string) {
   updatePane(layoutStore.get().activePane, { symbol });
+}
+
+/** ¿El indicador se muestra en esta temporalidad? (sin lista = en todas) */
+export function shownOnTf(inst: IndicatorInstance, tf: Timeframe): boolean {
+  if (inst.notTfs?.includes(tf)) return false;
+  return !inst.tfs || inst.tfs.length === 0 || inst.tfs.includes(tf);
 }
 
 export function addIndicator(paneIndex: number, scriptId: string) {

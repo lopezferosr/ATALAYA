@@ -19,7 +19,7 @@ export function saveTemplate(name: string, withStyle: boolean) {
   const t: ChartTemplate = {
     id: uid('tpl_'),
     name: name.trim() || 'Plantilla',
-    indicators: pane.indicators.map(({ scriptId, visible, params, colors }) => ({ scriptId, visible, params: { ...params }, colors: { ...colors } })),
+    indicators: pane.indicators.map(({ scriptId, visible, params, colors, tfs, notTfs }) => ({ scriptId, visible, params: { ...params }, colors: { ...colors }, ...(tfs?.length ? { tfs: [...tfs] } : {}), ...(notTfs?.length ? { notTfs: [...notTfs] } : {}) })),
     style,
     scripts: userScripts().filter((sc) => pane.indicators.some((i) => i.scriptId === sc.id)),
     createdAt: Date.now(),

@@ -4,7 +4,8 @@ import { Eye, EyeOff, Settings2, Trash2, AlertCircle } from 'lucide-react';
 import type { Candle, PaneState, SymbolInfo } from '@/types';
 import { scriptsStore, useAllScripts } from '@/hooks/stores';
 import { TEMPLATE_SCRIPTS } from '@/utils/scriptTemplates';
-import { removeIndicator, updateIndicator } from '@/hooks/layoutActions';
+import { removeIndicator, shownOnTf, updateIndicator } from '@/hooks/layoutActions';
+import { tfShortLabel } from '@/utils/timeframes';
 import { formatPrice } from '@/utils/format';
 import type { LocalResult } from '@/hooks/useIndicatorEngine';
 import IndicatorSettingsModal from './IndicatorSettingsModal';
@@ -46,12 +47,20 @@ export default function ChartLegend({ pane, paneIndex, sym, candle, prev, precis
         </div>
         {pane.indicators.map((inst) => {
           const script = scripts.find((s) => s.id === inst.scriptId);
-          const r = results[inst.id]?.result;
+          const onTf = shownOnTf(inst, pane.timeframe);
+          const r = onTf ? results[inst.id]?.result : undefined;
           const idx = hoverIndex !== null && r && r.plots[0] && hoverIndex < r.plots[0].data.length ? hoverIndex : (r?.plots[0]?.data.length ?? 1) - 1;
           return (
             <div key={inst.id} className="group pointer-events-auto flex w-fit items-center gap-1.5 rounded px-1 py-0.5 hover:bg-[var(--hover)]">
               {script ? (
-                <span className={`${inst.visible ? 'text-[var(--text)]' : 'text-[var(--muted)] line-through'}`}>{script.name}</span>
+                <span className={`${inst.visible && onTf ? 'text-[var(--text)]' : 'text-[var(--muted)]'} ${inst.visible ? '' : 'line-through'}`}>
+                  {script.name}
+                  {!onTf && (
+                    <span className="ml-1 text-[10.5px]" title="Este indicador no se calcula en esta temporalidad (cámbialo en sus ajustes)">
+                      · {inst.tfs?.length ? `solo ${inst.tfs.map(tfShortLabel).join(', ')}` : `oculto en ${tfShortLabel(pane.timeframe)}`}
+                    </span>
+                  )}
+                </span>
               ) : (
                 <MissingScript scriptId={inst.scriptId} />
               )}
@@ -89,6 +98,7 @@ export default function ChartLegend({ pane, paneIndex, sym, candle, prev, precis
       {editing && (
         <IndicatorSettingsModal
           paneIndex={paneIndex}
+          timeframe={pane.timeframe}
           instance={pane.indicators.find((i) => i.id === editing)}
           result={results[editing]?.result}
           onClose={() => setEditing(null)}

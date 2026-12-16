@@ -4,7 +4,7 @@ import { Check, ChartNoAxesColumn, Filter, History, Plus, Sparkles, Square } fro
 import type { Timeframe } from '@/types';
 import { layoutStore, settingsStore, useAllScripts } from '@/hooks/stores';
 import { feedStatusStore, indicatorMetaStore } from '@/hooks/ephemeral';
-import { addIndicator, updateIndicator } from '@/hooks/layoutActions';
+import { addIndicator, shownOnTf, updateIndicator } from '@/hooks/layoutActions';
 import { getChart } from '@/utils/chartRegistry';
 import { createPersistentStore } from '@/utils/persistentStore';
 import { formatNumber } from '@/utils/format';
@@ -87,6 +87,8 @@ export default function ResultsModal({ onClose }: { onClose: () => void }) {
   const [rows, setRows] = useState<Row[] | null>(() => (last.improve && src && last.improve.key === keyOf(src) ? last.improve.rows : null));
   const [detail, setDetail] = useState<string | null>(null);
   const [applied, setApplied] = useState<string | null>(null);
+  // aplicar como copia solo para la temporalidad elegida (las demás siguen con sus ajustes)
+  const [onlyTf, setOnlyTf] = useState(false);
   const stop = useRef(false);
   const loaderRef = useRef<{ key: string; load: HistoryLoader } | null>(null);
   useEffect(() => () => { stop.current = true; }, []);
@@ -191,10 +193,16 @@ export default function ResultsModal({ onClose }: { onClose: () => void }) {
   const apply = (v: Variant) => {
     if (!src) return;
     const params = { ...src.params, ...v.params };
-    if (src.instId) updateIndicator(paneIndex, src.instId, { params });
+    const inst = src.instId ? pane.indicators.find((i) => i.id === src.instId) : undefined;
+    if (inst && (!onlyTf || (inst.tfs?.length === 1 && inst.tfs[0] === tf))) updateIndicator(paneIndex, inst.id, { params });
     else {
+      if (inst && onlyTf && shownOnTf(inst, tf)) {
+        // el original deja de verse en esta temporalidad; la copia la sustituye
+        if (inst.tfs?.length) updateIndicator(paneIndex, inst.id, { tfs: inst.tfs.filter((x) => x !== tf) });
+        else updateIndicator(paneIndex, inst.id, { notTfs: [...(inst.notTfs ?? []), tf] });
+      }
       const id = addIndicator(paneIndex, src.scriptId);
-      updateIndicator(paneIndex, id, { params });
+      updateIndicator(paneIndex, id, onlyTf ? { params, tfs: [tf] } : { params });
     }
     setApplied(v.id);
     setRows(null);
@@ -268,7 +276,7 @@ export default function ResultsModal({ onClose }: { onClose: () => void }) {
         {tab === 'improve' && (
           <div className="space-y-3">
             {variants.length === 0 ? (
-              <Empty icon={Sparkles} text="Las mejoras automáticas están disponibles para tus indicadores «Smart Trading System» y «EMA RSI ADX». Elige uno arriba." />
+              <Empty icon={Sparkles} text="Las mejoras automáticas están disponibles para los indicadores de «Mis indicadores» (Smart Trading, EMA RSI ADX, Ruptura de Londres, Pullback de tendencia y Reversión a la media). Elige uno arriba." />
             ) : (
               <>
                 <div className="flex flex-wrap items-center gap-2">
@@ -286,6 +294,13 @@ export default function ResultsModal({ onClose }: { onClose: () => void }) {
                   </Button>
                   {busy && <Button className="py-2 compact:w-full compact:py-3" onClick={() => { stop.current = true; }}><Square className="h-3 w-3" /> Parar</Button>}
                 </div>
+                <label className="flex items-start gap-2 text-xs">
+                  <input type="checkbox" checked={onlyTf} onChange={(e) => setOnlyTf(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--accent)]" />
+                  <span>
+                    Al aplicar, usar estos ajustes <b>solo en {tfLabel(tf)}</b>: se añade una copia del indicador que solo se ve en {tfLabel(tf)}
+                    y el original sigue igual en las demás temporalidades.
+                  </span>
+                </label>
                 <p className="text-[11px] leading-snug text-[var(--muted)]">
                   Compara tus ajustes con {variants.length} alternativas (opciones que ya tiene el indicador) sobre todo el historial de {tfLabel(tf)} y después las va juntando mientras sigan sumando.
                   La ganancia es arriesgando un {formatNumber(riskPct, 1)} % del saldo por operación (lote según la distancia al SL), con interés compuesto. El indicador no cambia: solo se aplican si tú lo pides.

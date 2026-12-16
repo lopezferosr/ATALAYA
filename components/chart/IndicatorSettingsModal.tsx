@@ -1,21 +1,24 @@
 'use client';
 import { useState } from 'react';
-import type { IndicatorInstance, ScriptInputDef, ScriptResult } from '@/types';
+import type { IndicatorInstance, ScriptInputDef, ScriptResult, Timeframe } from '@/types';
 import { ChevronDown } from 'lucide-react';
-import { updateIndicator } from '@/hooks/layoutActions';
-import { useAllScripts } from '@/hooks/stores';
+import { shownOnTf, updateIndicator } from '@/hooks/layoutActions';
+import { uiStore, useAllScripts } from '@/hooks/stores';
+import { TIMEFRAMES, compareTf, tfShortLabel } from '@/utils/timeframes';
 import Modal from '@/components/ui/Modal';
 import ColorField from '@/components/ui/ColorField';
 import Button from '@/components/ui/Button';
 
 interface Props {
   paneIndex: number;
+  /** temporalidad actual del gráfico */
+  timeframe: Timeframe;
   instance?: IndicatorInstance;
   result?: ScriptResult;
   onClose: () => void;
 }
 
-export default function IndicatorSettingsModal({ paneIndex, instance, result, onClose }: Props) {
+export default function IndicatorSettingsModal({ paneIndex, timeframe, instance, result, onClose }: Props) {
   const scripts = useAllScripts();
   const [params, setParams] = useState<Record<string, number | string | boolean>>(() => {
     const p: Record<string, number | string | boolean> = {};
@@ -23,11 +26,18 @@ export default function IndicatorSettingsModal({ paneIndex, instance, result, on
     return { ...p, ...(instance?.params ?? {}) };
   });
   const [colors, setColors] = useState<Record<string, string>>(instance?.colors ?? {});
+  const ui = uiStore.use();
+  // [] = todas; si no, la lista de temporalidades en las que se ve
+  const [tfs, setTfs] = useState<Timeframe[]>(() => {
+    if (!instance || (!instance.tfs?.length && !instance.notTfs?.length)) return [];
+    return choicesFor(instance.tfs ?? [], ui.customTimeframes ?? [], timeframe).filter((tf) => shownOnTf(instance, tf));
+  });
   if (!instance) return null;
   const script = scripts.find((s) => s.id === instance.scriptId);
 
   const save = () => {
-    updateIndicator(paneIndex, instance.id, { params, colors });
+    // los parámetros solo se guardan si el indicador se ha calculado (si no, no conocemos sus inputs)
+    updateIndicator(paneIndex, instance.id, result ? { params, colors, tfs, notTfs: [] } : { tfs, notTfs: [] });
     onClose();
   };
   const reset = () => {
@@ -35,7 +45,15 @@ export default function IndicatorSettingsModal({ paneIndex, instance, result, on
     result?.inputs.forEach((i) => (p[i.name] = i.defaultValue));
     setParams(p);
     setColors({});
+    setTfs([]);
   };
+  const tfChoices = choicesFor(tfs, ui.customTimeframes ?? [], timeframe);
+  const toggleTf = (tf: Timeframe) => setTfs((l) => {
+    // desde «Todas», desmarcar una = todas menos esa
+    const cur = l.length === 0 ? tfChoices : l;
+    const next = cur.includes(tf) ? cur.filter((x) => x !== tf) : [...cur, tf].sort(compareTf);
+    return next.length === tfChoices.length ? [] : next;
+  });
   const uniquePlots = (result?.plots ?? []).filter((p) => !p.hidden).filter((p, i, arr) => arr.findIndex((x) => x.title === p.title) === i);
 
   return (
@@ -53,19 +71,51 @@ export default function IndicatorSettingsModal({ paneIndex, instance, result, on
       <div className="space-y-5 p-4">
         <section>
           <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">Parámetros</h3>
-          {(result?.inputs.length ?? 0) === 0 && <p className="text-xs text-[var(--muted)]">Este script no declara inputs. Usa input(&apos;Nombre&apos;, valor) en el código.</p>}
+          {!result && <p className="text-xs text-[var(--muted)]">Este indicador está oculto en {tfShortLabel(timeframe)}. Cambia a una temporalidad donde se vea para editar sus parámetros.</p>}
+          {result && (result.inputs.length ?? 0) === 0 && <p className="text-xs text-[var(--muted)]">Este script no declara inputs. Usa input(&apos;Nombre&apos;, valor) en el código.</p>}
           <InputsForm inputs={result?.inputs ?? []} params={params} onChange={(name, v) => setParams((p) => ({ ...p, [name]: v }))} />
         </section>
         <section>
+          <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">Visible en temporalidades</h3>
+          <p className="mb-2 text-xs text-[var(--muted)]">
+            Elige en qué temporalidades se calcula y se ve. Sin ninguna marcada, se ve en todas. Puedes añadir el mismo indicador
+            varias veces con ajustes distintos para cada temporalidad.
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              onClick={() => setTfs([])}
+              className={`rounded-md px-2.5 py-1 text-xs compact:py-1.5 ${tfs.length === 0 ? 'bg-[var(--accent)] text-white' : 'bg-[var(--hover)] text-[var(--muted)]'}`}
+            >
+              Todas
+            </button>
+            {tfChoices.map((tf) => (
+              <button
+                type="button"
+                key={tf}
+                onClick={() => toggleTf(tf)}
+                className={`rounded-md px-2.5 py-1 text-xs tabular-nums compact:py-1.5 ${tfs.length === 0 || tfs.includes(tf) ? 'bg-[var(--accent)] text-white' : 'bg-[var(--hover)] text-[var(--muted)]'}`}
+              >
+                {tfShortLabel(tf)}
+              </button>
+            ))}
+          </div>
+        </section>
+        {result && <section>
           <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">Estilo</h3>
           {uniquePlots.length === 0 && <p className="text-xs text-[var(--muted)]">Sin plots.</p>}
           {uniquePlots.map((p) => (
             <ColorField key={p.title} label={p.title} value={colors[p.title] ?? p.color} onChange={(c) => setColors({ ...colors, [p.title]: c })} />
           ))}
-        </section>
+        </section>}
       </div>
     </Modal>
   );
+}
+
+/** Temporalidades que se ofrecen: las integradas, M25, las personalizadas, la actual y las ya elegidas */
+function choicesFor(sel: Timeframe[], custom: Timeframe[], current: Timeframe): Timeframe[] {
+  return [...new Set<Timeframe>([...TIMEFRAMES, '25m', ...custom, current, ...sel])].sort(compareTf);
 }
 
 type Val = number | string | boolean;
