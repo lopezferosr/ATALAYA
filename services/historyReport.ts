@@ -33,8 +33,8 @@ export interface TfReport {
   error?: string;
 }
 
-export const REPORT_TFS: Timeframe[] = ['3m', '5m', '15m', '30m', '1h', '4h', '1D'];
-const TF_LABELS: Record<string, string> = { '1m': 'M1', '3m': 'M3', '5m': 'M5', '15m': 'M15', '30m': 'M30', '1h': 'H1', '2h': 'H2', '4h': 'H4', '1D': 'D1', '1W': 'W1' };
+export const REPORT_TFS: Timeframe[] = ['3m', '5m', '15m', '25m', '30m', '1h', '4h', '1D'];
+const TF_LABELS: Record<string, string> = { '1m': 'M1', '3m': 'M3', '5m': 'M5', '15m': 'M15', '25m': 'M25', '30m': 'M30', '1h': 'H1', '2h': 'H2', '4h': 'H4', '1D': 'D1', '1W': 'W1' };
 /** Nombre corto estilo MetaTrader (M3, H1, D1…) */
 export const tfLabel = (tf: string) => TF_LABELS[tf] ?? tf;
 const MAX_BARS = 20_000;
