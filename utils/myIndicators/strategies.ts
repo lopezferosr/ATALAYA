@@ -62,12 +62,54 @@ const atrE = ta.atr(14);
 const f0 = (x) => fmt(x, '#');
 const sgn = (x) => (x >= 0 ? '+' : '') + f0(x);
 
+// ── Operaciones congeladas ──
+// Cada operación se guarda (persist) al darse la señal con su SL y TP, la entrada en cuanto se
+// conoce y la salida al producirse. Las velas cerradas ya calculadas no se recalculan: aunque
+// la fuente gratuita del oro mande luego precios algo distintos, lo ya visto no cambia.
+// persist es null en el replay, el probador y Resultados (allí se calcula todo de nuevo).
+const MEM_V = 1;
+const mem = persist;
+if (mem && mem.v !== MEM_V) { for (const k of Object.keys(mem)) delete mem[k]; mem.v = MEM_V; mem.tr = []; mem.cov = []; }
+if (mem && mem.tr.length > 0) {
+  // otra fuente de datos (precios muy distintos): se empieza de cero
+  const at = new Map(); for (let k = 0; k < bar_count; k++) at.set(time[k], k);
+  let chk = 0, bad = 0;
+  for (const g of mem.tr) { const k = at.get(g.t); if (k === undefined) continue; chk++; if (Math.abs(close[k] - g.c) > Math.abs(g.c) * 0.01) bad++; }
+  if (chk > 0 && bad * 2 > chk) { mem.tr = []; mem.cov = []; }
+}
+const recAt = new Map(mem ? mem.tr.map((g) => [g.t, g]) : []);
+const cov = mem ? mem.cov : [];
+const isFrozen = (t) => {
+  let lo = 0, hi = cov.length - 1;
+  while (lo <= hi) { const m = (lo + hi) >> 1; if (t < cov[m][0]) hi = m - 1; else if (t > cov[m][1]) lo = m + 1; else return true; }
+  return false;
+};
+
 const trades = [];
 let cur = null;
 const last = bar_count - 1;
 for (let i = 1; i < bar_count; i++) {
+  const frozen = isFrozen(time[i]);
+  const conf = barstate.isconfirmed(i);
+  // entrada real: la apertura de la vela siguiente a la señal, guardada la primera vez que se ve
+  if (cur && i === cur.ei) {
+    if (cur.rec && typeof cur.rec.f === 'number') cur.fill = cur.rec.f;
+    else { cur.fill = open[i]; if (cur.rec) cur.rec.f = cur.fill; }
+    cur.risk = Math.abs(cur.fill - cur.sl);
+  }
   // 1) gestión de la operación abierta en la vela i (entra en la apertura de i)
-  if (cur && i >= cur.ei) {
+  if (cur && i >= cur.ei && cur.rec && cur.rec.x && cur.rec.x[0] === time[i]) {
+    // salida ya guardada
+    const [, px, why] = cur.rec.x;
+    cur.xi = i; cur.xp = px; cur.why = why;
+    cur.pips = (px - cur.fill) * cur.d / pip - spreadPip;
+    strategy.close(i, { price: px, comment: why });
+    trades.push(cur);
+    cur = null;
+    continue;
+  }
+  if (cur && cur.rec && typeof cur.rec.b === 'number' && time[i] >= cur.rec.b && !cur.be) { cur.be = true; cur.stop = cur.fill; }
+  if (cur && i >= cur.ei && !(frozen && cur.rec)) {
     const o = open[i], hi = high[i], lo = low[i], d = cur.d;
     let px = null, why = '';
     // apertura con hueco más allá del SL o del TP
@@ -78,8 +120,10 @@ for (let i = 1; i < bar_count; i++) {
     else if (exitHour >= 0 && i > cur.ei && hourOf(i) === exitHour && barstate.isconfirmed(i)) { px = close[i]; why = 'Hora'; }
     if (px === null && beAtR > 0 && !cur.be && (d === 1 ? hi >= cur.fill + beAtR * cur.risk : lo <= cur.fill - beAtR * cur.risk)) {
       cur.be = true; cur.stop = cur.fill;
+      if (cur.rec && conf) cur.rec.b = time[i];
     }
-    if (px !== null && barstate.isconfirmed(i)) {
+    if (px !== null && conf) {
+      if (cur.rec) cur.rec.x = [time[i], px, why];
       cur.xi = i; cur.xp = px; cur.why = why;
       cur.pips = (px - cur.fill) * d / pip - spreadPip;
       strategy.close(i, { price: px, comment: why });
@@ -89,8 +133,18 @@ for (let i = 1; i < bar_count; i++) {
     }
   }
   // 2) señal nueva al cierre de la vela i (sin operación abierta)
-  if (cur || i >= last || !barstate.isconfirmed(i) || atrE[i] === null) continue;
-  const s = signalAt(i);
+  if (cur || i >= last || !conf || atrE[i] === null) continue;
+  const s0 = signalAt(i);
+  const g = frozen ? recAt.get(time[i]) : undefined;
+  if (frozen) {
+    // vela ya calculada: solo vale la operación guardada (con sus niveles de entonces)
+    if (!g) continue;
+    strategy.entry(i, g.d === 1 ? 'long' : 'short', { sl: g.sl, tp: g.tp, nextOpen: true, comment: g.d === 1 ? 'Compra' : 'Venta' });
+    const fill = typeof g.f === 'number' ? g.f : i + 1 < bar_count ? open[i + 1] : close[i];
+    cur = { d: g.d, si: i, ei: i + 1, fill, stop: g.sl, sl: g.sl, tp: g.tp, risk: Math.abs(fill - g.sl), be: false, why: g.why || '', rec: g };
+    continue;
+  }
+  const s = s0;
   if (!s || !filtersOk(i, s.d)) continue;
   const ref = close[i];
   const risk = Math.abs(ref - s.sl);
@@ -103,11 +157,33 @@ for (let i = 1; i < bar_count; i++) {
   // en la última vela cerrada la entrada es la apertura de la vela siguiente (aún sin precio)
   const fill = i + 1 < bar_count ? open[i + 1] : ref;
   cur = { d: s.d, si: i, ei: i + 1, fill, stop: s.sl, sl: s.sl, tp, risk: Math.abs(fill - s.sl), be: false, why: s.why || '' };
+  if (mem) { cur.rec = { t: time[i], c: close[i], d: s.d, sl: s.sl, tp, why: s.why || '' }; mem.tr.push(cur.rec); }
+}
+
+// Tramo de velas cerradas ya calculado: en adelante sus operaciones quedan fijas
+if (mem && bar_count > 0) {
+  const lastConf = barstate.isconfirmed(last) ? last : last - 1;
+  const step = timeframe.seconds;
+  const segs = mem.cov.filter((s) => s[1] >= time[0]).map((s) => [Math.max(s[0], time[0]), s[1]]);
+  for (let i = 0; i <= lastConf; i++) {
+    if (i === 0 || time[i] - time[i - 1] > step) segs.push([time[i], time[i]]);
+    else segs[segs.length - 1][1] = time[i];
+  }
+  segs.sort((a, b) => a[0] - b[0]);
+  const merged = [];
+  for (const s of segs) {
+    const L = merged[merged.length - 1];
+    if (L && s[0] <= L[1] + step) L[1] = Math.max(L[1], s[1]);
+    else merged.push([s[0], s[1]]);
+  }
+  mem.cov = merged.slice(-800);
+  mem.tr = mem.tr.filter((g) => g.t >= time[0]).slice(-400);
 }
 
 // ───────────────────────── Dibujo ─────────────────────────
 const drawTrade = (t, open_) => {
-  const right = open_ ? Math.max(t.si + 12, last) : t.xi;
+  // fija desde la señal: no se alarga al cerrar velas mientras la operación sigue abierta
+  const right = open_ ? t.si + 12 : Math.min(t.xi, t.si + 12);
   if (showBoxes) {
     box.new({ left: t.si, top: Math.max(t.fill, t.sl), right, bottom: Math.min(t.fill, t.sl),
       borderColor: color.new(color.red, 40), borderWidth: 1, bgColor: color.new(color.red, 85) });

@@ -437,18 +437,8 @@ for (let i = 0; i < n; i++) {
     aNow += nl() + 'XAUUSD: ' + xTxt + ' · ' + f2(exitPx) + ' · Total operación: ' + sgn(pipsOf(exitPx)) + f0(pipsOf(exitPx)) + ' pips';
   }
 
-  // Las líneas y cajas quedan quietas donde salió la señal; solo se alargan si la operación
-  // sigue abierta (o se cierra) más allá de su largo
-  if (lnE && (inTrade || exitPx !== null) && i > lnE.x2) {
-    lnE.x2 = i;
-    if (lnS) lnS.x2 = i;
-    if (lnT1) lnT1.x2 = i;
-    if (lnT2) lnT2.x2 = i;
-  }
-  if (bxS && (inTrade || exitPx !== null) && i > bxS.right) {
-    bxS.right = i;
-    if (bxT) bxT.right = i;
-  }
+  // Las líneas y cajas quedan quietas donde salió la señal: no se alargan al cerrar velas aunque
+  // la operación siga abierta (la salida se marca con su etiqueta).
 
   // Marcas de salida: TP2, Break Even / trailing y SL
   if (showLabels && (tp2Hit || exitPx !== null)) {
