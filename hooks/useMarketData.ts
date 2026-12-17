@@ -4,7 +4,6 @@ import { applyLiveUpdate, resolveAdapter, syntheticAdapter, FEED_LABEL } from '@
 import type { FeedConfig, FeedKind, LiveUpdate } from '@/services/marketData';
 import type { Candle, SymbolInfo, Timeframe } from '@/types';
 import { feedStatusStore } from './ephemeral';
-import { keepClosed } from '@/services/candleVault';
 import { friendlyError } from '@/utils/friendlyError';
 
 export interface MarketDataState {
@@ -22,6 +21,19 @@ export interface MarketDataState {
  * de símbolo/temporalidad se cancela la petición y se cierra la suscripción.
  * Publica el estado de la conexión en `feedStatusStore` (indicador de la barra superior).
  */
+const RESYNC_MS = 90_000;
+
+/** Historial nuevo + vela(s) en vivo más recientes que él. La vela que comparten combina ambas. */
+export function spliceHistory(hist: Candle[], live: Candle[]): Candle[] {
+  const hl = hist[hist.length - 1];
+  const newer = live.filter((c) => c.time > hl.time);
+  const same = live.find((c) => c.time === hl.time);
+  const joint = same && newer.length === 0
+    ? { ...hl, high: Math.max(hl.high, same.high), low: Math.min(hl.low, same.low), close: same.close }
+    : hl;
+  return [...hist.slice(0, -1), joint, ...newer];
+}
+
 export function useMarketData(sym: SymbolInfo, tf: Timeframe, cfg: FeedConfig, paneId: string): MarketDataState {
   const [state, setState] = useState<Omit<MarketDataState, 'retry'>>({ candles: [], loading: true, error: null, source: '' });
   // al cambiar, se repite la descarga (botón «Reintentar» o vuelta de la conexión)
@@ -69,7 +81,6 @@ export function useMarketData(sym: SymbolInfo, tf: Timeframe, cfg: FeedConfig, p
       raf = 0;
       if (disposed) return;
       let ticked = false;
-      const before = candles.length;
       for (const u of pending) {
         if (u.kind === 'status') {
           if (u.feed !== feed || u.warning) {
@@ -84,10 +95,6 @@ export function useMarketData(sym: SymbolInfo, tf: Timeframe, cfg: FeedConfig, p
         }
       }
       pending.length = 0;
-      // velas que acaban de cerrar en vivo (oro, divisas…): se guardan tal como se han visto
-      if (candles.length > before && before > 0 && s.provider === 'market' && feed !== 'synthetic') {
-        for (let k = before - 1; k < candles.length - 1; k++) keepClosed(s.symbol, tf, candles[k]);
-      }
       if (ticked) {
         publish({ live: true });
         setState((st) => ({ ...st, candles }));
@@ -122,7 +129,37 @@ export function useMarketData(sym: SymbolInfo, tf: Timeframe, cfg: FeedConfig, p
         pending.push(u);
         if (!raf) raf = requestAnimationFrame(flush);
       });
+      if (s.provider === 'market' && !fellBack) {
+        resyncTimer = setInterval(resync, RESYNC_MS);
+        document.addEventListener('visibilitychange', onVisible);
+      }
     };
+
+    /*
+     * Oro, divisas e índices sin proveedor de pago: las velas formadas en vivo salen de un precio
+     * consultado cada pocos segundos (mechas incompletas) y, con la app en segundo plano, faltan
+     * velas. Cada poco se vuelve a pedir el historial (minuto a minuto, el mismo que al recargar,
+     * con las velas ya guardadas mandando) y sustituye a lo formado en vivo, salvo la vela en curso.
+     */
+    let resyncTimer: ReturnType<typeof setInterval> | null = null;
+    let resyncing = false;
+    let lastResync = Date.now();
+    const resync = async () => {
+      if (disposed || resyncing || fellBack || feed === 'synthetic' || document.visibilityState === 'hidden') return;
+      resyncing = true;
+      lastResync = Date.now();
+      try {
+        const h = await adapter.fetchHistory(s, tf, 1000, controller.signal);
+        if (disposed || h.feed === 'synthetic' || h.candles.length === 0 || candles.length === 0) return;
+        candles = spliceHistory(h.candles, candles);
+        setState((st) => ({ ...st, candles }));
+      } catch {
+        /* se reintenta en el siguiente ciclo */
+      } finally {
+        resyncing = false;
+      }
+    };
+    const onVisible = () => { if (document.visibilityState === 'visible' && Date.now() - lastResync > 20_000) resync(); };
     start();
 
     return () => {
@@ -131,6 +168,8 @@ export function useMarketData(sym: SymbolInfo, tf: Timeframe, cfg: FeedConfig, p
       controller.abort();
       if (raf) cancelAnimationFrame(raf);
       unsub?.();
+      if (resyncTimer) clearInterval(resyncTimer);
+      document.removeEventListener('visibilitychange', onVisible);
     };
   }, [symKey, tf, cfgKey, paneId, attempt]);
 

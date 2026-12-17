@@ -588,7 +588,9 @@ class MarketProxyAdapter implements MarketDataAdapter {
     const rand = mulberry32(hashString(sym.symbol) ^ Date.now());
     const sigma = (sym.dailyVol ?? 0.01) / Math.sqrt(86400) * 1.2;
 
-    const unsub = this.subscribePrice(sym, false, this.cfg.marketPollMs, (m) => {
+    // sin proveedor de pago el precio del gráfico se consulta cada 3 s (el resto, como en ajustes)
+    const free = !this.cfg.twelveDataApiKey.trim() && !this.cfg.oandaToken?.trim();
+    const unsub = this.subscribePrice(sym, false, free ? Math.min(this.cfg.marketPollMs, 3_000) : this.cfg.marketPollMs, (m) => {
       onUpdate({ kind: 'status', feed: m.provider, marketOpen: m.marketOpen, warning: m.warning });
       real = m.price;
       // Modo gratuito (Yahoo / spot): animamos ticks ligeros sobre el último precio real
