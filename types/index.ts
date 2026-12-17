@@ -94,7 +94,7 @@ export interface ChartSettings {
   /** La watchlist usa Yahoo para Forex aunque haya API key (ahorra créditos de Twelve Data) */
   watchlistViaYahoo: boolean;
   /** Oro y plata sin clave: perpetuos de Binance Futures (por defecto) o Yahoo + Swissquote */
-  goldSource: 'binance' | 'free';
+  goldSource: 'binance-spot' | 'binance-raw' | 'free';
   /** Versión del diseño (para migrar ajustes antiguos al tema Minimal) */
   designVersion: number;
 }

@@ -48,7 +48,7 @@ export interface FeedConfig {
   marketPollMs: number;
   watchlistViaYahoo: boolean;
   /** Oro y plata sin clave: perpetuos de Binance Futures (por defecto) o Yahoo + Swissquote */
-  goldSource?: 'binance' | 'free';
+  goldSource?: 'binance-spot' | 'binance-raw' | 'free';
 }
 
 export interface MarketDataAdapter {
@@ -340,18 +340,62 @@ class BinanceAdapter implements MarketDataAdapter {
  * también el fin de semana. Si Binance no responde (red, país…), se vuelve a la fuente gratuita de
  * siempre (Yahoo + Swissquote) para ese símbolo.
  */
+const OFFSET_KEY = 'atalaya:goldSpotOffset';
+/** Desfase fijado (spot − perpetuo) por símbolo: solo se cambia si se aleja más de 1 $ (o 0,03 %) */
+function pinnedOffset(symbol: string): number {
+  try { const v = (JSON.parse(localStorage.getItem(OFFSET_KEY) ?? '{}') ?? {})[symbol]; return typeof v === 'number' && Number.isFinite(v) ? v : 0; } catch { return 0; }
+}
+function storeOffset(symbol: string, measured: number, price: number) {
+  if (typeof localStorage === 'undefined') return;
+  let all: Record<string, number> = {};
+  try { all = JSON.parse(localStorage.getItem(OFFSET_KEY) ?? '{}') ?? {}; } catch { /* nada guardado */ }
+  const cur = all[symbol];
+  if (typeof cur === 'number' && Math.abs(cur - measured) <= Math.max(1, Math.abs(price) * 0.0003)) return;
+  all[symbol] = Math.round(measured * 100) / 100;
+  try { localStorage.setItem(OFFSET_KEY, JSON.stringify(all)); } catch { /* almacenamiento lleno */ }
+}
+const shiftCandle = (c: Candle, d: number): Candle => (d ? { ...c, open: c.open + d, high: c.high + d, low: c.low + d, close: c.close + d } : c);
+
 class BinanceGoldAdapter extends BinanceAdapter {
   readonly label: string = 'Binance (perpetuo)';
   private failedUntil = new Map<string, number>();
-  constructor(private fallback: () => MarketDataAdapter) { super(BINANCE_F_REST, BINANCE_F_WS); }
+  private measuredAt = new Map<string, number>();
+  constructor(private fallback: () => MarketDataAdapter, private toSpot = true) { super(BINANCE_F_REST, BINANCE_F_WS); }
+
+  /**
+   * Ajuste a precio spot: el perpetuo va 1-3 $ separado del oro spot de los brókers (y de TradingView).
+   * Se mide spot (Swissquote) − perpetuo con el mercado abierto y se suma a todas las velas, como un
+   * desplazamiento fijo: la forma de las velas no cambia y los SL/TP quedan a la altura del spot.
+   */
+  private async offset(sym: SymbolInfo): Promise<number> {
+    if (!this.toSpot || !sym.spot) return 0;
+    const last = this.measuredAt.get(sym.symbol) ?? 0;
+    if (Date.now() - last > 30 * 60_000) {
+      this.measuredAt.set(sym.symbol, Date.now());
+      try {
+        const ctl = new AbortController();
+        const to = setTimeout(() => ctl.abort(), 4000);
+        const q = `symbol=${encodeURIComponent(sym.symbol)}&yf=${encodeURIComponent(toYahooSymbol(sym))}&sq=${encodeURIComponent(sym.spot.swissquote)}&ga=${encodeURIComponent(sym.spot.goldApi)}`;
+        const [sp, bn] = await Promise.all([
+          fetch(`/api/market?action=price&${q}`, { cache: 'no-store', signal: ctl.signal }).then((r) => r.json() as Promise<{ provider?: string; price?: number; marketOpen?: boolean }>),
+          fetch(`${this.rest}/ticker/price?symbol=${this.bsym(sym)}`, { signal: ctl.signal }).then((r) => r.json() as Promise<{ price?: string }>),
+        ]);
+        clearTimeout(to);
+        const b = Number(bn.price);
+        // solo con el spot abierto (el fin de semana el spot está parado y el perpetuo no)
+        if (sp.provider === 'spot' && sp.marketOpen && typeof sp.price === 'number' && b > 0) storeOffset(sym.symbol, sp.price - b, b);
+      } catch { /* sin medida: se usa la guardada */ }
+    }
+    return pinnedOffset(sym.symbol);
+  }
   protected bsym(sym: SymbolInfo) { return sym.symbol.replace(/USD$/, 'USDT').toUpperCase(); }
   private down(sym: SymbolInfo) { return (this.failedUntil.get(sym.symbol) ?? 0) > Date.now(); }
 
   async fetchHistory(sym: SymbolInfo, tf: Timeframe, limit = 1000, signal?: AbortSignal, deep = false): Promise<HistoryResult> {
     if (!this.down(sym)) {
       try {
-        const h = await super.fetchHistory(sym, tf, limit, signal, deep);
-        if (h.candles.length > 0) return h;
+        const [h, d] = await Promise.all([super.fetchHistory(sym, tf, limit, signal, deep), this.offset(sym)]);
+        if (h.candles.length > 0) return d ? { ...h, candles: h.candles.map((c) => shiftCandle(c, d)) } : h;
         throw new Error('sin velas');
       } catch (e) {
         if (signal?.aborted) throw e;
@@ -363,7 +407,9 @@ class BinanceGoldAdapter extends BinanceAdapter {
   }
 
   subscribeLive(sym: SymbolInfo, tf: Timeframe, onUpdate: (u: LiveUpdate) => void): () => void {
-    return this.down(sym) ? this.fallback().subscribeLive(sym, tf, onUpdate) : super.subscribeLive(sym, tf, onUpdate);
+    if (this.down(sym)) return this.fallback().subscribeLive(sym, tf, onUpdate);
+    const d = this.toSpot ? pinnedOffset(sym.symbol) : 0;
+    return super.subscribeLive(sym, tf, (u) => onUpdate(u.kind === 'candle' && d ? { ...u, candle: shiftCandle(u.candle, d) } : u));
   }
 
   subscribeTicker(sym: SymbolInfo, onTicker: (t: TickerData) => void): () => void {
@@ -375,7 +421,8 @@ class BinanceGoldAdapter extends BinanceAdapter {
       .catch(() => false)
       .then((ok) => {
         if (!alive) return;
-        inner = ok ? super.subscribeTicker(sym, onTicker) : this.fallback().subscribeTicker(sym, onTicker);
+        const d = this.toSpot ? pinnedOffset(sym.symbol) : 0;
+        inner = ok ? super.subscribeTicker(sym, (t) => onTicker(d ? { ...t, price: t.price + d } : t)) : this.fallback().subscribeTicker(sym, onTicker);
       });
     return () => { alive = false; inner?.(); };
   }
@@ -694,7 +741,7 @@ const goldCache = new Map<string, BinanceGoldAdapter>();
 
 /** Oro/plata por Binance Futures: si está elegido y no hay OANDA ni Twelve Data (que mandan) */
 export const usesBinanceGold = (sym: SymbolInfo, cfg: FeedConfig) =>
-  (sym.symbol === 'XAUUSD' || sym.symbol === 'XAGUSD') && (cfg.goldSource ?? 'binance') === 'binance' && !cfg.oandaToken?.trim() && !cfg.twelveDataApiKey.trim();
+  (sym.symbol === 'XAUUSD' || sym.symbol === 'XAGUSD') && (cfg.goldSource ?? 'binance-spot') !== 'free' && !cfg.oandaToken?.trim() && !cfg.twelveDataApiKey.trim();
 
 function proxyFor(cfg: FeedConfig) {
   const k = `${cfg.twelveDataApiKey.trim()}|${cfg.oandaToken?.trim() ?? ''}|${cfg.oandaEnv ?? ''}|${cfg.marketPollMs}|${cfg.watchlistViaYahoo}`;
@@ -710,10 +757,11 @@ export function resolveAdapter(sym: SymbolInfo, cfg: FeedConfig): MarketDataAdap
   if (sym.provider === 'binance') return binance;
   if (sym.provider === 'market') {
     if (usesBinanceGold(sym, cfg)) {
-      const k = `${cfg.marketPollMs}|${cfg.watchlistViaYahoo}`;
+      const toSpot = cfg.goldSource !== 'binance-raw';
+      const k = `${cfg.marketPollMs}|${cfg.watchlistViaYahoo}|${toSpot}`;
       let g = goldCache.get(k);
       if (!g) {
-        g = new BinanceGoldAdapter(() => proxyFor(cfg));
+        g = new BinanceGoldAdapter(() => proxyFor(cfg), toSpot);
         goldCache.set(k, g);
       }
       return g;

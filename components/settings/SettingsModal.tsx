@@ -328,14 +328,17 @@ function DataProvidersTab({ s, set }: { s: ChartSettings; set: (p: Partial<Chart
       <section className="space-y-2">
         <h3 className="font-semibold">Fuente del oro y la plata (sin clave)</h3>
         <Row label="Oro y plata">
-          <select className={selectCls} value={s.goldSource ?? 'binance'} onChange={(e) => set({ goldSource: e.target.value as 'binance' | 'free' })}>
-            <option value="binance">Binance XAUUSDT (recomendado)</option>
+          <select className={selectCls} value={s.goldSource === 'free' || s.goldSource === 'binance-raw' ? s.goldSource : 'binance-spot'} onChange={(e) => set({ goldSource: e.target.value as 'binance-spot' | 'binance-raw' | 'free' })}>
+            <option value="binance-spot">Binance ajustado al precio spot (recomendado)</option>
+            <option value="binance-raw">Binance XAUUSDT tal cual</option>
             <option value="free">Yahoo + Swissquote</option>
           </select>
         </Row>
         <p className="text-[var(--muted)]">
           Binance XAUUSDT es el contrato perpetuo de oro de Binance Futures: velas reales en tiempo real, sin cuenta ni clave,
-          que no cambian al recargar. Sigue al oro spot con 1-3 $ de diferencia y también cotiza el fin de semana. Si Binance
+          que no cambian al recargar. Va 1-3 $ separado del oro spot de los brókers; «ajustado al precio spot» suma esa diferencia
+          (medida con Swissquote y fijada) para que el precio, los SL y los TP queden a la altura de tu bróker y TradingView.
+          También cotiza el fin de semana. Si Binance
           no responde desde tu red, se usa Yahoo + Swissquote. Con OANDA o Twelve Data configurados, mandan esos.
         </p>
       </section>
