@@ -326,6 +326,20 @@ function DataProvidersTab({ s, set }: { s: ChartSettings; set: (p: Partial<Chart
         </div>
       </section>
       <section className="space-y-2">
+        <h3 className="font-semibold">Fuente del oro y la plata (sin clave)</h3>
+        <Row label="Oro y plata">
+          <select className={selectCls} value={s.goldSource ?? 'binance'} onChange={(e) => set({ goldSource: e.target.value as 'binance' | 'free' })}>
+            <option value="binance">Binance XAUUSDT (recomendado)</option>
+            <option value="free">Yahoo + Swissquote</option>
+          </select>
+        </Row>
+        <p className="text-[var(--muted)]">
+          Binance XAUUSDT es el contrato perpetuo de oro de Binance Futures: velas reales en tiempo real, sin cuenta ni clave,
+          que no cambian al recargar. Sigue al oro spot con 1-3 $ de diferencia y también cotiza el fin de semana. Si Binance
+          no responde desde tu red, se usa Yahoo + Swissquote. Con OANDA o Twelve Data configurados, mandan esos.
+        </p>
+      </section>
+      <section className="space-y-2">
         <h3 className="font-semibold">Velas guardadas (oro, divisas e índices)</h3>
         <p className="text-[var(--muted)]">
           Cada vela cerrada se guarda en este dispositivo la primera vez que la ves y ya no cambia al recargar, aunque la fuente

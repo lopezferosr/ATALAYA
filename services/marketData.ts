@@ -47,6 +47,8 @@ export interface FeedConfig {
   oandaEnv?: 'practice' | 'live';
   marketPollMs: number;
   watchlistViaYahoo: boolean;
+  /** Oro y plata sin clave: perpetuos de Binance Futures (por defecto) o Yahoo + Swissquote */
+  goldSource?: 'binance' | 'free';
 }
 
 export interface MarketDataAdapter {
@@ -211,9 +213,13 @@ const rowToCandle = (r: KlineRow): Candle => ({
   time: Math.floor(r[0] / 1000), open: +r[1], high: +r[2], low: +r[3], close: +r[4], volume: +r[5],
 });
 
-async function binanceKlines(symbol: string, interval: string, limit: number, signal?: AbortSignal, endTime?: number, startTime?: number): Promise<Candle[]> {
+/** Binance Futures (USDⓈ-M): perpetuos de oro y plata XAUUSDT / XAGUSDT, datos públicos sin cuenta, 24/7 */
+const BINANCE_F_REST = 'https://fapi.binance.com/fapi/v1';
+const BINANCE_F_WS = 'wss://fstream.binance.com/ws';
+
+async function binanceKlines(symbol: string, interval: string, limit: number, signal?: AbortSignal, endTime?: number, startTime?: number, rest = BINANCE_REST): Promise<Candle[]> {
   const extra = `${endTime ? `&endTime=${endTime}` : ''}${startTime ? `&startTime=${startTime}` : ''}`;
-  const res = await fetch(`${BINANCE_REST}/klines?symbol=${encodeURIComponent(symbol)}&interval=${interval}&limit=${limit}${extra}`, { signal });
+  const res = await fetch(`${rest}/klines?symbol=${encodeURIComponent(symbol)}&interval=${interval}&limit=${limit}${extra}`, { signal });
   if (!res.ok) throw new Error(`Binance respondió ${res.status}`);
   return ((await res.json()) as KlineRow[]).map(rowToCandle);
 }
@@ -225,18 +231,21 @@ const mergeInto = (agg: Candle | null, c: Candle, time: number): Candle =>
 
 class BinanceAdapter implements MarketDataAdapter {
   readonly id = 'binance' as const;
-  readonly label = 'Binance';
+  readonly label: string = 'Binance';
+  constructor(protected rest = BINANCE_REST, protected ws = BINANCE_WS) {}
+  /** símbolo de Binance para este símbolo de Atalaya */
+  protected bsym(sym: SymbolInfo) { return (sym.providerSymbol ?? sym.symbol).toUpperCase(); }
 
   async fetchHistory(sym: SymbolInfo, tf: Timeframe, limit = 1000, signal?: AbortSignal, deep = false): Promise<HistoryResult> {
-    const s = (sym.providerSymbol ?? sym.symbol).toUpperCase();
+    const s = this.bsym(sym);
     const base = pickBase(tf, BINANCE_NATIVE);
-    if (base === tf && limit <= 1000) return { candles: await binanceKlines(s, binanceInterval(tf), limit, signal), feed: 'binance' };
+    if (base === tf && limit <= 1000) return { candles: await binanceKlines(s, binanceInterval(tf), limit, signal, undefined, undefined, this.rest), feed: 'binance' };
     // Temporalidad personalizada o más de 1000 velas: paginamos la base hacia atrás y agregamos
     const need = Math.min(limit * tfFactor(tf, base) + tfFactor(tf, base), (deep ? 25 : BINANCE_MAX_PAGES) * 1000);
     let rows: Candle[] = [];
     let end: number | undefined;
     while (rows.length < need) {
-      const page = await binanceKlines(s, binanceInterval(base), Math.min(1000, need - rows.length), signal, end);
+      const page = await binanceKlines(s, binanceInterval(base), Math.min(1000, need - rows.length), signal, end, undefined, this.rest);
       if (page.length === 0) break;
       rows = [...page, ...rows];
       end = page[0].time * 1000 - 1;
@@ -246,7 +255,7 @@ class BinanceAdapter implements MarketDataAdapter {
   }
 
   subscribeLive(sym: SymbolInfo, tf: Timeframe, onUpdate: (u: LiveUpdate) => void): () => void {
-    const s = (sym.providerSymbol ?? sym.symbol).toLowerCase();
+    const s = this.bsym(sym).toLowerCase();
     onUpdate({ kind: 'status', feed: 'binance', marketOpen: true });
     const base = pickBase(tf, BINANCE_NATIVE);
     const native = base === tf;
@@ -272,7 +281,7 @@ class BinanceAdapter implements MarketDataAdapter {
     if (!native) {
       // sembramos con las velas base del bloque en curso (las anteriores a la suscripción)
       const start = alignTime(nowSec(), tf);
-      binanceKlines(s.toUpperCase(), binanceInterval(base), 1000, undefined, undefined, start * 1000)
+      binanceKlines(s.toUpperCase(), binanceInterval(base), 1000, undefined, undefined, start * 1000, this.rest)
         .then((rows) => rows.forEach(handleBase))
         .catch(() => {})
         .finally(() => {
@@ -281,7 +290,7 @@ class BinanceAdapter implements MarketDataAdapter {
         });
     }
 
-    return subscribeSocket(`${BINANCE_WS}/${s}@kline_${binanceInterval(base)}`, (data) => {
+    return subscribeSocket(`${this.ws}/${s}@kline_${binanceInterval(base)}`, (data) => {
       const k = (data as { k?: { t: number; o: string; h: string; l: string; c: string; v: string } }).k;
       if (!k) return;
       const candle = { time: Math.floor(k.t / 1000), open: +k.o, high: +k.h, low: +k.l, close: +k.c, volume: +k.v };
@@ -292,10 +301,10 @@ class BinanceAdapter implements MarketDataAdapter {
   }
 
   subscribeTicker(sym: SymbolInfo, onTicker: (t: TickerData) => void): () => void {
-    const s = (sym.providerSymbol ?? sym.symbol).toUpperCase();
+    const s = this.bsym(sym);
     let alive = true;
     let fallback: (() => void) | null = null;
-    fetch(`${BINANCE_REST}/ticker/24hr?symbol=${encodeURIComponent(s)}`)
+    fetch(`${this.rest}/ticker/24hr?symbol=${encodeURIComponent(s)}`)
       .then((r) => {
         if (!r.ok) throw new Error(String(r.status));
         return r.json();
@@ -310,7 +319,7 @@ class BinanceAdapter implements MarketDataAdapter {
           fallback = syntheticAdapter.subscribeTicker(sym, onTicker);
         }
       });
-    const unsub = subscribeSocket(`${BINANCE_WS}/${s.toLowerCase()}@miniTicker`, (data) => {
+    const unsub = subscribeSocket(`${this.ws}/${s.toLowerCase()}@miniTicker`, (data) => {
       const d = data as { c?: string; o?: string };
       if (!d.c || !d.o) return;
       const c = +d.c;
@@ -322,6 +331,53 @@ class BinanceAdapter implements MarketDataAdapter {
       unsub();
       fallback?.();
     };
+  }
+}
+
+/**
+ * Oro y plata sin cuenta ni clave: perpetuos XAUUSDT / XAGUSDT de Binance Futures (velas reales en
+ * tiempo real, iguales en cada carga). Siguen al precio spot con unos dólares de diferencia y cotizan
+ * también el fin de semana. Si Binance no responde (red, país…), se vuelve a la fuente gratuita de
+ * siempre (Yahoo + Swissquote) para ese símbolo.
+ */
+class BinanceGoldAdapter extends BinanceAdapter {
+  readonly label: string = 'Binance (perpetuo)';
+  private failedUntil = new Map<string, number>();
+  constructor(private fallback: () => MarketDataAdapter) { super(BINANCE_F_REST, BINANCE_F_WS); }
+  protected bsym(sym: SymbolInfo) { return sym.symbol.replace(/USD$/, 'USDT').toUpperCase(); }
+  private down(sym: SymbolInfo) { return (this.failedUntil.get(sym.symbol) ?? 0) > Date.now(); }
+
+  async fetchHistory(sym: SymbolInfo, tf: Timeframe, limit = 1000, signal?: AbortSignal, deep = false): Promise<HistoryResult> {
+    if (!this.down(sym)) {
+      try {
+        const h = await super.fetchHistory(sym, tf, limit, signal, deep);
+        if (h.candles.length > 0) return h;
+        throw new Error('sin velas');
+      } catch (e) {
+        if (signal?.aborted) throw e;
+        this.failedUntil.set(sym.symbol, Date.now() + 10 * 60_000);
+      }
+    }
+    const h = await this.fallback().fetchHistory(sym, tf, limit, signal, deep);
+    return { ...h, warning: h.warning ?? 'Binance no responde: oro con la fuente gratuita de respaldo (Yahoo + Swissquote).' };
+  }
+
+  subscribeLive(sym: SymbolInfo, tf: Timeframe, onUpdate: (u: LiveUpdate) => void): () => void {
+    return this.down(sym) ? this.fallback().subscribeLive(sym, tf, onUpdate) : super.subscribeLive(sym, tf, onUpdate);
+  }
+
+  subscribeTicker(sym: SymbolInfo, onTicker: (t: TickerData) => void): () => void {
+    // si Binance no responde, la fila de la lista usa la fuente gratuita real (no datos de ejemplo)
+    let alive = true;
+    let inner: (() => void) | null = null;
+    fetch(`${this.rest}/ticker/price?symbol=${this.bsym(sym)}`)
+      .then((r) => { if (!r.ok) throw new Error(String(r.status)); return true; })
+      .catch(() => false)
+      .then((ok) => {
+        if (!alive) return;
+        inner = ok ? super.subscribeTicker(sym, onTicker) : this.fallback().subscribeTicker(sym, onTicker);
+      });
+    return () => { alive = false; inner?.(); };
   }
 }
 
@@ -634,16 +690,35 @@ const binance = new BinanceAdapter();
 export const syntheticAdapter = new SyntheticAdapter();
 const proxyCache = new Map<string, MarketProxyAdapter>();
 
+const goldCache = new Map<string, BinanceGoldAdapter>();
+
+/** Oro/plata por Binance Futures: si está elegido y no hay OANDA ni Twelve Data (que mandan) */
+export const usesBinanceGold = (sym: SymbolInfo, cfg: FeedConfig) =>
+  (sym.symbol === 'XAUUSD' || sym.symbol === 'XAGUSD') && (cfg.goldSource ?? 'binance') === 'binance' && !cfg.oandaToken?.trim() && !cfg.twelveDataApiKey.trim();
+
+function proxyFor(cfg: FeedConfig) {
+  const k = `${cfg.twelveDataApiKey.trim()}|${cfg.oandaToken?.trim() ?? ''}|${cfg.oandaEnv ?? ''}|${cfg.marketPollMs}|${cfg.watchlistViaYahoo}`;
+  let a = proxyCache.get(k);
+  if (!a) {
+    a = new MarketProxyAdapter(cfg);
+    proxyCache.set(k, a);
+  }
+  return a;
+}
+
 export function resolveAdapter(sym: SymbolInfo, cfg: FeedConfig): MarketDataAdapter {
   if (sym.provider === 'binance') return binance;
   if (sym.provider === 'market') {
-    const k = `${cfg.twelveDataApiKey.trim()}|${cfg.oandaToken?.trim() ?? ''}|${cfg.oandaEnv ?? ''}|${cfg.marketPollMs}|${cfg.watchlistViaYahoo}`;
-    let a = proxyCache.get(k);
-    if (!a) {
-      a = new MarketProxyAdapter(cfg);
-      proxyCache.set(k, a);
+    if (usesBinanceGold(sym, cfg)) {
+      const k = `${cfg.marketPollMs}|${cfg.watchlistViaYahoo}`;
+      let g = goldCache.get(k);
+      if (!g) {
+        g = new BinanceGoldAdapter(() => proxyFor(cfg));
+        goldCache.set(k, g);
+      }
+      return g;
     }
-    return a;
+    return proxyFor(cfg);
   }
   return syntheticAdapter;
 }

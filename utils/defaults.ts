@@ -63,6 +63,7 @@ export const DEFAULT_SETTINGS: ChartSettings = {
   oandaEnv: 'practice',
   marketPollMs: 10000,
   watchlistViaYahoo: true,
+  goldSource: 'binance',
   designVersion: 3,
 };
 
