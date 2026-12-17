@@ -8,7 +8,7 @@ import type { FeedConfig } from '@/services/marketData';
 export function useTickers(symbols: SymbolInfo[], cfg: FeedConfig): Record<string, TickerData> {
   const [data, setData] = useState<Record<string, TickerData>>({});
   const key = symbols.map((s) => `${s.symbol}:${s.provider}`).join(',');
-  const cfgKey = `${cfg.twelveDataApiKey}|${cfg.oandaToken ?? ''}|${cfg.oandaEnv ?? ''}|${cfg.marketPollMs}|${cfg.watchlistViaYahoo}`;
+  const cfgKey = `${cfg.twelveDataApiKey}|${cfg.oandaToken ?? ''}|${cfg.oandaEnv ?? ''}|${cfg.marketPollMs}|${cfg.watchlistViaYahoo}|${cfg.goldSource ?? ''}`;
 
   useEffect(() => {
     let raf = 0;

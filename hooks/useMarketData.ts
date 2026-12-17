@@ -40,7 +40,7 @@ export function useMarketData(sym: SymbolInfo, tf: Timeframe, cfg: FeedConfig, p
   const [attempt, setAttempt] = useState(0);
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
   const symKey = `${sym.symbol}|${sym.provider}|${sym.providerSymbol ?? ''}|${sym.yahooSymbol ?? ''}`;
-  const cfgKey = `${cfg.twelveDataApiKey}|${cfg.oandaToken ?? ''}|${cfg.oandaEnv ?? ''}|${cfg.marketPollMs}|${cfg.watchlistViaYahoo}`;
+  const cfgKey = `${cfg.twelveDataApiKey}|${cfg.oandaToken ?? ''}|${cfg.oandaEnv ?? ''}|${cfg.marketPollMs}|${cfg.watchlistViaYahoo}|${cfg.goldSource ?? ''}`;
   const symRef = useRef(sym);
   symRef.current = sym;
   const cfgRef = useRef(cfg);
@@ -145,7 +145,7 @@ export function useMarketData(sym: SymbolInfo, tf: Timeframe, cfg: FeedConfig, p
     let resyncing = false;
     let lastResync = Date.now();
     const resync = async () => {
-      if (disposed || resyncing || fellBack || feed === 'synthetic' || document.visibilityState === 'hidden') return;
+      if (disposed || resyncing || fellBack || feed === 'synthetic' || feed === 'binance' || document.visibilityState === 'hidden') return;
       resyncing = true;
       lastResync = Date.now();
       try {
