@@ -803,7 +803,7 @@ for (let i = 0; i < n; i++) {
     for (const k of ['lEntry', 'lSl', 'lTp1', 'lTp2', 'lTp3']) tr.d[k].x2 = r;
   };
   if (evClosed) {
-    setRight(closedT, i);
+    if (i < closedT.startBar + zoneExt) setRight(closedT, i); // si sale antes, la caja acaba en la salida
     if (showTrade && closedT.d) {
       // Etiqueta de cierre con el resultado en R (verde si gana, rojo si pierde)
       const bySl = evSl;
@@ -825,9 +825,8 @@ for (let i = 0; i < n; i++) {
         color: color.new(C_TP, 25), textColor: color.white, size: 'tiny' });
     }
   }
-  // El dibujo queda quieto donde salió la señal; solo se alarga si la operación sigue abierta
-  // más allá de su extensión (para que las líneas lleguen hasta el precio actual).
-  if (actOpen && !newTrade) setRight(act, Math.max(act.startBar + zoneExt, i));
+  // El dibujo queda quieto donde salió la señal: no se alarga al cerrar velas aunque la operación
+  // siga abierta (la salida se marca con su etiqueta).
 
   // ── Alertas (una por evento y vela cerrada) ──
   if (confirmed) {
@@ -898,7 +897,7 @@ if (n > 0) {
   };
   if (showZones) { drawTop(buyZ, 3); drawTop(sellZ, 3); }
   // Etiquetas de precio al final de las líneas de la operación (fijas, no siguen a la última vela)
-  const lvX = act ? Math.max(act.startBar + zoneExt, li) : li;
+  const lvX = act ? act.startBar + zoneExt : li;
   const level = (y, txt, col) => {
     if (!nn(y)) return;
     label.new({ x: lvX, y, text: txt, style: 'left', color: color.new(col, 100), textColor: color.new(col, 20), size: 'tiny' });

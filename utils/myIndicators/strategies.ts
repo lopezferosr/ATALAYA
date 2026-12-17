@@ -182,7 +182,8 @@ if (mem && bar_count > 0) {
 
 // ───────────────────────── Dibujo ─────────────────────────
 const drawTrade = (t, open_) => {
-  const right = open_ ? Math.max(t.si + 12, last) : t.xi;
+  // fija desde la señal: no se alarga al cerrar velas mientras la operación sigue abierta
+  const right = open_ ? t.si + 12 : Math.min(t.xi, t.si + 12);
   if (showBoxes) {
     box.new({ left: t.si, top: Math.max(t.fill, t.sl), right, bottom: Math.min(t.fill, t.sl),
       borderColor: color.new(color.red, 40), borderWidth: 1, bgColor: color.new(color.red, 85) });
