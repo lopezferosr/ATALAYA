@@ -28,7 +28,7 @@ function Icon({ name }: { name: string }) {
   );
 }
 
-export function StorePreview({ page, brand, content: c, product, pricing, email }: { page: string; brand: Brand; content: StoreContent; product: ProductData; pricing: Pricing; email: string }) {
+export function StorePreview({ page, brand, content: c, product, pricing, email, freeShippingThreshold = 0 }: { page: string; brand: Brand; content: StoreContent; product: ProductData; pricing: Pricing; email: string; freeShippingThreshold?: number }) {
   const currency = pricing?.currency ?? 'EUR';
   const price = pricing?.price ?? 0;
   const images = product.images.filter((i) => i.authorized);
@@ -163,6 +163,12 @@ export function StorePreview({ page, brand, content: c, product, pricing, email 
                   <span className="cart__price">{money(price, currency)}</span>
                 </div>
                 <div className="cart__summary">
+                  {freeShippingThreshold > 0 && (
+                    <div className="ship-progress">
+                      {price < freeShippingThreshold ? <p>Te faltan <strong>{money(freeShippingThreshold - price, currency)}</strong> para el envío gratis</p> : <p><strong>Tienes envío gratis</strong></p>}
+                      <div className="ship-progress__bar"><span style={{ width: `${Math.min(100, (price / freeShippingThreshold) * 100)}%` }} /></div>
+                    </div>
+                  )}
                   <p className="cart__total">Subtotal <strong>{money(price, currency)}</strong></p>
                   <p className="muted small">Impuestos incluidos. Envío calculado en el checkout.</p>
                   <div className="cart__actions"><span className="btn btn--primary">Finalizar compra</span></div>

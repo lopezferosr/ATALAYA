@@ -291,4 +291,6 @@ export interface BusinessInfo {
   processingDays: string; // p. ej. "1-2 días laborables"
   returnDays: number;
   shippingZones: string;
+  /** Pedido mínimo para envío gratis (0 = sin envío gratis). Debe coincidir con tus tarifas de Shopify. */
+  freeShippingThreshold: number;
 }

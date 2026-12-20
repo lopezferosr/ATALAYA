@@ -18,6 +18,7 @@ Plataforma privada para crear y gestionar tiendas de Shopify a partir del enlace
 | **Marketing** | Ideas de anuncios para TikTok, Instagram y Facebook, guiones UGC, textos de anuncios, calendario de contenidos, emails de bienvenida y de carrito abandonado, estrategia SEO, pruebas A/B y plan de lanzamiento con presupuesto editable. |
 | **Negocio** | Costes y márgenes, punto de equilibrio, beneficio estimado por pedido, CPA y ROAS mínimos, gastos, pedidos e inventario (desde Shopify), proveedores, analítica, alertas de margen bajo y respuestas sugeridas para atención al cliente. |
 | **Panel** | Métricas, estado de cada tienda, historial de tareas e integraciones. |
+| **Ventas** | Pestaña **Lanzamiento** con los 19 pasos hasta la primera venta (automáticos y manuales, con enlace directo al admin de Shopify). **Viabilidad del producto** (0-100) antes de invertir en anuncios. **Enlaces con UTM** por canal y **atribución de pedidos** por canal. **Rentabilidad de la publicidad**: CPA y ROAS reales frente a los de equilibrio, con una decisión sugerida (escalar, mantener, optimizar, pausar). En la tienda: barra de envío gratis en el carrito, aviso de pocas unidades solo con el inventario real de Shopify e iconos de los métodos de pago activos. |
 
 ### Reglas que la plataforma respeta
 
@@ -121,6 +122,14 @@ Notas:
 - **Instalar el tema por API** (`themeCreate`/`themeFilesUpsert`) puede requerir que Shopify conceda una excepción a tu app. Si la subida del tema falla, el resto (producto, páginas, políticas y descuentos) se crea igualmente. Descarga el tema con **Tema (.zip)** e instálalo a mano en **Tienda online → Temas → Añadir tema → Subir archivo zip**.
 - **Sesiones y conversión** se leen con ShopifyQL (`read_reports`). Solo aparecen si tu plan de Shopify incluye esos informes; si no, la plataforma muestra «No disponible», nunca una cifra inventada.
 - **Los pedidos se sincronizan sin datos personales** de tus clientes (sin nombre, email ni dirección).
+- **Ventas por canal.** El canal de cada pedido sale de la última visita que guarda Shopify (`customerJourneySummary`: UTM, origen y web de referencia). Shopify solo lo entrega si la app tiene **acceso a datos protegidos de clientes**: en el Dev Dashboard abre la app → **Settings → Access requests → Protected customer data access → Manage**, marca los datos de cliente (sin nombre, dirección, email ni teléfono), indica que se usan para medir qué canal genera las ventas y pulsa **Request access**. En una app personalizada se concede al momento, sin revisión. Sin ese permiso los pedidos se sincronizan igual, pero aparecen como «Sin atribuir».
+
+### Sincronización automática de pedidos
+
+Define `CRON_SECRET` (al menos 16 caracteres) y llama cada día a `GET /api/cron/sync` con la cabecera `Authorization: Bearer <CRON_SECRET>`. Sincroniza los pedidos de los últimos 7 días de todas las tiendas conectadas (`?dias=1..30` para cambiarlo).
+
+- **Vercel:** ya viene configurado en `vercel.json` (cada día a las 07:00 UTC). Vercel envía la cabecera solo si `CRON_SECRET` está definido.
+- **Servidor propio:** una línea en crontab: `0 7 * * * curl -fsS -H "Authorization: Bearer $CRON_SECRET" https://tu-dominio/api/cron/sync`.
 
 ### Pexels — opcional
 
@@ -164,6 +173,7 @@ Pon delante un proxy HTTPS (Caddy, Nginx o Cloudflare Tunnel) que apunte al puer
 - [ ] `APP_URL` con HTTPS, igual que en el Dev Dashboard de Shopify.
 - [ ] `SETUP_TOKEN` definido hasta crear la cuenta del propietario.
 - [ ] Copias de seguridad de `data/commerce.db` (o de Turso).
+- [ ] `CRON_SECRET` definido para sincronizar pedidos cada día.
 
 ---
 
@@ -171,7 +181,7 @@ Pon delante un proxy HTTPS (Caddy, Nginx o Cloudflare Tunnel) que apunte al puer
 
 | Etiqueta | Origen |
 | --- | --- |
-| **Real** | Pedidos e inventario sincronizados de Shopify y gastos que registras tú. |
+| **Real** | Pedidos, inventario y canal de venta sincronizados de Shopify, y gastos que registras tú (incluido el gasto en anuncios por canal). |
 | **Estimación** | Cálculos con tus supuestos de costes: margen, beneficio por pedido, punto de equilibrio, CPA y ROAS mínimos, coste de los pedidos. |
 | Extraído / Tuyo / IA / Plantilla | Origen de cada dato de producto, marca y contenido. |
 
@@ -182,6 +192,8 @@ Fórmulas principales (`lib/finance.ts`):
 - Margen de contribución = ingreso neto − costes variables. Beneficio por pedido = margen de contribución − CPA.
 - CPA máximo = margen de contribución. ROAS mínimo = ingreso bruto / margen de contribución.
 - Punto de equilibrio = costes fijos mensuales / beneficio por pedido.
+- CPA real = gasto en publicidad / pedidos. ROAS real = ingresos / gasto en publicidad. La decisión sugerida compara el ROAS real con el de equilibrio y no recomienda nada hasta que el gasto da para juzgar.
+- Viabilidad (`lib/viability.ts`): pondera margen, beneficio tras CPA, ROAS de equilibrio, multiplicador sobre coste, ticket y pedidos para cubrir fijos.
 
 ---
 
@@ -194,6 +206,7 @@ Fórmulas principales (`lib/finance.ts`):
 5. ✅ Editor y vista previa (escritorio y móvil).
 6. ✅ Marketing, finanzas, pedidos e inventario, proveedores, analítica, atención al cliente e historial.
 7. ✅ Instrucciones de instalación y despliegue.
+8. ✅ Herramientas para vender: lanzamiento, viabilidad, UTM, atribución por canal, rentabilidad de anuncios, sincronización diaria y mejoras de conversión del tema.
 
 Siguientes pasos posibles:
 

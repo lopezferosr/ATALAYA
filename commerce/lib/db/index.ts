@@ -4,7 +4,7 @@ import { drizzle, type LibSQLDatabase } from 'drizzle-orm/libsql';
 import fs from 'node:fs';
 import path from 'node:path';
 import * as schema from './schema';
-import { DDL } from './ddl';
+import { DDL, MIGRATIONS } from './ddl';
 
 type DB = LibSQLDatabase<typeof schema>;
 
@@ -20,6 +20,13 @@ function init() {
   const db = drizzle(client, { schema });
   const ready = (async () => {
     for (const stmt of DDL) await client.execute(stmt);
+    for (const stmt of MIGRATIONS) {
+      try {
+        await client.execute(stmt);
+      } catch (err) {
+        if (!/duplicate column/i.test(String(err))) throw err;
+      }
+    }
   })();
   return { db, client, ready };
 }

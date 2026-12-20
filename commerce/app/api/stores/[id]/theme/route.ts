@@ -13,6 +13,7 @@ export const GET = route<{ params: Promise<{ id: string }> }>(async (_req, { par
     content: store.content as StoreContent,
     email: biz.email,
     bundleDiscountsActive: Object.keys(store.shopifyPageIds ?? {}).some((k) => k.startsWith('discount_')),
+    freeShippingThreshold: biz.freeShippingThreshold,
   });
   const name = (store.brand as Brand).name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
   return new Response(new Uint8Array(zip), {

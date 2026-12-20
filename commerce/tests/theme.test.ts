@@ -50,4 +50,12 @@ describe('paleta accesible', () => {
       expect(contrast(p.text, p.background)).toBeGreaterThanOrEqual(4.5);
     }
   });
+
+  it('muestra la barra de envío gratis y el stock solo si es real', () => {
+    const f = buildThemeFiles({ brand, content, email: 'hola@example.com', bundleDiscountsActive: false, freeShippingThreshold: 40 });
+    expect(f['snippets/free-shipping.liquid']).toContain('settings.free_shipping_threshold');
+    expect(f['sections/main-cart.liquid']).toContain("render 'free-shipping'");
+    expect(JSON.parse(f['config/settings_data.json']).current.free_shipping_threshold).toBe(40);
+    expect(f['sections/main-product.liquid']).toContain("inventory_management == 'shopify'");
+  });
 });

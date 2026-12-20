@@ -57,6 +57,8 @@ export const stores = sqliteTable('stores', {
   shopifyThemeId: text('shopify_theme_id'),
   shopifyPageIds: text('shopify_page_ids', { mode: 'json' }).$type<Record<string, string>>(),
   publishedAt: text('published_at'),
+  /** Lista de lanzamiento: pasos que marcas a mano (los automáticos se calculan). */
+  launch: text('launch', { mode: 'json' }).$type<Record<string, boolean>>(),
   createdAt: text('created_at').notNull().$defaultFn(now),
   updatedAt: text('updated_at').notNull().$defaultFn(now),
 });
@@ -96,6 +98,8 @@ export const expenses = sqliteTable('expenses', {
   amount: real('amount').notNull(),
   date: text('date').notNull(),
   recurring: integer('recurring', { mode: 'boolean' }).notNull().default(false),
+  /** Para gastos de publicidad: canal donde se gastó. */
+  channel: text('channel'),
   createdAt: text('created_at').notNull().$defaultFn(now),
 });
 
@@ -116,6 +120,9 @@ export const orders = sqliteTable('orders', {
   itemsCount: integer('items_count').notNull(),
   financialStatus: text('financial_status'),
   fulfillmentStatus: text('fulfillment_status'),
+  /** Canal de la última visita antes de comprar (tiktok, instagram, facebook, google, email, directo, otros). */
+  channel: text('channel'),
+  utmCampaign: text('utm_campaign'),
   lineItems: text('line_items', { mode: 'json' }).$type<{ title: string; quantity: number; sku?: string | null; productId?: string | null }[]>(),
   syncedAt: text('synced_at').notNull().$defaultFn(now),
 });

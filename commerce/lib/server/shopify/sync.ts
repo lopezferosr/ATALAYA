@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { getDb, schema } from '@/lib/db';
 import { runTask } from '../tasks';
 import { shopifyGraphql } from './admin';
+import { normalizeChannel } from '@/lib/channels';
 
 interface OrderNode {
   id: string;
@@ -35,6 +36,39 @@ const ORDERS_QUERY = `query orders($cursor: String, $q: String) {
   }
 }`;
 
+interface JourneyNode {
+  id: string;
+  customerJourneySummary: { ready: boolean; lastVisit: { source: string | null; referrerUrl: string | null; utmParameters: { source: string | null; campaign: string | null } | null } | null } | null;
+}
+
+const JOURNEY_QUERY = `query journeys($ids: [ID!]!) {
+  nodes(ids: $ids) {
+    ... on Order { id customerJourneySummary { ready lastVisit { source referrerUrl utmParameters { source campaign } } } }
+  }
+}`;
+
+/**
+ * Atribución por canal (última visita antes de la compra). Requiere que tu app tenga acceso a
+ * «datos protegidos de clientes» en el Dev Dashboard; si no lo tiene, devolvemos null y seguimos sin atribución.
+ */
+async function fetchAttribution(connectionId: string, ids: string[]): Promise<Map<string, { channel: string; campaign: string | null }> | null> {
+  try {
+    const data = await shopifyGraphql<{ nodes: (JourneyNode | null)[] }>(connectionId, JOURNEY_QUERY, { ids });
+    const out = new Map<string, { channel: string; campaign: string | null }>();
+    for (const n of data.nodes) {
+      const visit = n?.customerJourneySummary?.lastVisit;
+      if (!n || !n.customerJourneySummary?.ready || !visit) continue;
+      out.set(n.id, {
+        channel: normalizeChannel({ utmSource: visit.utmParameters?.source, source: visit.source, referrerUrl: visit.referrerUrl }),
+        campaign: visit.utmParameters?.campaign ?? null,
+      });
+    }
+    return out;
+  } catch {
+    return null;
+  }
+}
+
 /** Sincroniza los pedidos de los últimos N días (datos reales, sin datos personales del cliente). */
 export async function syncOrders(connectionId: string, days = 90) {
   const db = await getDb();
@@ -45,9 +79,15 @@ export async function syncOrders(connectionId: string, days = 90) {
   return runTask('sync', null, 'Sincronizando pedidos de Shopify', async () => {
     let cursor: string | null = null;
     let count = 0;
+    let attributionOk = true;
+    let attributed = 0;
     for (let page = 0; page < 20; page++) {
       const data: { orders: { pageInfo: { hasNextPage: boolean; endCursor: string | null }; nodes: OrderNode[] } } = await shopifyGraphql(connectionId, ORDERS_QUERY, { cursor, q: `created_at:>=${since}` });
+      const attribution = attributionOk && data.orders.nodes.length ? await fetchAttribution(connectionId, data.orders.nodes.map((o) => o.id)) : null;
+      if (attributionOk && data.orders.nodes.length && !attribution) attributionOk = false;
       for (const o of data.orders.nodes) {
+        const attr = attribution?.get(o.id);
+        if (attr) attributed++;
         const lineItems = o.lineItems.nodes.map((l) => ({ title: l.title, quantity: l.quantity, sku: l.sku, productId: l.product?.id ?? null }));
         const storeId = lineItems.map((l) => (l.productId ? productToStore.get(l.productId) : undefined)).find(Boolean) ?? null;
         const row = {
@@ -69,13 +109,16 @@ export async function syncOrders(connectionId: string, days = 90) {
           lineItems,
           syncedAt: new Date().toISOString(),
         };
-        await db.insert(schema.orders).values(row).onConflictDoUpdate({ target: schema.orders.id, set: row });
+        // Si la atribución no está disponible, no sobrescribimos la que ya tuviéramos.
+        const full = attr ? { ...row, channel: attr.channel, utmCampaign: attr.campaign } : row;
+        await db.insert(schema.orders).values(full).onConflictDoUpdate({ target: schema.orders.id, set: full });
         count++;
       }
       if (!data.orders.pageInfo.hasNextPage) break;
       cursor = data.orders.pageInfo.endCursor;
     }
-    return { result: count, summary: `${count} pedidos sincronizados (últimos ${days} días)` };
+    const note = attributionOk ? ` · ${attributed} con canal atribuido` : ' · atribución por canal no disponible (revisa el acceso a datos protegidos de clientes)';
+    return { result: count, summary: `${count} pedidos sincronizados (últimos ${days} días)${note}`, detail: { attributionOk, attributed } };
   });
 }
 
@@ -132,4 +175,19 @@ export async function fetchConversion(connectionId: string, days = 30): Promise<
   } catch {
     return null;
   }
+}
+
+/** Sincroniza todas las tiendas conectadas (para la sincronización automática). Devuelve un resumen por tienda. */
+export async function syncAllConnections(days = 7) {
+  const db = await getDb();
+  const connections = await db.select().from(schema.shopifyConnections);
+  const results: { shop: string; synced?: number; error?: string }[] = [];
+  for (const c of connections) {
+    try {
+      results.push({ shop: c.shopDomain, synced: await syncOrders(c.id, days) });
+    } catch (err) {
+      results.push({ shop: c.shopDomain, error: (err as Error).message });
+    }
+  }
+  return results;
 }

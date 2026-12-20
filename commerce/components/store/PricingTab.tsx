@@ -8,6 +8,8 @@ import { money, pct } from '@/lib/format';
 import type { CostInputs, Pricing, ProductData, StoreContent } from '@/lib/types';
 import { Badge, Button, Card, CardHeader, Field, Input, Notice, OriginBadge, cx } from '../ui';
 import type { TabProps } from './StoreWorkspace';
+import { ViabilityCard } from './ViabilityCard';
+import { viability } from '@/lib/viability';
 import type { StoreRow } from './types';
 
 const FIELDS: { key: keyof CostInputs; label: string; hint: string; suffix?: string }[] = [
@@ -123,6 +125,8 @@ export function PricingTab({ store, setStore, props }: TabProps) {
           </Card>
         </div>
       </div>
+
+      <ViabilityCard v={viability({ ...pricing, price, costs })} />
 
       {content && content.bundles.length > 1 && price > 0 && (
         <Card>

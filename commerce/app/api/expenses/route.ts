@@ -13,6 +13,6 @@ export const POST = route(async (req) => {
   const data = await body(req, ExpenseSchema);
   const db = await getDb();
   const id = newId('e_');
-  await db.insert(schema.expenses).values({ id, ...data, storeId: data.storeId ?? null, description: data.description ?? null });
+  await db.insert(schema.expenses).values({ id, ...data, storeId: data.storeId ?? null, description: data.description ?? null, channel: data.category === 'Publicidad' ? data.channel ?? null : null });
   return json({ id }, { status: 201 });
 });

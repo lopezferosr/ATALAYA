@@ -53,7 +53,14 @@ export const SECTIONS: Record<string, string> = {
       {%- if section.settings.email != blank -%}<a href="mailto:{{ section.settings.email }}">{{ section.settings.email }}</a>{%- endif -%}
     </div>
   </div>
-  <div class="container footer__bottom muted">© {{ 'now' | date: '%Y' }} {{ shop.name }}</div>
+  <div class="container footer__bottom muted">
+    <span>© {{ 'now' | date: '%Y' }} {{ shop.name }}</span>
+    {%- if shop.enabled_payment_types.size > 0 -%}
+      <ul class="payment-icons" aria-label="Métodos de pago">
+        {%- for type in shop.enabled_payment_types -%}<li>{{ type | payment_type_svg_tag: class: 'payment-icon' }}</li>{%- endfor -%}
+      </ul>
+    {%- endif -%}
+  </div>
 </footer>
 {% schema %}
 { "name": "Pie de página", "settings": [ { "type": "text", "id": "tagline", "label": "Eslogan" }, { "type": "text", "id": "email", "label": "Email de contacto" } ] }
@@ -215,6 +222,9 @@ export const SECTIONS: Record<string, string> = {
       <h1 class="product__title">{{ product.title }}</h1>
       {%- if section.settings.subtitle != blank -%}<p class="product__subtitle">{{ section.settings.subtitle | escape }}</p>{%- endif -%}
       {% render 'price', product: product %}
+      {%- if settings.low_stock_threshold > 0 and current.inventory_management == 'shopify' and current.inventory_quantity > 0 and current.inventory_quantity <= settings.low_stock_threshold -%}
+        <p class="stock-low">{% render 'icon', icon: 'clock' %}Quedan {{ current.inventory_quantity }} unidades</p>
+      {%- endif -%}
 
       {%- form 'product', product, class: 'product__form' -%}
         <input type="hidden" name="id" value="{{ current.id }}" data-variant-id>
@@ -351,6 +361,7 @@ export const SECTIONS: Record<string, string> = {
           </div>
         {%- endfor -%}
         <div class="cart__summary">
+          {%- render 'free-shipping' -%}
           {%- for discount in cart.cart_level_discount_applications -%}<p class="muted">{{ discount.title }}: −{{ discount.total_allocated_amount | money }}</p>{%- endfor -%}
           <p class="cart__total">Subtotal <strong>{{ cart.total_price | money }}</strong></p>
           <p class="muted small">Impuestos incluidos. Envío calculado en el checkout.</p>

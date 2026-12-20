@@ -115,7 +115,11 @@ p{margin:0 0 1em}
 .footer__grid a{text-decoration:none;opacity:.85}
 .footer__title{font-size:.85rem;text-transform:uppercase;letter-spacing:.08em;font-family:var(--f-body);margin-bottom:.4rem}
 .footer__logo svg{height:30px;width:auto}
-.footer__bottom{margin-top:2.5rem;padding-top:1.2rem;border-top:1px solid var(--c-border);font-size:.85rem}
+.footer__bottom{margin-top:2.5rem;padding-top:1.2rem;border-top:1px solid var(--c-border);font-size:.85rem;display:flex;flex-wrap:wrap;gap:1rem;align-items:center;justify-content:space-between}
+.payment-icons{display:flex;flex-wrap:wrap;gap:.4rem;list-style:none;margin:0;padding:0}.payment-icon{height:22px;width:auto}
+.stock-low{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 0;font-size:.9rem;font-weight:600;color:#b45309}.stock-low svg{width:16px;height:16px}
+.ship-progress{text-align:left;margin:0 0 1rem;padding:.9rem 1rem;border:1px solid var(--c-border);border-radius:var(--radius);background:var(--c-surface)}.ship-progress p{margin:0 0 .5rem;font-size:.92rem}
+.ship-progress__bar{height:6px;border-radius:99px;background:var(--c-border);overflow:hidden}.ship-progress__bar span{display:block;height:100%;background:var(--c-primary);border-radius:99px}
 .specs{white-space:normal}
 @media (max-width:900px){
   .hero__grid,.product__grid{grid-template-columns:1fr}

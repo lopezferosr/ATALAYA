@@ -52,7 +52,7 @@ export function checkReadyToUpload(store: StoreRow): PublishCheck {
     const text = JSON.stringify(content);
     const todos = text.match(/\[Completa:[^\]]*\]/g)?.length ?? 0;
     if (todos) blockers.push(`Hay ${todos} campos marcados con [Completa: …] en el contenido`);
-    if (content.reviewNotes.length) warnings.push(`${content.reviewNotes.length} notas de revisión pendientes de comprobar`);
+    if (content.reviewNotes.length) warnings.push(content.reviewNotes.length === 1 ? "1 nota de revisión pendiente de comprobar" : `${content.reviewNotes.length} notas de revisión pendientes de comprobar`);
   }
   return { ok: blockers.length === 0, blockers, warnings };
 }
@@ -220,7 +220,7 @@ async function upsertBundleDiscounts(store: StoreRow, connectionId: string, prod
 
 async function uploadTheme(store: StoreRow, connectionId: string, bundleDiscountsActive: boolean): Promise<{ themeId: string | null; note?: string }> {
   const biz = await getBusinessInfo();
-  const input = { brand: store.brand as Brand, content: store.content as StoreContent, email: biz.email, bundleDiscountsActive };
+  const input = { brand: store.brand as Brand, content: store.content as StoreContent, email: biz.email, bundleDiscountsActive, freeShippingThreshold: biz.freeShippingThreshold };
   // Si ya existe nuestro tema, actualizamos sus archivos de texto.
   if (store.shopifyThemeId && store.connectionId === connectionId) {
     try {

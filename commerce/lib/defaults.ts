@@ -11,6 +11,7 @@ export const DEFAULT_BUSINESS: BusinessInfo = {
   processingDays: '1-2 días laborables',
   returnDays: 14,
   shippingZones: 'España peninsular',
+  freeShippingThreshold: 0,
 };
 
 /** Valores de partida editables. Son supuestos habituales, no datos reales de tu negocio. */

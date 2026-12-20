@@ -2,7 +2,12 @@ import Link from 'next/link';
 import { getDb, schema } from '@/lib/db';
 import { getMetrics } from '@/lib/server/metrics';
 import { fetchConversion } from '@/lib/server/shopify/sync';
-import { money, pct } from '@/lib/format';
+import { getAdPerformance } from '@/lib/server/performance';
+import { channelLabel } from '@/lib/channels';
+import { round2 } from '@/lib/finance';
+import { gte } from 'drizzle-orm';
+import { VERDICT_UI } from '@/components/AdPerformance';
+import { money, pct, roasFmt } from '@/lib/format';
 import { STATUS_LABEL, type StoreStatus } from '@/lib/types';
 import { Badge, Card, CardHeader, EmptyState, Notice, PageHeader, Stat, cx } from '@/components/ui';
 import { RevenueChart } from '@/components/RevenueChart';
@@ -14,7 +19,22 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
   const sp = await searchParams;
   const days = PERIODS.includes(Number(sp.dias)) ? Number(sp.dias) : 30;
   const db = await getDb();
-  const [m, connections] = await Promise.all([getMetrics(days), db.select().from(schema.shopifyConnections)]);
+  const since = new Date(Date.now() - days * 864e5).toISOString();
+  const [m, connections, perf, periodOrders] = await Promise.all([
+    getMetrics(days),
+    db.select().from(schema.shopifyConnections),
+    getAdPerformance(days),
+    db.select({ channel: schema.orders.channel, total: schema.orders.total, refunded: schema.orders.refunded }).from(schema.orders).where(gte(schema.orders.createdAt, since)),
+  ]);
+  const byChannel = new Map<string, { orders: number; revenue: number }>();
+  for (const o of periodOrders) {
+    const k = o.channel ?? 'sin_atribuir';
+    const cur = byChannel.get(k) ?? { orders: 0, revenue: 0 };
+    cur.orders++;
+    cur.revenue = round2(cur.revenue + o.total - o.refunded);
+    byChannel.set(k, cur);
+  }
+  const channelRows = [...byChannel.entries()].sort((a, b) => b[1].revenue - a[1].revenue);
   const conversions = await Promise.all(connections.map(async (c) => ({ shop: c.shopDomain, data: await fetchConversion(c.id, days) })));
   const c = m.currency;
   const totalSessions = conversions.reduce((a, x) => a + (x.data?.sessions ?? 0), 0);
@@ -46,7 +66,49 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
         <div className="p-5">{m.real.hasOrders ? <RevenueChart data={m.byDay} currency={c} /> : <EmptyState title="Sin pedidos en este periodo" text="Sincroniza pedidos desde Pedidos e inventario." />}</div>
       </Card>
 
+      <Card className="mt-6">
+        <CardHeader title="Rentabilidad de la publicidad" description="Gasto en anuncios que registras en Finanzas frente a pedidos reales. El CPA y el ROAS de equilibrio salen de los costes de cada tienda." action={<Badge tone="ok">Real</Badge>} />
+        {perf.length === 0 ? (
+          <EmptyState title="Sin gasto en publicidad registrado" text="Registra lo que inviertes en cada canal (Finanzas → Gastos → Publicidad) para saber qué escalar y qué pausar." />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="tabular w-full min-w-[860px] text-sm">
+              <thead><tr className="border-b border-line text-left text-xs text-ink-3"><th className="px-5 py-2.5 font-medium">Tienda</th><th className="font-medium">Gasto</th><th className="font-medium">Pedidos</th><th className="font-medium">Ingresos</th><th className="font-medium">CPA real / máx.</th><th className="font-medium">ROAS real / equilibrio</th><th className="px-5 text-right font-medium">Decisión</th></tr></thead>
+              <tbody className="divide-y divide-line">
+                {perf.map((p) => {
+                  const v = VERDICT_UI[p.verdict];
+                  return (
+                    <tr key={p.storeId ?? 'none'}>
+                      <td className="px-5 py-2.5 font-medium">{p.storeId ? <Link href={`/tiendas/${p.storeId}?tab=lanzamiento`} className="hover:text-brand">{p.name}</Link> : <span className="text-ink-3">{p.name}</span>}</td>
+                      <td>{money(p.spend, p.currency)}</td>
+                      <td>{p.orders}</td>
+                      <td>{money(p.revenue, p.currency)}</td>
+                      <td className={p.cpa != null && p.maxCpa != null && p.cpa > p.maxCpa ? 'text-bad' : ''}>{p.cpa != null ? money(p.cpa, p.currency) : '—'}<span className="text-ink-3"> / {p.maxCpa != null ? money(p.maxCpa, p.currency) : '—'}</span></td>
+                      <td className={p.roas != null && p.breakEvenRoas != null && p.roas < p.breakEvenRoas ? 'text-bad' : ''}>{roasFmt(p.roas)}<span className="text-ink-3"> / {roasFmt(p.breakEvenRoas)}</span></td>
+                      <td className="px-5 text-right"><Badge tone={v.tone} title={v.text}>{v.label}</Badge></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader title="Ventas por canal" description="Según la última visita antes de comprar (atribución de Shopify). Usa los enlaces con UTM de la pestaña Marketing." action={<Badge tone="ok">Real</Badge>} />
+          {channelRows.length === 0 ? <p className="p-5 text-sm text-ink-3">Sin pedidos en este periodo.</p> : (
+            <table className="tabular w-full text-sm">
+              <thead><tr className="border-b border-line text-left text-xs text-ink-3"><th className="px-5 py-2.5 font-medium">Canal</th><th className="font-medium">Pedidos</th><th className="px-5 text-right font-medium">Ingresos</th></tr></thead>
+              <tbody className="divide-y divide-line">
+                {channelRows.map(([k, v]) => (
+                  <tr key={k}><td className="px-5 py-2.5">{k === 'sin_atribuir' ? <span className="text-ink-3">Sin atribuir</span> : channelLabel(k)}</td><td>{v.orders}</td><td className="px-5 text-right">{money(v.revenue, c)}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </Card>
         <Card>
           <CardHeader title="Por tienda" description="Ingresos y pedidos de cada marca" />
           {m.byStore.length === 0 ? <p className="p-5 text-sm text-ink-3">Sin datos.</p> : (

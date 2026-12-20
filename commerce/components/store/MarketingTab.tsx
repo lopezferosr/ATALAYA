@@ -1,17 +1,19 @@
 'use client';
 
 import { useState } from 'react';
-import { Copy, Loader2, RotateCcw } from 'lucide-react';
+import { Copy, Link2, Loader2, RotateCcw } from 'lucide-react';
+import { CHANNELS, platformToChannel, slug, utmLink, type ChannelId } from '@/lib/channels';
 import { api } from '@/lib/client';
 import { allocate, unitEconomics } from '@/lib/finance';
 import { money } from '@/lib/format';
-import type { Marketing, Pricing } from '@/lib/types';
+import type { Brand, Marketing, Pricing, StoreContent } from '@/lib/types';
 import { Badge, Button, Card, CardHeader, EmptyState, Field, Input, Notice, OriginBadge, cx } from '../ui';
 import type { TabProps } from './StoreWorkspace';
 import type { StoreRow } from './types';
 
 const SECTIONS = [
   ['ads', 'Ideas de anuncios'],
+  ['links', 'Enlaces con UTM'],
   ['ugc', 'Guiones UGC'],
   ['copies', 'Textos publicitarios'],
   ['calendar', 'Calendario'],
@@ -21,19 +23,26 @@ const SECTIONS = [
   ['launch', 'Plan de lanzamiento'],
 ] as const;
 
-function CopyButton({ text }: { text: string }) {
+function CopyButton({ text, label = 'Copiar', icon }: { text: string; label?: string; icon?: React.ReactNode }) {
   const [ok, setOk] = useState(false);
   return (
-    <button className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-ink-3 hover:bg-canvas hover:text-ink" onClick={() => { void navigator.clipboard.writeText(text); setOk(true); setTimeout(() => setOk(false), 1200); }}>
-      <Copy size={12} /> {ok ? 'Copiado' : 'Copiar'}
+    <button type="button" className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-ink-3 hover:bg-canvas hover:text-ink" onClick={() => { void navigator.clipboard.writeText(text); setOk(true); setTimeout(() => setOk(false), 1200); }}>
+      {icon ?? <Copy size={12} />} {ok ? 'Copiado' : label}
     </button>
   );
 }
 
-export function MarketingTab({ store, setStore, save, goTo }: TabProps) {
+export function MarketingTab({ store, setStore, save, goTo, props }: TabProps) {
   const m = store.marketing as Marketing | null;
   const pricing = store.pricing as Pricing;
   const [section, setSection] = useState<(typeof SECTIONS)[number][0]>('ads');
+  const defaultDomain = (props.connections.find((c) => c.id === store.connectionId) ?? props.connections[0])?.shopDomain ?? '';
+  const [domain, setDomain] = useState(defaultDomain);
+  const handle = (store.content as StoreContent | null)?.seo.handle || slug(store.name);
+  const brandName = (store.brand as Brand | null)?.name ?? store.name;
+  const cleanDomain = domain.trim().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+  const productUrl = cleanDomain ? `https://${cleanDomain}/products/${handle}` : '';
+  const link = (channel: ChannelId, content?: string) => (productUrl ? utmLink(productUrl, channel, `${brandName}-lanzamiento`, content) : '');
   const [budget, setBudget] = useState(m?.launch.totalBudget ?? 600);
   const [days, setDays] = useState(m?.launch.days ?? 30);
   const [busy, setBusy] = useState(false);
@@ -60,7 +69,7 @@ export function MarketingTab({ store, setStore, save, goTo }: TabProps) {
   const phaseAmounts = allocate(budget, m.launch.phases.map((p) => p.budgetSharePct));
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[220px_1fr]">
+    <div className="grid gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
       <nav className="space-y-0.5 lg:sticky lg:top-16 lg:self-start">
         {SECTIONS.map(([id, label]) => (
           <button key={id} onClick={() => setSection(id)} className={cx('block w-full rounded-lg px-3 py-2 text-left text-sm', section === id ? 'bg-white font-medium shadow-sm ring-1 ring-line' : 'text-ink-2 hover:bg-white/60')}>{label}</button>
@@ -82,9 +91,34 @@ export function MarketingTab({ store, setStore, save, goTo }: TabProps) {
                 <p className="mt-1 font-semibold">“{a.hook}”</p>
                 <p className="mt-2 text-sm text-ink-2">{a.concept}</p>
                 <p className="mt-3 text-sm"><span className="text-ink-3">CTA:</span> {a.cta}</p>
+                {productUrl && <div className="mt-3 border-t border-line pt-2"><CopyButton text={link(platformToChannel(a.platform), a.angle)} label="Copiar enlace con UTM" icon={<Link2 size={12} />} /></div>}
               </Card>
             ))}
           </div>
+        )}
+
+        {section === 'links' && (
+          <Card>
+            <CardHeader title="Enlaces con UTM" description="Usa un enlace distinto en cada canal. Shopify guarda de dónde viene cada venta y la plataforma te muestra el CPA y el ROAS reales por canal en Analítica." />
+            <div className="space-y-4 p-5">
+              <Field label="Dominio de la tienda" hint="Tu dominio propio si lo tienes conectado; si no, el de myshopify.com.">
+                <Input value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="tu-tienda.myshopify.com o tumarca.com" />
+              </Field>
+              {!productUrl ? (
+                <p className="text-sm text-ink-3">Escribe el dominio para generar los enlaces.</p>
+              ) : (
+                <ul className="divide-y divide-line rounded-lg border border-line">
+                  {CHANNELS.filter((c) => c.utmSource).map((c) => (
+                    <li key={c.id} className="flex items-center gap-3 px-4 py-2.5">
+                      <span className="w-32 shrink-0 text-sm font-medium">{c.label}</span>
+                      <code className="min-w-0 flex-1 truncate text-xs text-ink-2">{link(c.id)}</code>
+                      <CopyButton text={link(c.id)} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </Card>
         )}
 
         {section === 'ugc' && m.ugc.map((u, i) => (

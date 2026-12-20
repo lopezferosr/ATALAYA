@@ -18,6 +18,7 @@ import { PreviewTab } from './PreviewTab';
 import { PricingTab } from './PricingTab';
 import { MarketingTab } from './MarketingTab';
 import { PublishTab } from './PublishTab';
+import { LaunchTab } from './LaunchTab';
 
 export interface WorkspaceProps {
   initial: StoreRow;
@@ -47,6 +48,7 @@ const TABS = [
   { id: 'precios', label: 'Precios' },
   { id: 'marketing', label: 'Marketing' },
   { id: 'publicar', label: 'Publicar' },
+  { id: 'lanzamiento', label: 'Lanzamiento' },
 ] as const;
 export type TabId = (typeof TABS)[number]['id'];
 
@@ -54,7 +56,7 @@ export function StoreWorkspace(props: WorkspaceProps) {
   const router = useRouter();
   const params = useSearchParams();
   const [store, setStore] = useState(props.initial);
-  const initialTab = (params.get('tab') as TabId) || (props.initial.status === 'revision' || props.initial.status === 'subida' || props.initial.status === 'publicada' ? 'vista' : 'generar');
+  const initialTab = (params.get('tab') as TabId) || (props.initial.status === 'subida' || props.initial.status === 'publicada' ? 'lanzamiento' : props.initial.status === 'revision' ? 'vista' : 'generar');
   const [tab, setTab] = useState<TabId>(TABS.some((t) => t.id === initialTab) ? initialTab : 'generar');
 
   const save = useCallback(
@@ -134,6 +136,7 @@ export function StoreWorkspace(props: WorkspaceProps) {
         {tab === 'precios' && <PricingTab {...tabProps} />}
         {tab === 'marketing' && <MarketingTab {...tabProps} />}
         {tab === 'publicar' && <PublishTab {...tabProps} />}
+        {tab === 'lanzamiento' && <LaunchTab {...tabProps} />}
       </div>
     </>
   );

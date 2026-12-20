@@ -26,6 +26,7 @@ export const BusinessSchema = z.object({
   shippingDays: z.string().max(80),
   processingDays: z.string().max(80),
   returnDays: z.number().int().min(14, 'En la UE el mínimo legal es de 14 días').max(365),
+  freeShippingThreshold: z.number().min(0).max(10000).default(0),
   shippingZones: z.string().max(300),
 });
 
@@ -58,4 +59,5 @@ export const ExpenseSchema = z.object({
   amount: z.number().positive(),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   recurring: z.boolean().default(false),
+  channel: z.string().max(30).nullish(),
 });

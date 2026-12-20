@@ -92,7 +92,7 @@ export function legalPages(biz: BusinessInfo, brandName: string): StoreContent['
     contact: page('Contacto', `<p>¿Tienes una duda sobre tu pedido o sobre el producto? Escríbenos y te responderemos lo antes posible.</p>${contactLines}`),
     shipping: page(
       'Política de envíos',
-      `<h2>Plazos</h2><p>Preparamos los pedidos en ${esc(processing)}. El plazo de entrega estimado es de ${esc(shippingDays)} una vez enviado.</p><h2>Zonas</h2><p>Enviamos a: ${esc(zones)}.</p><h2>Seguimiento</h2><p>Cuando tu pedido salga del almacén recibirás un email con el número de seguimiento.</p><h2>Incidencias</h2><p>Si tu pedido llega dañado o no llega en el plazo indicado, escríbenos a ${esc(email)}.</p>`,
+      `<h2>Plazos</h2><p>Preparamos los pedidos en ${esc(processing)}. El plazo de entrega estimado es de ${esc(shippingDays)} una vez enviado.</p><h2>Zonas</h2><p>Enviamos a: ${esc(zones)}.</p>${biz.freeShippingThreshold > 0 ? `<h2>Envío gratis</h2><p>El envío es gratuito en pedidos a partir de ${biz.freeShippingThreshold} €.</p>` : ''}<h2>Seguimiento</h2><p>Cuando tu pedido salga del almacén recibirás un email con el número de seguimiento.</p><h2>Incidencias</h2><p>Si tu pedido llega dañado o no llega en el plazo indicado, escríbenos a ${esc(email)}.</p>`,
     ),
     returns: page(
       'Devoluciones y reembolsos',

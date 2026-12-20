@@ -14,3 +14,11 @@ export const DDL = [
   `CREATE TABLE IF NOT EXISTS support_replies (id TEXT PRIMARY KEY, store_id TEXT, customer_message TEXT NOT NULL, intent TEXT, suggestion TEXT NOT NULL, created_at TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS uploads (id TEXT PRIMARY KEY, store_id TEXT, filename TEXT NOT NULL, mime_type TEXT NOT NULL, size INTEGER NOT NULL, path TEXT NOT NULL, created_at TEXT NOT NULL)`,
 ];
+
+/** Columnas añadidas después de la primera versión. Se aplican una vez; si ya existen, el error se ignora. */
+export const MIGRATIONS = [
+  `ALTER TABLE stores ADD COLUMN launch TEXT`,
+  `ALTER TABLE orders ADD COLUMN channel TEXT`,
+  `ALTER TABLE orders ADD COLUMN utm_campaign TEXT`,
+  `ALTER TABLE expenses ADD COLUMN channel TEXT`,
+];

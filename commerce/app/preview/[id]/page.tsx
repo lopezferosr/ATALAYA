@@ -24,6 +24,7 @@ export default async function PreviewPage({ params, searchParams }: { params: Pr
       product={store.product as ProductData}
       pricing={store.pricing as Pricing}
       email={biz.email}
+      freeShippingThreshold={biz.freeShippingThreshold}
     />
   );
 }

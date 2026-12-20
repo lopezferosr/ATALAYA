@@ -76,3 +76,19 @@ export const SNIPPET_ICON = String.raw`{%- case icon -%}
   {%- when 'star' -%}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
   {%- else -%}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
 {%- endcase -%}`;
+
+/** Barra de envío gratis: solo si has definido el umbral (y coincide con tus tarifas de Shopify). */
+export const SNIPPET_FREE_SHIPPING = String.raw`{%- assign threshold = settings.free_shipping_threshold | times: 100 -%}
+{%- if threshold > 0 -%}
+  {%- assign remaining = threshold | minus: cart.total_price -%}
+  {%- assign progress = cart.total_price | times: 100 | divided_by: threshold -%}
+  {%- if progress > 100 -%}{%- assign progress = 100 -%}{%- endif -%}
+  <div class="ship-progress">
+    {%- if remaining > 0 -%}
+      <p>Te faltan <strong>{{ remaining | money }}</strong> para el envío gratis</p>
+    {%- else -%}
+      <p><strong>Tienes envío gratis</strong></p>
+    {%- endif -%}
+    <div class="ship-progress__bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ progress }}"><span style="width: {{ progress }}%"></span></div>
+  </div>
+{%- endif -%}`;

@@ -2,7 +2,7 @@ import JSZip from 'jszip';
 import { googleFontsHref } from '@/lib/brandkit';
 import type { Brand, StoreContent } from '@/lib/types';
 import { BASE_CSS, THEME_JS } from './assets';
-import { PASSWORD_LAYOUT, SNIPPET_ICON, SNIPPET_PRICE, THEME_LIQUID } from './layout';
+import { PASSWORD_LAYOUT, SNIPPET_ICON, SNIPPET_FREE_SHIPPING, SNIPPET_PRICE, THEME_LIQUID } from './layout';
 import { SECTIONS } from './sections';
 
 /**
@@ -16,6 +16,8 @@ export interface ThemeInput {
   email: string;
   /** Solo se muestran descuentos de packs si existen como descuentos automáticos reales en Shopify. */
   bundleDiscountsActive: boolean;
+  /** Pedido mínimo para envío gratis (0 = sin barra de envío gratis). Debe coincidir con tus tarifas de Shopify. */
+  freeShippingThreshold?: number;
 }
 
 const j = (v: unknown) => JSON.stringify(v, null, 2);
@@ -62,6 +64,7 @@ export function buildThemeFiles(input: ThemeInput): Record<string, string> {
   files['assets/theme.js'] = THEME_JS;
   files['snippets/price.liquid'] = SNIPPET_PRICE;
   files['snippets/icon.liquid'] = SNIPPET_ICON;
+  files['snippets/free-shipping.liquid'] = SNIPPET_FREE_SHIPPING;
   files['snippets/logo.liquid'] = brand.logo.svg;
   for (const [name, body] of Object.entries(SECTIONS)) files[`sections/${name}`] = body;
   files['sections/main-password.liquid'] = PASSWORD_SECTION;
@@ -91,6 +94,8 @@ export function buildThemeFiles(input: ThemeInput): Record<string, string> {
     font_body: brand.fonts.body,
     google_fonts_url: googleFontsHref(brand.fonts),
     radius: brand.radius,
+    free_shipping_threshold: Math.max(0, Math.round(input.freeShippingThreshold ?? 0)),
+    low_stock_threshold: 5,
   };
   files['config/settings_schema.json'] = j([
     { name: 'theme_info', theme_name: `${brand.name} (Atalaya Commerce)`, theme_version: '1.0.0', theme_author: 'Atalaya Commerce', theme_documentation_url: 'https://shopify.dev/docs/storefronts/themes', theme_support_url: 'https://help.shopify.com' },
@@ -116,6 +121,13 @@ export function buildThemeFiles(input: ThemeInput): Record<string, string> {
       ],
     },
     { name: 'Estilo', settings: [{ type: 'range', id: 'radius', label: 'Redondeo', min: 0, max: 24, step: 1, unit: 'px', default: settings.radius }] },
+    {
+      name: 'Ventas',
+      settings: [
+        { type: 'number', id: 'free_shipping_threshold', label: 'Envío gratis a partir de (sin decimales, 0 = desactivado)', info: 'Debe coincidir con tus tarifas de envío de Shopify. Muestra una barra de progreso en el carrito.', default: settings.free_shipping_threshold },
+        { type: 'range', id: 'low_stock_threshold', label: 'Avisar de stock bajo a partir de', info: 'Solo usa el inventario real de Shopify. 0 = desactivado.', min: 0, max: 20, step: 1, unit: 'u', default: settings.low_stock_threshold },
+      ],
+    },
   ]);
   files['config/settings_data.json'] = j({ current: settings, presets: { [brand.name]: settings } });
   files['locales/es.default.json'] = j({ general: { cart: 'Carrito', add_to_cart: 'Añadir al carrito', sold_out: 'Agotado' } });

@@ -141,6 +141,7 @@ function ShopifyCard({ connections, shopify, secrets, appUrlConfigured }: Props)
             <li>En <em>Versions</em>, pega la <em>App URL</em>, la URL de redirección en <em>Allowed redirection URL(s)</em> y los <em>Scopes</em> de abajo. Pulsa <em>Release</em>.</li>
             <li>En <em>Settings</em>, copia el <em>Client ID</em> y el <em>Client secret</em> y guárdalos aquí, en «Credenciales».</li>
             <li>Si la tienda es de tu misma organización, usa «Conexión directa» (tras instalar la app desde la tarjeta <em>Installs</em>). Si no, usa «Conectar con OAuth».</li>
+            <li>Opcional, para ver las ventas por canal: en <em>Settings</em> → <em>Access requests</em> → <em>Protected customer data access</em> → <em>Manage</em>, marca los datos de cliente (sin nombre, dirección, email ni teléfono) y pulsa <em>Request access</em>.</li>
           </ol>
           {!appUrlConfigured && <Notice tone="warn">Define APP_URL en el servidor con la dirección pública HTTPS de la plataforma: Shopify exige que la Redirect URL coincida exactamente.</Notice>}
           <CopyField label="App URL" value={shopify.appUrl} />
@@ -200,7 +201,7 @@ function SecretsCard({ secrets }: { secrets: Record<string, SecretInfo> }) {
 function BusinessCard({ business, missing }: { business: BusinessInfo; missing: string[] }) {
   const [b, setB] = useState(business);
   const s = useSaver();
-  const set = (k: keyof BusinessInfo) => (e: React.ChangeEvent<HTMLInputElement>) => setB({ ...b, [k]: k === 'returnDays' ? Number(e.target.value) : e.target.value });
+  const set = (k: keyof BusinessInfo) => (e: React.ChangeEvent<HTMLInputElement>) => setB({ ...b, [k]: k === 'returnDays' || k === 'freeShippingThreshold' ? Number(e.target.value) : e.target.value });
   return (
     <Card id="negocio">
       <CardHeader title="Datos del negocio" description="Se usan en las páginas legales, de contacto y de envíos de cada tienda. Son datos reales tuyos: la plataforma no los inventa." />
@@ -216,6 +217,7 @@ function BusinessCard({ business, missing }: { business: BusinessInfo; missing: 
         <Field label="Plazo de preparación"><Input value={b.processingDays} onChange={set('processingDays')} placeholder="1-2 días laborables" /></Field>
         <Field label="Plazo de entrega *"><Input value={b.shippingDays} onChange={set('shippingDays')} placeholder="3-7 días laborables" /></Field>
         <Field label="Días para devoluciones *" hint="Mínimo legal en la UE: 14 días."><Input type="number" min={14} value={b.returnDays} onChange={set('returnDays')} /></Field>
+        <Field label="Envío gratis a partir de" hint="0 = sin envío gratis. Configura la misma tarifa en Shopify: la tienda muestra una barra de progreso en el carrito."><Input type="number" min={0} step="1" value={b.freeShippingThreshold ?? 0} onChange={set('freeShippingThreshold')} /></Field>
       </div>
       <div className="flex items-center gap-3 border-t border-line px-5 py-4">
         <Button disabled={s.busy} onClick={() => s.save({ business: b })}>Guardar datos del negocio</Button>
