@@ -57,6 +57,7 @@ export const ContentSchema = z.object({
     heroSubtitle: z.string(),
     heroCta: z.string(),
     valueProps: z.array(z.object({ title: z.string(), text: z.string(), icon: z.enum(['truck', 'shield', 'sparkles', 'leaf', 'heart', 'clock', 'refresh', 'star']) })),
+    highlights: z.array(z.object({ title: z.string(), text: z.string() })).describe('3 bloques de texto junto a una imagen: situación de uso, detalle y consejo. Sin afirmaciones que no consten en los datos'),
     storyTitle: z.string(),
     storyText: z.string(),
   }),

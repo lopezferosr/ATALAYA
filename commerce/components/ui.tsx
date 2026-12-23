@@ -95,7 +95,7 @@ export function OriginBadge({ origin }: { origin: Origin | undefined }) {
 export function Stat({ label, value, hint, kind }: { label: string; value: ReactNode; hint?: ReactNode; kind?: 'real' | 'estimacion' }) {
   return (
     <Card className="p-5">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <p className="text-[13px] font-medium text-ink-3">{label}</p>
         {kind === 'real' && <Badge tone="ok">Real</Badge>}
         {kind === 'estimacion' && <Badge tone="warn">Estimación</Badge>}

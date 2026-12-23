@@ -217,6 +217,7 @@ function BusinessCard({ business, missing }: { business: BusinessInfo; missing: 
         <Field label="Plazo de preparación"><Input value={b.processingDays} onChange={set('processingDays')} placeholder="1-2 días laborables" /></Field>
         <Field label="Plazo de entrega *"><Input value={b.shippingDays} onChange={set('shippingDays')} placeholder="3-7 días laborables" /></Field>
         <Field label="Días para devoluciones *" hint="Mínimo legal en la UE: 14 días."><Input type="number" min={14} value={b.returnDays} onChange={set('returnDays')} /></Field>
+        <Field label="Envío de las devoluciones *" hint="Quién lo paga si el producto no tiene ningún defecto."><Select value={b.returnShippingPaidBy ?? ''} onChange={(e) => setB({ ...b, returnShippingPaidBy: e.target.value as BusinessInfo['returnShippingPaidBy'] })}><option value="">Elige una opción</option><option value="cliente">Lo paga el cliente</option><option value="tienda">Lo pago yo</option></Select></Field>
         <Field label="Envío gratis a partir de" hint="0 = sin envío gratis. Configura la misma tarifa en Shopify: la tienda muestra una barra de progreso en el carrito."><Input type="number" min={0} step="1" value={b.freeShippingThreshold ?? 0} onChange={set('freeShippingThreshold')} /></Field>
       </div>
       <div className="flex items-center gap-3 border-t border-line px-5 py-4">

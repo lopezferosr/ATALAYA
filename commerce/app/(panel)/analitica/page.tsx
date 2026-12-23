@@ -5,11 +5,12 @@ import { fetchConversion } from '@/lib/server/shopify/sync';
 import { getAdPerformance } from '@/lib/server/performance';
 import { channelLabel } from '@/lib/channels';
 import { round2 } from '@/lib/finance';
-import { gte } from 'drizzle-orm';
+import { desc, gte } from 'drizzle-orm';
 import { VERDICT_UI } from '@/components/AdPerformance';
 import { money, pct, roasFmt } from '@/lib/format';
 import { STATUS_LABEL, type StoreStatus } from '@/lib/types';
 import { Badge, Card, CardHeader, EmptyState, Notice, PageHeader, Stat, cx } from '@/components/ui';
+import { Forecast } from '@/components/Forecast';
 import { RevenueChart } from '@/components/RevenueChart';
 
 export const metadata = { title: 'Analítica' };
@@ -20,11 +21,12 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
   const days = PERIODS.includes(Number(sp.dias)) ? Number(sp.dias) : 30;
   const db = await getDb();
   const since = new Date(Date.now() - days * 864e5).toISOString();
-  const [m, connections, perf, periodOrders] = await Promise.all([
+  const [m, connections, perf, periodOrders, stores] = await Promise.all([
     getMetrics(days),
     db.select().from(schema.shopifyConnections),
     getAdPerformance(days),
     db.select({ channel: schema.orders.channel, total: schema.orders.total, refunded: schema.orders.refunded }).from(schema.orders).where(gte(schema.orders.createdAt, since)),
+    db.select({ id: schema.stores.id, name: schema.stores.name, pricing: schema.stores.pricing }).from(schema.stores).orderBy(desc(schema.stores.updatedAt)),
   ]);
   const byChannel = new Map<string, { orders: number; revenue: number }>();
   for (const o of periodOrders) {
@@ -61,10 +63,12 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
         <Stat label="Tasa de conversión" kind="real" value={conv == null ? '—' : pct(conv)} hint={totalSessions ? `${totalSessions.toLocaleString('es-ES')} sesiones` : 'Sin datos de sesiones'} />
       </div>
 
-      <Card className="mt-6">
+      {!m.real.hasOrders && <Forecast stores={stores} className="mt-6" />}
+
+      {m.real.hasOrders && <Card className="mt-6">
         <CardHeader title="Ingresos por día" description={`Últimos ${days} días`} action={<Badge tone="ok">Real</Badge>} />
-        <div className="p-5">{m.real.hasOrders ? <RevenueChart data={m.byDay} currency={c} /> : <EmptyState title="Sin pedidos en este periodo" text="Sincroniza pedidos desde Pedidos e inventario." />}</div>
-      </Card>
+        <div className="p-5"><RevenueChart data={m.byDay} currency={c} /></div>
+      </Card>}
 
       <Card className="mt-6">
         <CardHeader title="Rentabilidad de la publicidad" description="Gasto en anuncios que registras en Finanzas frente a pedidos reales. El CPA y el ROAS de equilibrio salen de los costes de cada tienda." action={<Badge tone="ok">Real</Badge>} />

@@ -71,6 +71,8 @@ export function ContentTab({ store, save, goTo }: TabProps) {
         <Field label="Subtítulo"><Textarea rows={2} value={c.home.heroSubtitle} onChange={(e) => home('heroSubtitle', e.target.value)} /></Field>
         <p className="text-[13px] font-medium text-ink-2">Propuestas de valor</p>
         <ListEditor items={c.home.valueProps} fields={[{ key: 'title', label: 'Título' }, { key: 'text', label: 'Texto', width: '2fr' }, { key: 'icon', label: 'Icono', type: 'select', options: ICONS, width: '120px' }]} onChange={(v) => home('valueProps', v)} newItem={() => ({ title: '', text: '', icon: 'sparkles' })} max={4} />
+        <p className="text-[13px] font-medium text-ink-2">Bloques destacados (texto junto a una imagen)</p>
+        <ListEditor items={c.home.highlights ?? []} fields={[{ key: 'title', label: 'Título' }, { key: 'text', label: 'Texto', width: '2fr', multiline: true }]} onChange={(v) => home('highlights', v)} newItem={() => ({ title: '', text: '' })} max={4} />
         <div className="grid gap-4 sm:grid-cols-[1fr_2fr]">
           <Field label="Título de la historia"><Input value={c.home.storyTitle} onChange={(e) => home('storyTitle', e.target.value)} /></Field>
           <Field label="Historia de marca"><Textarea rows={3} value={c.home.storyText} onChange={(e) => home('storyText', e.target.value)} /></Field>
@@ -129,7 +131,7 @@ export function ContentTab({ store, save, goTo }: TabProps) {
         ))}
       </Section>
 
-      <div className="sticky bottom-0 -mx-8 flex items-center gap-3 border-t border-line bg-canvas/95 px-8 py-3 backdrop-blur">
+      <div className="sticky bottom-0 -mx-8 max-sm:-mx-4 flex items-center gap-3 border-t border-line bg-canvas/95 px-8 max-sm:px-4 py-3 backdrop-blur">
         <Button onClick={persist} disabled={saving}>{saving ? 'Guardando…' : 'Guardar cambios'}</Button>
         <Button variant="secondary" onClick={async () => { await persist(); goTo('vista'); }}>Guardar y ver vista previa</Button>
         {msg && <Notice tone={msg.tone} className="py-1.5">{msg.text}</Notice>}

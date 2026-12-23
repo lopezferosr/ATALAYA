@@ -1,10 +1,12 @@
 import { z } from 'zod';
 import { body, json, route } from '@/lib/server/api';
+import { cleanTitle } from '@/lib/generator/extract';
 import { provideMissing } from '@/lib/server/pipeline';
 
 const Input = z.object({
-  title: z.string().max(200).optional(),
-  description: z.string().max(10000).optional(),
+  // Un título o una descripción largos se recortan: no son motivo para rechazar el formulario.
+  title: z.string().transform(cleanTitle).optional(),
+  description: z.string().transform((d) => d.slice(0, 10000)).optional(),
   unitCost: z.number().positive().optional(),
   imageUrls: z.array(z.string()).max(20).optional(),
 });

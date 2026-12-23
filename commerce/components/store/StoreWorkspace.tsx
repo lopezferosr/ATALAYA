@@ -109,7 +109,7 @@ export function StoreWorkspace(props: WorkspaceProps) {
         </div>
       </div>
 
-      <div className="sticky top-0 z-10 -mx-8 mb-6 border-b border-line bg-canvas/90 px-8 backdrop-blur" role="tablist">
+      <div className="sticky top-0 z-10 -mx-8 max-sm:-mx-4 mb-6 border-b border-line bg-canvas/90 px-8 max-sm:px-4 backdrop-blur" role="tablist">
         <div className="flex gap-1 overflow-x-auto">
           {TABS.map((t) => (
             <button

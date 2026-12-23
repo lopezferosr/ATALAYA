@@ -51,6 +51,7 @@ export const SECTIONS: Record<string, string> = {
     <div>
       <h3 class="footer__title">Contacto</h3>
       {%- if section.settings.email != blank -%}<a href="mailto:{{ section.settings.email }}">{{ section.settings.email }}</a>{%- endif -%}
+      <a href="/pages/contacto">Escríbenos</a>
     </div>
   </div>
   <div class="container footer__bottom muted">
@@ -82,7 +83,7 @@ export const SECTIONS: Record<string, string> = {
       {%- if p.featured_image -%}
         {{ p.featured_image | image_url: width: 1200 | image_tag: loading: 'eager', fetchpriority: 'high', sizes: '(min-width: 900px) 50vw, 100vw', alt: p.featured_image.alt }}
       {%- else -%}
-        <div class="placeholder">{{ 'product-1' | placeholder_svg_tag }}</div>
+        <img src="{{ 'ilustracion-1.svg' | asset_url }}" alt="" width="800" height="800">
       {%- endif -%}
     </div>
   </div>
@@ -97,7 +98,7 @@ export const SECTIONS: Record<string, string> = {
 ] }
 {% endschema %}`,
 
-  'value-props.liquid': String.raw`<section class="section">
+  'value-props.liquid': String.raw`<section class="section section--tight">
   <div class="container">
     <div class="props">
       {%- for block in section.blocks -%}
@@ -148,6 +149,90 @@ export const SECTIONS: Record<string, string> = {
 {% schema %}
 { "name": "Guía de uso", "settings": [ { "type": "text", "id": "title", "label": "Título", "default": "Cómo se usa" } ],
   "blocks": [ { "type": "step", "name": "Paso", "settings": [ { "type": "text", "id": "step", "label": "Paso" }, { "type": "textarea", "id": "text", "label": "Texto" } ] } ] }
+{% endschema %}`,
+
+  'highlights.liquid': String.raw`{%- assign p = collections.all.products.first -%}
+<section class="section">
+  <div class="container highlights">
+    {%- for block in section.blocks -%}
+      {%- assign photo = p.images[forloop.index] -%}
+      {%- assign n = forloop.index | modulo: 3 | plus: 1 -%}
+      {%- if forloop.index == 3 -%}{%- assign n = 4 -%}{%- endif -%}
+      {%- capture art -%}ilustracion-{{ n }}.svg{%- endcapture -%}
+      <article class="highlight" {{ block.shopify_attributes }}>
+        <div class="highlight__media">
+          {%- if block.settings.image -%}
+            {{ block.settings.image | image_url: width: 1000 | image_tag: loading: 'lazy', sizes: '(min-width: 900px) 45vw, 100vw' }}
+          {%- elsif photo -%}
+            {{ photo | image_url: width: 1000 | image_tag: loading: 'lazy', sizes: '(min-width: 900px) 45vw, 100vw' }}
+          {%- else -%}
+            <img src="{{ art | asset_url }}" alt="" width="800" height="800" loading="lazy">
+          {%- endif -%}
+        </div>
+        <div class="highlight__copy"><h2>{{ block.settings.title | escape }}</h2><p>{{ block.settings.text | escape }}</p></div>
+      </article>
+    {%- endfor -%}
+  </div>
+</section>
+{% schema %}
+{ "name": "Imagen y texto", "blocks": [ { "type": "highlight", "name": "Bloque", "settings": [
+  { "type": "image_picker", "id": "image", "label": "Imagen", "info": "Si la dejas vacía se usa una foto del producto o una ilustración" },
+  { "type": "text", "id": "title", "label": "Título" }, { "type": "textarea", "id": "text", "label": "Texto" }
+] } ] }
+{% endschema %}`,
+
+  'showcase.liquid': String.raw`{%- assign p = all_products[section.settings.product] | default: collections.all.products.first -%}
+{%- if p -%}
+<section class="section section--surface">
+  <div class="container showcase">
+    <a class="showcase__media" href="{{ p.url }}">
+      {%- if p.featured_image -%}
+        {{ p.featured_image | image_url: width: 900 | image_tag: loading: 'lazy', sizes: '(min-width: 900px) 40vw, 100vw' }}
+      {%- else -%}
+        <img src="{{ 'ilustracion-3.svg' | asset_url }}" alt="" width="800" height="800" loading="lazy">
+      {%- endif -%}
+    </a>
+    <div class="showcase__copy">
+      <h2 class="section__title">{{ p.title }}</h2>
+      <p class="lead">{{ section.settings.subtitle | escape }}</p>
+      <p class="showcase__price">{{ p.price | money }}</p>
+      <ul class="assurances">
+        {%- if section.settings.shipping_note != blank -%}<li>{% render 'icon', icon: 'truck' %}{{ section.settings.shipping_note | escape }}</li>{%- endif -%}
+        {%- if section.settings.guarantee != blank -%}<li>{% render 'icon', icon: 'refresh' %}{{ section.settings.guarantee | escape }}</li>{%- endif -%}
+        <li>{% render 'icon', icon: 'shield' %}Pago seguro</li>
+      </ul>
+      <a class="btn btn--primary" href="{{ p.url }}">{{ section.settings.cta | escape }}</a>
+    </div>
+  </div>
+</section>
+{%- endif -%}
+{% schema %}
+{ "name": "Producto destacado", "settings": [
+  { "type": "product", "id": "product", "label": "Producto" },
+  { "type": "text", "id": "subtitle", "label": "Subtítulo" },
+  { "type": "text", "id": "shipping_note", "label": "Nota de envío" },
+  { "type": "text", "id": "guarantee", "label": "Garantía" },
+  { "type": "text", "id": "cta", "label": "Botón", "default": "Ver el producto" }
+] }
+{% endschema %}`,
+
+  'newsletter.liquid': String.raw`<section class="section section--surface">
+  <div class="container narrow center">
+    <h2 class="section__title">{{ section.settings.title | escape }}</h2>
+    <p class="muted">{{ section.settings.text | escape }}</p>
+    {%- form 'customer', class: 'newsletter' -%}
+      <input type="hidden" name="contact[tags]" value="newsletter">
+      <label class="visually-hidden" for="newsletter-{{ section.id }}">Email</label>
+      <input id="newsletter-{{ section.id }}" type="email" name="contact[email]" placeholder="Tu email" autocomplete="email" required>
+      <button class="btn btn--primary" type="submit">Suscribirme</button>
+      {%- if form.posted_successfully? -%}<p class="notice">Gracias por suscribirte.</p>{%- endif -%}
+      {%- if form.errors -%}<p class="product__error">{{ form.errors | default_errors }}</p>{%- endif -%}
+    {%- endform -%}
+    <p class="muted small">Puedes darte de baja cuando quieras. Consulta nuestra <a href="/pages/privacidad">política de privacidad</a>.</p>
+  </div>
+</section>
+{% schema %}
+{ "name": "Suscripción por email", "settings": [ { "type": "text", "id": "title", "label": "Título" }, { "type": "textarea", "id": "text", "label": "Texto" } ] }
 {% endschema %}`,
 
   'story.liquid': String.raw`<section class="section section--surface">
@@ -207,7 +292,7 @@ export const SECTIONS: Record<string, string> = {
       <div class="gallery__main">
         {%- if product.featured_media -%}
           {{ product.featured_media | image_url: width: 1400 | image_tag: loading: 'eager', fetchpriority: 'high', sizes: '(min-width: 900px) 55vw, 100vw' }}
-        {%- else -%}<div class="placeholder">{{ 'product-1' | placeholder_svg_tag }}</div>{%- endif -%}
+        {%- else -%}<img src="{{ 'ilustracion-1.svg' | asset_url }}" alt="" width="800" height="800">{%- endif -%}
       </div>
       {%- if product.media.size > 1 -%}
       <div class="gallery__thumbs">
@@ -316,20 +401,25 @@ export const SECTIONS: Record<string, string> = {
 ] } ] }
 {% endschema %}`,
 
-  'cross-sell.liquid': String.raw`<section class="section section--surface">
+  'cross-sell.liquid': String.raw`{%- assign shown = 0 -%}
+{%- capture cards -%}
+  {%- for p in collections.all.products limit: 8 -%}
+    {%- if p.id != product.id and shown < 4 -%}
+      {%- assign shown = shown | plus: 1 -%}
+      <a class="card" href="{{ p.url }}">
+        {%- if p.featured_image -%}{{ p.featured_image | image_url: width: 600 | image_tag: loading: 'lazy' }}{%- endif -%}
+        <span class="card__title">{{ p.title }}</span><span class="muted">{{ p.price | money }}</span>
+      </a>
+    {%- endif -%}
+  {%- endfor -%}
+{%- endcapture -%}
+{%- comment -%} Las ideas de venta cruzada solo se ven en el editor: a tus clientes no se les ofrece nada que no vendas. {%- endcomment -%}
+{%- if shown > 0 or request.design_mode -%}
+<section class="section section--surface">
   <div class="container">
     <h2 class="section__title">{{ section.settings.title | escape }}</h2>
     <div class="cards">
-      {%- assign shown = 0 -%}
-      {%- for p in collections.all.products limit: 8 -%}
-        {%- if p.id != product.id and shown < 4 -%}
-          {%- assign shown = shown | plus: 1 -%}
-          <a class="card" href="{{ p.url }}">
-            {%- if p.featured_image -%}{{ p.featured_image | image_url: width: 600 | image_tag: loading: 'lazy' }}{%- endif -%}
-            <span class="card__title">{{ p.title }}</span><span class="muted">{{ p.price | money }}</span>
-          </a>
-        {%- endif -%}
-      {%- endfor -%}
+      {{ cards }}
       {%- if shown == 0 -%}
         {%- for block in section.blocks -%}
           <div class="card card--text" {{ block.shopify_attributes }}><span class="card__title">{{ block.settings.title | escape }}</span><span class="muted">{{ block.settings.text | escape }}</span></div>
@@ -338,6 +428,7 @@ export const SECTIONS: Record<string, string> = {
     </div>
   </div>
 </section>
+{%- endif -%}
 {% schema %}
 { "name": "Venta cruzada", "settings": [ { "type": "text", "id": "title", "label": "Título", "default": "Combínalo con" } ],
   "blocks": [ { "type": "idea", "name": "Idea", "settings": [ { "type": "text", "id": "title", "label": "Título" }, { "type": "text", "id": "text", "label": "Texto" } ] } ] }

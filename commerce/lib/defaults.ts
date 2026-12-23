@@ -12,6 +12,7 @@ export const DEFAULT_BUSINESS: BusinessInfo = {
   returnDays: 14,
   shippingZones: 'España peninsular',
   freeShippingThreshold: 0,
+  returnShippingPaidBy: '',
 };
 
 /** Valores de partida editables. Son supuestos habituales, no datos reales de tu negocio. */

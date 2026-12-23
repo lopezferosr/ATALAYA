@@ -70,7 +70,7 @@ PRECIO DE VENTA PREVISTO: ${pricing?.price ? `${pricing.price} ${pricing.currenc
 DATOS DEL NEGOCIO (reales; úsalos tal cual, no inventes otros): envío ${biz.shippingDays || '[plazo por confirmar]'} a ${biz.shippingZones || '[zonas por confirmar]'}, preparación ${biz.processingDays || '[por confirmar]'}, devoluciones en ${biz.returnDays || '[por confirmar]'} días.
 
 Escribe el contenido completo de una tienda Shopify de producto estrella orientada a conversión:
-- Portada: titular (máx. 10 palabras), subtítulo, botón, 3-4 propuestas de valor ciertas, bloque de historia de marca sin inventar fundadores.
+- Portada: titular (máx. 10 palabras), subtítulo, botón, 3-4 propuestas de valor ciertas, 3 bloques destacados (título y 2-3 frases) para acompañar imágenes, bloque de historia de marca sin inventar fundadores.
 - Ficha de producto: título comercial, subtítulo, descripción HTML, 4-6 beneficios, características (solo las que constan), guía de uso en 3-4 pasos, 6-8 preguntas frecuentes que resuelvan objeciones reales, garantía basada en la política de devoluciones real, contenido de la caja solo si consta.
 - 2-3 packs con descuento real moderado (p. ej. 0%, 10%, 15%).
 - 2-3 ideas de venta cruzada (complementos a buscar en proveedores; no afirmes que existen ya).

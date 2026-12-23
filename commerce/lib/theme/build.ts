@@ -1,6 +1,8 @@
 import JSZip from 'jszip';
 import { googleFontsHref } from '@/lib/brandkit';
 import type { Brand, StoreContent } from '@/lib/types';
+import { detectNiche, type NicheId } from '@/lib/generator/niches';
+import { ART_SCENES, artAssetName, buildArt } from './art';
 import { BASE_CSS, THEME_JS } from './assets';
 import { PASSWORD_LAYOUT, SNIPPET_ICON, SNIPPET_FREE_SHIPPING, SNIPPET_PRICE, THEME_LIQUID } from './layout';
 import { SECTIONS } from './sections';
@@ -10,6 +12,8 @@ import { SECTIONS } from './sections';
  * Los textos van en las plantillas JSON (editables después desde el editor de temas de Shopify).
  */
 
+export const NEWSLETTER_TEXT = { title: 'Consejos y novedades en tu correo', text: 'Te escribiremos de vez en cuando con ideas de uso y novedades de la tienda.' };
+
 export interface ThemeInput {
   brand: Brand;
   content: StoreContent;
@@ -18,6 +22,8 @@ export interface ThemeInput {
   bundleDiscountsActive: boolean;
   /** Pedido mínimo para envío gratis (0 = sin barra de envío gratis). Debe coincidir con tus tarifas de Shopify. */
   freeShippingThreshold?: number;
+  /** Tipo de producto para las ilustraciones. Si falta, se deduce del título y las palabras clave. */
+  niche?: NicheId;
 }
 
 const j = (v: unknown) => JSON.stringify(v, null, 2);
@@ -66,6 +72,8 @@ export function buildThemeFiles(input: ThemeInput): Record<string, string> {
   files['snippets/icon.liquid'] = SNIPPET_ICON;
   files['snippets/free-shipping.liquid'] = SNIPPET_FREE_SHIPPING;
   files['snippets/logo.liquid'] = brand.logo.svg;
+  const niche = input.niche ?? detectNiche({ title: c.product.title, category: c.seo.keywords.join(' ') }).id;
+  for (let i = 0; i < ART_SCENES; i++) files[`assets/${artAssetName(i)}`] = buildArt(niche, brand.palette, i);
   for (const [name, body] of Object.entries(SECTIONS)) files[`sections/${name}`] = body;
   files['sections/main-password.liquid'] = PASSWORD_SECTION;
   files['sections/footer-group.json'] = j({
@@ -135,6 +143,7 @@ export function buildThemeFiles(input: ThemeInput): Record<string, string> {
   const valueProps = blocks('prop', c.home.valueProps, (v) => ({ type: 'prop', settings: { title: v.title, text: v.text, icon: v.icon } }));
   const benefits = blocks('benefit', c.product.benefits, (b) => ({ type: 'benefit', settings: { title: b.title, text: b.text } }));
   const steps = blocks('step', c.product.howTo, (s) => ({ type: 'step', settings: { step: s.step, text: s.text } }));
+  const highlights = blocks('highlight', c.home.highlights ?? [], (h) => ({ type: 'highlight', settings: { title: h.title, text: h.text } }));
   const faq = blocks('qa', c.product.faq, (f) => ({ type: 'qa', settings: { q: f.q, a: f.a } }));
   const bundles = blocks('bundle', c.bundles, (b) => ({
     type: 'bundle',
@@ -146,13 +155,16 @@ export function buildThemeFiles(input: ThemeInput): Record<string, string> {
     sections: {
       hero: { type: 'hero', settings: { eyebrow: brand.tagline, title: c.home.heroTitle, subtitle: c.home.heroSubtitle, cta: c.home.heroCta } },
       props: { type: 'value-props', ...valueProps },
+      ...(highlights.block_order.length ? { highlights: { type: 'highlights', ...highlights } } : {}),
       benefits: { type: 'benefits', settings: { title: 'Por qué te va a gustar' }, ...benefits },
       howto: { type: 'how-to', settings: { title: 'Cómo se usa' }, ...steps },
+      showcase: { type: 'showcase', settings: { subtitle: c.product.subtitle, shipping_note: c.product.shippingNote, guarantee: c.product.guarantee, cta: 'Ver el producto' } },
       story: { type: 'story', settings: { title: c.home.storyTitle, text: c.home.storyText } },
       faq: { type: 'faq', settings: { title: 'Preguntas frecuentes' }, ...faq },
       cta: { type: 'cta-banner', settings: { title: c.home.heroTitle, text: c.product.guarantee, cta: c.home.heroCta } },
+      newsletter: { type: 'newsletter', settings: { ...NEWSLETTER_TEXT } },
     },
-    order: ['hero', 'props', 'benefits', 'howto', 'story', 'faq', 'cta'],
+    order: ['hero', 'props', ...(highlights.block_order.length ? ['highlights'] : []), 'benefits', 'howto', 'showcase', 'faq', 'story', 'cta', 'newsletter'],
   });
   files['templates/product.json'] = j({
     sections: {

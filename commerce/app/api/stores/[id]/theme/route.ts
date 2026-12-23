@@ -2,7 +2,8 @@ import { HttpError, route } from '@/lib/server/api';
 import { getStore } from '@/lib/server/pipeline';
 import { getBusinessInfo } from '@/lib/server/settings';
 import { buildThemeZip } from '@/lib/theme/build';
-import type { Brand, StoreContent } from '@/lib/types';
+import { detectNiche } from '@/lib/generator/niches';
+import type { Brand, ProductData, StoreContent } from '@/lib/types';
 
 export const GET = route<{ params: Promise<{ id: string }> }>(async (_req, { params }) => {
   const store = await getStore((await params).id);
@@ -12,6 +13,7 @@ export const GET = route<{ params: Promise<{ id: string }> }>(async (_req, { par
     brand: store.brand as Brand,
     content: store.content as StoreContent,
     email: biz.email,
+    niche: detectNiche(store.product as ProductData).id,
     bundleDiscountsActive: Object.keys(store.shopifyPageIds ?? {}).some((k) => k.startsWith('discount_')),
     freeShippingThreshold: biz.freeShippingThreshold,
   });

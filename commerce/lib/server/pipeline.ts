@@ -8,7 +8,8 @@ import { suggestPrices } from '@/lib/finance';
 import { essentialMissing } from '@/lib/generator/extract';
 import { BrandSchema, ContentSchema, MarketingSchema, ResearchSchema } from '@/lib/generator/schemas';
 import { brandPrompt, contentPrompt, marketingPrompt, researchPrompt, researchStructurePrompt, SYSTEM } from '@/lib/generator/prompts';
-import { legalPages, slugify, templateBrand, templateContent, templateMarketing, templateResearch } from '@/lib/generator/templates';
+import { localizeOptions, looksSpanish } from '@/lib/generator/niches';
+import { fillPlaceholders, legalPages, outdatedTexts, slugify, templateBrand, templateContent, templateMarketing, templateResearch } from '@/lib/generator/templates';
 import type { Brand, CostInputs, Marketing, Pricing, ProductData, Research, StoreContent } from '@/lib/types';
 import { sanitizeHtml } from '@/lib/sanitize';
 import { aiAvailable, generateStructured, webResearch } from './ai';
@@ -22,11 +23,67 @@ export type Step = (typeof STEPS)[number];
 
 export type StoreRow = typeof schema.stores.$inferSelect;
 
-export async function getStore(id: string): Promise<StoreRow> {
+export async function findStore(id: string): Promise<StoreRow | null> {
   const db = await getDb();
   const store = await db.query.stores.findFirst({ where: eq(schema.stores.id, id) });
+  return store ? completeStore(store) : null;
+}
+
+export async function getStore(id: string): Promise<StoreRow> {
+  const store = await findStore(id);
   if (!store) throw new HttpError(404, 'Tienda no encontrada');
   return store;
+}
+
+/**
+ * Pone al día una tienda ya generada: rellena los huecos del modo plantilla y las páginas legales cuando el dueño
+ * completa los datos del negocio. No toca lo que haya escrito él ni lo que haya redactado la IA.
+ */
+async function completeStore(store: StoreRow): Promise<StoreRow> {
+  const { brand, content, research, marketing } = store;
+  const product = store.product as ProductData | null;
+  if (!product?.title || !brand || !content || store.status === 'generando') return store;
+  const biz = await getBusinessInfo();
+  const template = content.origin === 'plantilla';
+  const fromSource = (field: 'title' | 'description') => (product.origins?.[field] === 'usuario' ? '' : product[field] ?? '');
+  const sourceText = `${fromSource('description')} ${looksSpanish(product.title) ? '' : fromSource('title')}`;
+  const patch: Partial<StoreRow> = {};
+
+  let nextBrand = brand;
+  if (brand.origin === 'plantilla') {
+    const fresh = templateBrand(product);
+    nextBrand = { ...brand, ...fillPlaceholders({ tagline: brand.tagline, mission: brand.mission }, { tagline: fresh.tagline, mission: fresh.mission }, { sourceText }) };
+    if (JSON.stringify(nextBrand) !== JSON.stringify(brand)) patch.brand = nextBrand;
+  }
+  let nextContent: StoreContent;
+  if (template) {
+    const fresh = templateContent(product, nextBrand, biz);
+    const { reviewNotes, ...editable } = fresh;
+    nextContent = { ...content, ...fillPlaceholders<Partial<StoreContent>>(content, editable, { sourceText, outdated: [...outdatedTexts(product, nextBrand, fresh), ...(looksSpanish(product.title) || product.origins?.title === 'usuario' ? [] : [product.title])] }) };
+    // Las notas solo se renuevan si el contenido ha cambiado, para no recuperar las que el dueño ya revisó.
+    if (JSON.stringify(nextContent) !== JSON.stringify(content)) nextContent.reviewNotes = reviewNotes;
+  } else {
+    nextContent = { ...content, pages: fillPlaceholders(content.pages, legalPages(biz, nextBrand.name)) };
+    if (biz.shippingDays && /\[Completa:/.test(content.product.shippingNote)) nextContent.product = { ...content.product, shippingNote: `Envío en ${biz.shippingDays}` };
+  }
+  if (JSON.stringify(nextContent) !== JSON.stringify(content)) patch.content = nextContent;
+  if (research?.origin === 'plantilla') {
+    const next = fillPlaceholders(research, templateResearch(product), { sourceText });
+    if (JSON.stringify(next) !== JSON.stringify(research)) patch.research = next;
+  }
+  if (marketing?.origin === 'plantilla') {
+    const next = fillPlaceholders(marketing, templateMarketing(product, nextBrand, nextContent, marketing.launch.totalBudget, marketing.launch.days), { sourceText });
+    if (JSON.stringify(next) !== JSON.stringify(marketing)) patch.marketing = next;
+  }
+  if (!store.shopifyProductId) {
+    const localized = localizeOptions(product);
+    if (localized !== product) patch.product = localized;
+  }
+  if (!Object.keys(patch).length) return store;
+  const db = await getDb();
+  // Sin tocar updatedAt: no es un cambio hecho por el dueño.
+  await db.update(schema.stores).set(patch).where(eq(schema.stores.id, store.id));
+  return { ...store, ...patch };
 }
 
 export async function updateStore(id: string, patch: Partial<StoreRow>) {
@@ -46,7 +103,7 @@ export async function createFromUrl(url: string, unitCost?: number): Promise<Sto
   try {
     product = await runTask('extract', id, `Analizando ${new URL(url).hostname}`, async () => {
       const p = await extractProduct(url);
-      return { result: p, summary: `Producto analizado: ${p.title || 'sin nombre'} (${p.images.length} imágenes, ${p.variants.length} variantes)`, detail: { method: p.extraction.method, notes: p.extraction.notes } };
+      return { result: localizeOptions(p), summary: `Producto analizado: ${p.title || 'sin nombre'} (${p.images.length} imágenes, ${p.variants.length} variantes)`, detail: { method: p.extraction.method, notes: p.extraction.notes } };
     });
   } catch (err) {
     // Si la web no responde, seguimos con un producto vacío y pedimos los datos imprescindibles.

@@ -156,7 +156,7 @@ function MissingForm({ store, setStore, onDone }: { store: StoreRow; setStore: (
     setError('');
     try {
       const s = await api<StoreRow>(`/api/stores/${store.id}/missing`, {
-        body: { title: title || undefined, description: description || undefined, unitCost: unitCost ? Number(unitCost.replace(',', '.')) : undefined },
+        body: { ...(missing.includes('title') ? { title: title || undefined, description: description || undefined } : {}), unitCost: unitCost ? Number(unitCost.replace(',', '.')) : undefined },
       });
       setStore(s);
       if (!s.missing?.length) onDone(s);

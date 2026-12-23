@@ -2,6 +2,7 @@ import 'server-only';
 import fs from 'node:fs/promises';
 import { eq } from 'drizzle-orm';
 import { getDb, schema } from '@/lib/db';
+import { detectNiche } from '@/lib/generator/niches';
 import { buildThemeFiles, buildThemeZip } from '@/lib/theme/build';
 import type { Brand, Pricing, ProductData, StoreContent } from '@/lib/types';
 import { HttpError } from '../api';
@@ -47,7 +48,7 @@ export function checkReadyToUpload(store: StoreRow): PublishCheck {
   if (!content) blockers.push('Falta el contenido de la tienda');
   if (!store.pricing?.price) blockers.push('Falta el precio de venta');
   if (store.missing?.length) blockers.push('Faltan datos imprescindibles del producto');
-  if (product && !product.images.some((i) => i.authorized)) warnings.push('No hay imágenes autorizadas: el producto se creará sin fotos.');
+  if (product && !product.images.some((i) => i.authorized)) warnings.push('No hay imágenes autorizadas: el producto se creará sin fotos y la tienda mostrará ilustraciones. Añade fotos reales antes de vender.');
   if (content) {
     const text = JSON.stringify(content);
     const todos = text.match(/\[Completa:[^\]]*\]/g)?.length ?? 0;
@@ -220,7 +221,7 @@ async function upsertBundleDiscounts(store: StoreRow, connectionId: string, prod
 
 async function uploadTheme(store: StoreRow, connectionId: string, bundleDiscountsActive: boolean): Promise<{ themeId: string | null; note?: string }> {
   const biz = await getBusinessInfo();
-  const input = { brand: store.brand as Brand, content: store.content as StoreContent, email: biz.email, bundleDiscountsActive, freeShippingThreshold: biz.freeShippingThreshold };
+  const input = { brand: store.brand as Brand, content: store.content as StoreContent, email: biz.email, niche: detectNiche(store.product as ProductData).id, bundleDiscountsActive, freeShippingThreshold: biz.freeShippingThreshold };
   // Si ya existe nuestro tema, actualizamos sus archivos de texto.
   if (store.shopifyThemeId && store.connectionId === connectionId) {
     try {

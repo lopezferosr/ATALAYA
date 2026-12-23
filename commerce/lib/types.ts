@@ -147,6 +147,8 @@ export interface StoreContent {
     heroSubtitle: string;
     heroCta: string;
     valueProps: { title: string; text: string; icon: string }[];
+    /** Bloques de imagen y texto alternos. Opcional: las tiendas antiguas no lo tienen. */
+    highlights?: { title: string; text: string }[];
     storyTitle: string;
     storyText: string;
   };
@@ -293,4 +295,6 @@ export interface BusinessInfo {
   shippingZones: string;
   /** Pedido mínimo para envío gratis (0 = sin envío gratis). Debe coincidir con tus tarifas de Shopify. */
   freeShippingThreshold: number;
+  /** Quién paga el envío de una devolución sin defecto. Vacío = sin decidir. */
+  returnShippingPaidBy?: '' | 'cliente' | 'tienda';
 }

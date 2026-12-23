@@ -28,6 +28,7 @@ export const BusinessSchema = z.object({
   returnDays: z.number().int().min(14, 'En la UE el mínimo legal es de 14 días').max(365),
   freeShippingThreshold: z.number().min(0).max(10000).default(0),
   shippingZones: z.string().max(300),
+  returnShippingPaidBy: z.enum(['', 'cliente', 'tienda']).default(''),
 });
 
 export const PreferencesSchema = z.object({

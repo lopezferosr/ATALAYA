@@ -1,7 +1,10 @@
 import 'server-only';
 import { NextResponse } from 'next/server';
-import { ZodError, type ZodType } from 'zod';
+import { z, ZodError, type ZodType } from 'zod';
 import { getCurrentUser, type SessionUser } from './auth';
+
+// Los avisos de validación llegan a la pantalla, así que van en español.
+z.config(z.locales.es());
 
 export class HttpError extends Error {
   constructor(public status: number, message: string, public extra?: Record<string, unknown>) {

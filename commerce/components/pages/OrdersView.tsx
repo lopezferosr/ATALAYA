@@ -2,12 +2,11 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import Link from 'next/link';
 import { Boxes, Loader2, RefreshCw } from 'lucide-react';
 import { api } from '@/lib/client';
 import { dateTime, money } from '@/lib/format';
 import type { schema } from '@/lib/db/schema-client';
-import { Badge, Button, Card, CardHeader, EmptyState, Notice, Select } from '../ui';
+import { Badge, Button, Card, CardHeader, EmptyState, LinkButton, Notice, Select } from '../ui';
 
 type Order = typeof schema.orders.$inferSelect;
 interface Inv { productId: string; product: string; variant: string; sku: string | null; available: number | null; unitCost: number | null; price: number }
@@ -20,7 +19,20 @@ export function OrdersView({ orders, connections, storeNames }: { orders: Order[
   const [inv, setInv] = useState<Inv[] | null>(null);
 
   if (!connections.length) {
-    return <Card><EmptyState icon={<Boxes size={20} />} title="Conecta tu tienda de Shopify" text="Los pedidos y el inventario se leen de Shopify con permisos de solo lectura." action={<Link href="/integraciones" className="text-sm font-medium text-brand">Ir a Integraciones</Link>} /></Card>;
+    return (
+      <Card>
+        <EmptyState icon={<Boxes size={20} />} title="Conecta tu tienda de Shopify" text="Los pedidos y el inventario se leen de Shopify con permisos de solo lectura." action={<LinkButton href="/integraciones">Conectar Shopify</LinkButton>} />
+        <ul className="grid gap-px border-t border-line bg-line sm:grid-cols-3">
+          {[
+            ['Pedidos', 'Fecha, artículos, estado del pago y del envío, y total de cada pedido.'],
+            ['Inventario', 'Unidades disponibles por variante, con aviso cuando quedan pocas.'],
+            ['Origen de cada venta', 'De qué anuncio o canal viene, para saber cuál te da dinero.'],
+          ].map(([title, text]) => (
+            <li key={title} className="bg-white p-5"><p className="text-sm font-medium">{title}</p><p className="mt-1 text-[13px] text-ink-3">{text}</p></li>
+          ))}
+        </ul>
+      </Card>
+    );
   }
 
   async function sync() {

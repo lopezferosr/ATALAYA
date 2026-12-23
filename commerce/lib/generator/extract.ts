@@ -71,7 +71,7 @@ function pushImages(p: ProductData, urls: (string | undefined)[], base: string) 
 export function fromShopifyJs(data: Json, finalUrl: string): ProductData {
   const p = emptyProduct(finalUrl);
   p.extraction.method.push('shopify-product-js');
-  p.title = str(data.title) ?? '';
+  p.title = cleanTitle(str(data.title) ?? '');
   p.description = cleanText(String(data.description ?? ''));
   p.sourceBrand = str(data.vendor);
   p.category = str(data.type);
@@ -206,7 +206,7 @@ export function fromHtml(html: string, finalUrl: string): ProductData {
     const h1 = str($('h1').first().text());
     const t = h1 ?? str($('title').first().text());
     if (t) {
-      p.title = t.replace(/\s+/g, ' ').slice(0, 200);
+      p.title = t;
       p.origins.title = 'extraido';
       p.extraction.method.push('html');
     }
@@ -226,7 +226,23 @@ export function fromHtml(html: string, finalUrl: string): ProductData {
       .slice(0, 8);
     pushImages(p, imgs, finalUrl);
   }
+  p.title = cleanTitle(p.title);
   return p;
+}
+
+export const MAX_TITLE = 150;
+
+/** Quita el nombre del marketplace y recorta los títulos kilométricos sin partir palabras. */
+export function cleanTitle(raw: string): string {
+  const t = raw
+    .replace(/\s+/g, ' ')
+    .replace(/^amazon\.[a-z.]+\s*:\s*/i, '')
+    .replace(/\s*[-|–—:]\s*(aliexpress|amazon|ebay|temu|etsy|walmart|alibaba)\b.{0,40}$/i, '')
+    .trim();
+  if (t.length <= MAX_TITLE) return t;
+  const cut = t.slice(0, MAX_TITLE + 1);
+  const space = cut.lastIndexOf(' ');
+  return cut.slice(0, space > MAX_TITLE / 2 ? space : MAX_TITLE).replace(/[\s,;:|/–—-]+$/, '');
 }
 
 /** Detecta bloqueos típicos (captcha, páginas de robot) para avisar en vez de inventar datos. */

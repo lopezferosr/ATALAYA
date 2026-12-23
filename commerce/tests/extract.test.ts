@@ -1,3 +1,4 @@
+import { cleanTitle, MAX_TITLE } from '@/lib/generator/extract';
 import { describe, expect, it } from 'vitest';
 import { cleanText, essentialMissing, fromHtml, fromShopifyJs, looksBlocked, shopifyProductJsUrl } from '@/lib/generator/extract';
 
@@ -47,5 +48,22 @@ describe('extracción de producto', () => {
     expect(shopifyProductJsUrl('https://m.example.com/p/abc')).toBeNull();
     expect(looksBlocked('<title>Just a moment...</title>', 403)).toBe(true);
     expect(cleanText('<p>Hola</p><script>alert(1)</script><p>mundo</p>')).not.toContain('alert');
+  });
+});
+
+describe('títulos largos de marketplaces', () => {
+  const long = `${'Humidificador de aire portátil USB con luz LED silencioso para casa y coche '.repeat(5)}- AliExpress 15`;
+
+  it('recorta sin partir palabras y quita el nombre del marketplace', () => {
+    const t = cleanTitle(long);
+    expect(t.length).toBeLessThanOrEqual(MAX_TITLE);
+    expect(long.startsWith(`${t} `)).toBe(true);
+    expect(cleanTitle('Lámpara de mesa - AliExpress 15')).toBe('Lámpara de mesa');
+    expect(cleanTitle('Amazon.es: Botella térmica 750 ml')).toBe('Botella térmica 750 ml');
+    expect(cleanTitle('Botella - 750 ml')).toBe('Botella - 750 ml');
+  });
+
+  it('se aplica al leer la página', () => {
+    expect(fromHtml(`<meta property="og:title" content="${long}">`, 'https://x.example.com/p').title.length).toBeLessThanOrEqual(MAX_TITLE);
   });
 });

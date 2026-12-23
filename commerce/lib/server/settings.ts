@@ -89,5 +89,6 @@ export function missingBusinessFields(b: BusinessInfo): string[] {
   if (!b.email) missing.push('Email de atención al cliente');
   if (!b.shippingDays) missing.push('Plazo de entrega');
   if (!b.returnDays) missing.push('Días para devoluciones');
+  if (!b.returnShippingPaidBy) missing.push('Quién paga el envío de las devoluciones');
   return missing;
 }

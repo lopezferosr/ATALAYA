@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { Monitor, RefreshCw, Smartphone } from 'lucide-react';
-import { Button, Card, EmptyState, cx } from '../ui';
+import { Button, Card, EmptyState, Notice, cx } from '../ui';
 import type { TabProps } from './StoreWorkspace';
 
 const PAGES = [
@@ -19,6 +19,10 @@ export function PreviewTab({ store, goTo }: TabProps) {
   const [page, setPage] = useState('home');
   const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop');
   const [nonce, setNonce] = useState(0);
+  const images = store.product?.images ?? [];
+  const onlySourcePhotos = images.length > 0 && !images.some((i) => i.authorized);
+  const [photos, setPhotos] = useState(true);
+  const showPhotos = onlySourcePhotos && photos;
   if (!store.brand || !store.content) return <Card><EmptyState title="La vista previa estará lista cuando generes marca y contenido" action={<button className="text-sm font-medium text-brand" onClick={() => goTo('generar')}>Ir a Generación</button>} /></Card>;
   return (
     <div>
@@ -37,11 +41,17 @@ export function PreviewTab({ store, goTo }: TabProps) {
           <Button onClick={() => goTo('contenido')}>Editar</Button>
         </div>
       </div>
+      {!images.some((i) => i.authorized) && (
+        <Notice tone="brand" className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <span>{showPhotos ? 'Ves las fotos del enlace solo para hacerte una idea: no son tuyas y no se subirán a Shopify.' : 'Las ilustraciones ocupan el lugar de tus fotos. Así se subiría la tienda ahora mismo.'} <button className="font-medium underline underline-offset-2" onClick={() => goTo('producto')}>Añadir fotos</button></span>
+          {onlySourcePhotos && <button className="rounded-md border border-indigo-200 bg-white px-3 py-1.5 text-[13px] font-medium" onClick={() => setPhotos((v) => !v)}>{showPhotos ? 'Ver como se subiría' : 'Ver con las fotos del enlace'}</button>}
+        </Notice>
+      )}
       <div className="grid place-items-center rounded-2xl border border-line bg-[repeating-linear-gradient(45deg,#f3f4f6,#f3f4f6_10px,#f6f7f9_10px,#f6f7f9_20px)] p-4">
         <iframe
-          key={`${page}-${nonce}`}
+          key={`${page}-${nonce}-${showPhotos}`}
           title="Vista previa de la tienda"
-          src={`/preview/${store.id}?p=${page}`}
+          src={`/preview/${store.id}?p=${page}${showPhotos ? '&fotos=1' : ''}`}
           className={cx('rounded-xl border border-line bg-white shadow-xl transition-all', device === 'mobile' ? 'h-[760px] w-[390px]' : 'h-[780px] w-full')}
         />
       </div>

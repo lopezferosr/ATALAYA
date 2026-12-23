@@ -1,8 +1,12 @@
 import { googleFontsHref } from '@/lib/brandkit';
 import { bundlePrice } from '@/lib/finance';
 import { money } from '@/lib/format';
+import { detectNiche } from '@/lib/generator/niches';
+import { artDataUri, buildArt } from '@/lib/theme/art';
 import { BASE_CSS } from '@/lib/theme/assets';
+import { NEWSLETTER_TEXT } from '@/lib/theme/build';
 import { sanitizeHtml } from '@/lib/sanitize';
+import { FallbackImage } from './FallbackImage';
 import type { Brand, Pricing, ProductData, StoreContent } from '@/lib/types';
 
 /**
@@ -28,16 +32,32 @@ function Icon({ name }: { name: string }) {
   );
 }
 
-export function StorePreview({ page, brand, content: c, product, pricing, email, freeShippingThreshold = 0 }: { page: string; brand: Brand; content: StoreContent; product: ProductData; pricing: Pricing; email: string; freeShippingThreshold?: number }) {
+/** Avisos que solo existen en la vista previa, no en el tema. */
+const PREVIEW_CSS = `.preview-note{position:absolute;left:12px;bottom:12px;background:rgba(17,24,39,.78);color:#fff;font:500 12px/1.3 system-ui,sans-serif;padding:5px 10px;border-radius:99px}
+.preview-hint{display:inline-block;font:500 13px/1.4 system-ui,sans-serif;background:#fef3c7;color:#78350f;padding:6px 12px;border-radius:8px;margin-bottom:1.2rem}
+.pending{background:#fef3c7;color:#78350f;border-radius:6px;padding:1px 8px;font-size:.92em}`;
+
+export function StorePreview({ page, brand, content: c, product, pricing, email, freeShippingThreshold = 0, sourcePhotos = false }: { page: string; brand: Brand; content: StoreContent; product: ProductData; pricing: Pricing; email: string; freeShippingThreshold?: number; sourcePhotos?: boolean }) {
   const currency = pricing?.currency ?? 'EUR';
   const price = pricing?.price ?? 0;
-  const images = product.images.filter((i) => i.authorized);
+  const authorized = product.images.filter((i) => i.authorized);
+  // Las fotos del enlace solo se enseñan aquí, a petición, para hacerse una idea. Nunca se suben a Shopify.
+  const borrowed = authorized.length === 0 && sourcePhotos;
+  const images = borrowed ? product.images : authorized;
   const hero = images[0]?.url;
+  const niche = detectNiche(product).id;
+  const highlights = c.home.highlights ?? [];
   const vars = `:root{--c-primary:${brand.palette.primary};--c-primary-text:${brand.palette.primaryText};--c-accent:${brand.palette.accent};--c-bg:${brand.palette.background};--c-surface:${brand.palette.surface};--c-text:${brand.palette.text};--c-muted:${brand.palette.muted};--c-border:${brand.palette.border};--f-heading:'${brand.fonts.heading}',system-ui,sans-serif;--f-body:'${brand.fonts.body}',system-ui,sans-serif;--radius:${brand.radius}px}`;
   const Logo = () => <span dangerouslySetInnerHTML={{ __html: brand.logo.svg }} />;
-  const Img = ({ src, alt }: { src?: string; alt: string }) =>
-    // eslint-disable-next-line @next/next/no-img-element
-    src ? <img src={src} alt={alt} referrerPolicy="no-referrer" /> : <div className="placeholder" style={{ display: 'grid', placeItems: 'center', color: 'var(--c-muted)' }}>Sin imagen autorizada</div>;
+  const q = (p: string) => `?p=${p}${sourcePhotos ? '&fotos=1' : ''}`;
+  /** Foto si la hay; si no, la misma ilustración que lleva el tema. */
+  const Media = ({ src, scene, alt }: { src?: string; scene: number; alt: string }) => (
+    <span style={{ position: 'relative', display: 'block' }}>
+      <FallbackImage src={src} fallback={artDataUri(buildArt(niche, brand.palette, scene))} alt={alt} note={borrowed ? 'Foto del enlace: no se publicará' : undefined} fallbackNote="Ilustración: sube tu foto" />
+    </span>
+  );
+  /** Los datos que faltan se ven como una etiqueta discreta en lugar del texto entre corchetes. */
+  const withPending = (html: string) => sanitizeHtml(html).replace(/\[Completa: ([^\]]*)\]/g, '<span class="pending">Falta: $1</span>');
 
   const Benefits = ({ title }: { title: string }) => (
     <section className="section section--surface"><div className="container">
@@ -60,6 +80,7 @@ export function StorePreview({ page, brand, content: c, product, pricing, email,
   const Cross = ({ title }: { title: string }) => (
     <section className="section section--surface"><div className="container">
       <h2 className="section__title">{title}</h2>
+      <p className="preview-hint">Ideas para tu catálogo. Tus clientes no verán este bloque hasta que tengas más productos en Shopify.</p>
       <div className="cards">{c.crossSell.map((x, i) => <div className="card card--text" key={i}><span className="card__title">{x.title}</span><span className="muted">{x.text}</span></div>)}</div>
     </div></section>
   );
@@ -69,12 +90,12 @@ export function StorePreview({ page, brand, content: c, product, pricing, email,
   return (
     <>
       <link rel="stylesheet" href={googleFontsHref(brand.fonts)} />
-      <style dangerouslySetInnerHTML={{ __html: vars + BASE_CSS }} />
+      <style dangerouslySetInnerHTML={{ __html: vars + BASE_CSS + PREVIEW_CSS }} />
       <div className="announcement">{c.announcement}</div>
       <header className="header"><div className="container header__inner">
-        <a className="header__logo" href="?p=home"><Logo /></a>
-        <nav className="header__nav"><a href="?p=product">Tienda</a><a href="?p=home#faq">Preguntas</a><a href="?p=contact">Contacto</a></nav>
-        <a className="header__cart" href="?p=cart" aria-label="Carrito"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M5 8h14l-1.2 11H6.2z" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M9 8V6a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" strokeWidth="1.6" /></svg><span className="header__count">1</span></a>
+        <a className="header__logo" href={q('home')}><Logo /></a>
+        <nav className="header__nav"><a href={q('product')}>Tienda</a><a href={q('home') + '#faq'}>Preguntas</a><a href={q('contact')}>Contacto</a></nav>
+        <a className="header__cart" href={q('cart')} aria-label="Carrito"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M5 8h14l-1.2 11H6.2z" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M9 8V6a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" strokeWidth="1.6" /></svg><span className="header__count">1</span></a>
       </div></header>
 
       <main>
@@ -85,18 +106,48 @@ export function StorePreview({ page, brand, content: c, product, pricing, email,
                 <p className="eyebrow">{brand.tagline}</p>
                 <h1 className="hero__title">{c.home.heroTitle}</h1>
                 <p className="hero__subtitle">{c.home.heroSubtitle}</p>
-                <div className="hero__actions"><a className="btn btn--primary" href="?p=product">{c.home.heroCta}</a><span className="hero__price">{money(price, currency)}</span></div>
+                <div className="hero__actions"><a className="btn btn--primary" href={q('product')}>{c.home.heroCta}</a><span className="hero__price">{money(price, currency)}</span></div>
               </div>
-              <div className="hero__media"><Img src={hero} alt={c.product.title} /></div>
+              <div className="hero__media"><Media src={hero} scene={0} alt={c.product.title} /></div>
             </div></section>
-            <section className="section"><div className="container"><div className="props">
+            <section className="section section--tight"><div className="container"><div className="props">
               {c.home.valueProps.map((v, i) => <div className="prop" key={i}><span className="prop__icon"><Icon name={v.icon} /></span><div><h3 className="prop__title">{v.title}</h3><p className="muted">{v.text}</p></div></div>)}
             </div></div></section>
+            {highlights.length > 0 && (
+              <section className="section"><div className="container highlights">
+                {highlights.map((h, i) => (
+                  <article className="highlight" key={i}>
+                    <div className="highlight__media"><Media src={images[i + 1]?.url} scene={(i % 3) + 1} alt="" /></div>
+                    <div className="highlight__copy"><h2>{h.title}</h2><p>{h.text}</p></div>
+                  </article>
+                ))}
+              </div></section>
+            )}
             <Benefits title="Por qué te va a gustar" />
             <HowTo />
-            <section className="section section--surface"><div className="container narrow center"><h2 className="section__title">{c.home.storyTitle}</h2><p className="lead">{c.home.storyText}</p></div></section>
+            <section className="section section--surface"><div className="container showcase">
+              <a className="showcase__media" href={q('product')}><Media src={hero} scene={2} alt={c.product.title} /></a>
+              <div className="showcase__copy">
+                <h2 className="section__title">{c.product.title}</h2>
+                <p className="lead">{c.product.subtitle}</p>
+                <p className="showcase__price">{money(price, currency)}</p>
+                <ul className="assurances">
+                  <li><Icon name="truck" />{c.product.shippingNote}</li>
+                  <li><Icon name="refresh" />{c.product.guarantee}</li>
+                  <li><Icon name="shield" />Pago seguro</li>
+                </ul>
+                <a className="btn btn--primary" href={q('product')}>Ver el producto</a>
+              </div>
+            </div></section>
             <Faq />
-            <section className="section"><div className="container"><div className="cta-banner"><div><h2>{c.home.heroTitle}</h2><p>{c.product.guarantee}</p></div><a className="btn btn--light" href="?p=product">{c.home.heroCta}</a></div></div></section>
+            <section className="section section--surface"><div className="container narrow center"><h2 className="section__title">{c.home.storyTitle}</h2><p className="lead">{c.home.storyText}</p></div></section>
+            <section className="section"><div className="container"><div className="cta-banner"><div><h2>{c.home.heroTitle}</h2><p>{c.product.guarantee}</p></div><a className="btn btn--light" href={q('product')}>{c.home.heroCta}</a></div></div></section>
+            <section className="section section--surface"><div className="container narrow center">
+              <h2 className="section__title">{NEWSLETTER_TEXT.title}</h2>
+              <p className="muted">{NEWSLETTER_TEXT.text}</p>
+              <form className="newsletter"><input type="email" placeholder="Tu email" aria-label="Email" /><span className="btn btn--primary">Suscribirme</span></form>
+              <p className="muted small">Puedes darte de baja cuando quieras. Consulta nuestra <a href={q('privacy')}>política de privacidad</a>.</p>
+            </div></section>
           </>
         )}
 
@@ -104,7 +155,7 @@ export function StorePreview({ page, brand, content: c, product, pricing, email,
           <>
             <section className="section product"><div className="container product__grid">
               <div className="gallery">
-                <div className="gallery__main"><Img src={hero} alt={c.product.title} /></div>
+                <div className="gallery__main"><Media src={hero} scene={0} alt={c.product.title} /></div>
                 {images.length > 1 && (
                   <div className="gallery__thumbs">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -132,7 +183,7 @@ export function StorePreview({ page, brand, content: c, product, pricing, email,
                     {c.bundles.some((b) => b.discountPct > 0) && <p className="muted small">El descuento del pack se aplica automáticamente en el carrito.</p>}
                   </fieldset>
                 )}
-                <a className="btn btn--primary btn--block" href="?p=cart">Añadir al carrito</a>
+                <a className="btn btn--primary btn--block" href={q('cart')}>Añadir al carrito</a>
                 <ul className="assurances">
                   <li><Icon name="truck" />{c.product.shippingNote}</li>
                   <li><Icon name="refresh" />{c.product.guarantee}</li>
@@ -156,8 +207,7 @@ export function StorePreview({ page, brand, content: c, product, pricing, email,
               <h1 className="section__title">Tu carrito</h1>
               <div className="cart">
                 <div className="cart__item">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  {hero ? <img className="cart__img" src={hero} alt="" referrerPolicy="no-referrer" /> : <span />}
+                  <FallbackImage className="cart__img" src={hero} fallback={artDataUri(buildArt(niche, brand.palette, 0))} alt="" />
                   <div className="cart__meta"><span className="cart__title">{c.product.title}</span></div>
                   <input className="cart__qty" type="number" defaultValue={1} min={0} aria-label="Cantidad" />
                   <span className="cart__price">{money(price, currency)}</span>
@@ -182,7 +232,7 @@ export function StorePreview({ page, brand, content: c, product, pricing, email,
         {policyKey && (
           <section className="section"><div className="container narrow">
             <h1 className="section__title">{c.pages[policyKey].title}</h1>
-            <div className="rte" dangerouslySetInnerHTML={{ __html: sanitizeHtml(c.pages[policyKey].body) }} />
+            <div className="rte" dangerouslySetInnerHTML={{ __html: withPending(c.pages[policyKey].body) }} />
             {policyKey === 'contact' && (
               <form className="contact">
                 <label>Nombre<input type="text" /></label>
@@ -197,9 +247,9 @@ export function StorePreview({ page, brand, content: c, product, pricing, email,
 
       <footer className="footer"><div className="container footer__grid">
         <div><div className="footer__logo"><Logo /></div><p className="muted">{brand.tagline}</p></div>
-        <nav><h3 className="footer__title">Ayuda</h3><a href="?p=shipping">Envíos</a><a href="?p=returns">Devoluciones</a><a href="?p=contact">Contacto</a></nav>
-        <nav><h3 className="footer__title">Legal</h3><a href="?p=privacy">Privacidad</a><a href="?p=terms">Términos</a><a href="?p=about">Sobre nosotros</a></nav>
-        <div><h3 className="footer__title">Contacto</h3>{email && <a href={`mailto:${email}`}>{email}</a>}</div>
+        <nav><h3 className="footer__title">Ayuda</h3><a href={q('shipping')}>Envíos</a><a href={q('returns')}>Devoluciones</a><a href={q('contact')}>Contacto</a></nav>
+        <nav><h3 className="footer__title">Legal</h3><a href={q('privacy')}>Privacidad</a><a href={q('terms')}>Términos</a><a href={q('about')}>Sobre nosotros</a></nav>
+        <div><h3 className="footer__title">Contacto</h3>{email && <a href={`mailto:${email}`}>{email}</a>}<a href={q('contact')}>Escríbenos</a></div>
       </div><div className="container footer__bottom muted">© {new Date().getFullYear()} {brand.name}</div></footer>
     </>
   );
