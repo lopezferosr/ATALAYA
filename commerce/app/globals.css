@@ -1,0 +1,29 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --color-ink: #0f1115;
+  --color-ink-2: #3d4250;
+  --color-ink-3: #6b7180;
+  --color-line: #e7e8ec;
+  --color-canvas: #f6f7f9;
+  --color-brand: #3b5bfd;
+  --color-brand-ink: #2440d6;
+  --color-brand-soft: #eef1ff;
+  --color-ok: #0f8a4a;
+  --color-warn: #b25e00;
+  --color-bad: #c02d2d;
+  --color-chart: #257de0;
+  --animate-fade-in: fade-in 0.25s ease-out;
+  @keyframes fade-in {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: none; }
+  }
+}
+
+html { -webkit-font-smoothing: antialiased; }
+body { background: var(--color-canvas); color: var(--color-ink); }
+::selection { background: #dbe2ff; }
+input, textarea, select { font: inherit; }
+.tabular { font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
