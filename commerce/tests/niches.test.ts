@@ -14,7 +14,7 @@ const FULL = { ...DEFAULT_BUSINESS, legalName: 'Mi Negocio SL', email: 'hola@exa
 
 describe('tipo de producto', () => {
   it.each([
-    ["Men's Wool Runner", 'calzado'], ['Zapatillas de lona', 'calzado'], ['Sudadera con capucha', 'ropa'], ['Botella térmica', 'cocina'], ['Humidificador USB de escritorio', 'hogar'],
+    ["Men's Wool Runner", 'calzado'], ['Zapatillas de lona', 'calzado'], ['Sudadera con capucha', 'ropa'], ['Botella térmica', 'cocina'], ['Humidificador USB de escritorio con luz LED', 'ambiente'], ['Lámpara de mesa', 'hogar'],
     ['Cama para perros', 'mascotas'], ['Auriculares inalámbricos', 'tecnologia'], ['Mochila urbana', 'viaje'], ['Esterilla de yoga', 'deporte'], ['Anillo de plata', 'joyeria'], ['Compresor de aire portátil para coche con linterna LED y luz de emergencia', 'motor'], ['Objeto Zyx', 'general'],
   ])('%s → %s', (title, id) => expect(detectNiche(make(title)).id).toBe(id));
 
@@ -63,6 +63,30 @@ describe('tiendas ya generadas', () => {
     expect(fillPlaceholders(old, fresh, { sourceText: 'The softest fabric you can find. Buy now.' })).toEqual({
       a: 'Nuevo', b: 'Lo escribí yo', c: 'Texto original', list: [{ title: 'Mío', text: 'ok' }, { title: 'Uno', text: '1' }, { title: 'Dos', text: '2' }], extra: 'Añadido',
     });
+  });
+
+  it('nunca pierde elementos de una lista, aunque no tengan título propio', () => {
+    const p = make('Humidificador de escritorio');
+    const brand = templateBrand(p);
+    const fresh = templateMarketing(p, brand, templateContent(p, brand, FULL), 500, 30);
+    const own = 'Lo escribí yo';
+    const old = {
+      ...fresh,
+      emails: fresh.emails.map((e, i) => (i === 2 ? { ...e, body: 'x [Completa: plazo]' } : i === 1 ? { ...e, body: own } : i === 5 ? { ...e, preview: 'Tu carrito caduca pronto' } : e)),
+      launch: { ...fresh.launch, notes: ['[Completa: a]', '[Completa: b]', own] },
+    };
+    const after = fillPlaceholders(old, fresh);
+    expect(after.emails.map((e) => `${e.flow}${e.order}`)).toEqual(fresh.emails.map((e) => `${e.flow}${e.order}`));
+    expect(after.emails[1].body).toBe(own);
+    expect(after.emails[2]).toEqual(fresh.emails[2]);
+    expect(after.emails[5]).toEqual(fresh.emails[5]);
+    expect(after.launch.notes).toContain(own);
+    expect(after.launch.notes.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('retira «El más elegido» sin borrar el pack', () => {
+    const packs = [{ name: '1 unidad', quantity: 1 }, { name: 'Pack de 2', quantity: 2, highlight: 'El más elegido' }];
+    expect(fillPlaceholders(packs, [{ name: '1 unidad', quantity: 1 }])).toEqual([packs[0], { ...packs[1], highlight: '' }]);
   });
 
   it('actualiza las frases provisionales al completar el negocio y después no cambia nada más', () => {

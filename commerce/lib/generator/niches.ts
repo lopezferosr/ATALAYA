@@ -5,7 +5,7 @@
  * resultados ni opiniones, porque eso solo puede salir de los datos del producto o del dueño de la tienda.
  */
 
-export type NicheId = 'calzado' | 'ropa' | 'cocina' | 'hogar' | 'belleza' | 'tecnologia' | 'mascotas' | 'deporte' | 'infantil' | 'joyeria' | 'viaje' | 'motor' | 'general';
+export type NicheId = 'calzado' | 'ropa' | 'cocina' | 'hogar' | 'belleza' | 'tecnologia' | 'mascotas' | 'deporte' | 'infantil' | 'joyeria' | 'viaje' | 'motor' | 'ambiente' | 'general';
 
 interface TitleText {
   title: string;
@@ -180,6 +180,52 @@ export const NICHES: Niche[] = [
     pains: ['Quedarse tirado por algo pequeño', 'Herramientas que no se sabe usar', 'Comprar algo que no sirve para tu modelo'],
     hooks: ['Esto me pilló a cien kilómetros de casa', 'Lo saco del maletero y lo pruebo', 'El regalo para quien acaba de estrenar coche', 'Antes llamaba a alguien. Ahora lo hago yo'],
     packs: false,
+  },
+  {
+    id: 'ambiente',
+    match: /\b(humidificador\w*|deshumidificador\w*|difusor\w*|ambientador\w*|purificador\w*|ventilador\w*|calefactor\w*|humidifiers?|dehumidifiers?|diffusers?|air purifiers?|fans?|heaters?)\b/g,
+    noun: 'Aparato para el ambiente',
+    category: 'Ambiente del hogar',
+    fontPair: 'natural',
+    mood: 'frio',
+    tagline: 'Tu espacio, a tu gusto',
+    mission: 'Ayudar a que cada habitación resulte más agradable, con aparatos sencillos y bien explicados.',
+    hero: 'Tu rincón, un poco más agradable',
+    heroSubtitle: 'Para la mesa de trabajo, el dormitorio o el salón. Colócalo, enciéndelo y sigue con lo tuyo.',
+    subtitle: 'Para tu mesa, tu dormitorio o tu salón',
+    description: ['Pasamos muchas horas en la misma habitación. Este aparato está pensado para acompañarte en ella, en tu mesa o en la mesilla.', 'Consulta el tamaño, la alimentación y el modo de uso en las características antes de elegir dónde lo vas a poner.'],
+    benefits: [
+      { title: 'Encuentra su sitio', text: 'En el escritorio, en la mesilla o en una balda del salón.' },
+      { title: 'Fácil de empezar', text: 'Lee la guía rápida, enchúfalo y pruébalo el mismo día.' },
+      { title: 'Parte de tu rutina', text: 'Enciéndelo al empezar a trabajar o antes de sentarte a leer.' },
+      { title: 'Cuidado sencillo', text: 'Con una limpieza regular lo tendrás siempre listo.' },
+    ],
+    highlights: [
+      { title: 'Haz tuya la habitación', text: 'Una luz suave, orden en la mesa y el ambiente que te gusta. Los detalles pequeños cambian cómo te sientes en un sitio.' },
+      { title: 'De la mesa a la mesilla', text: 'Úsalo mientras trabajas y llévatelo al dormitorio por la noche. Comprueba antes dónde tienes el enchufe.' },
+      { title: 'Elige bien el lugar', text: 'Ponlo sobre una superficie estable, lejos del borde y de otros aparatos eléctricos. Revisa las medidas antes de comprar.' },
+    ],
+    steps: [
+      { step: 'Colócalo', text: 'Sobre una superficie plana y estable, con espacio alrededor.' },
+      { step: 'Enciéndelo', text: 'Sigue la guía del fabricante para prepararlo y conectarlo.' },
+      { step: 'Límpialo', text: 'Desenchúfalo y límpialo con regularidad, según las instrucciones.' },
+    ],
+    faq: [
+      { q: '¿Para qué tamaño de habitación sirve?', a: 'Depende del modelo. Consulta las características o dinos los metros de tu habitación y te orientamos.' },
+      { q: '¿Cómo se alimenta?', a: 'Lo indicamos en las características. Si necesitas un enchufe o un adaptador concreto, pregúntanos antes de comprar.' },
+      { q: '¿Cada cuánto hay que limpiarlo?', a: 'Sigue la frecuencia que indica el fabricante y desenchúfalo siempre antes.' },
+    ],
+    cross: [
+      { title: 'Adaptador de corriente', text: 'Para tenerlo siempre conectado.' },
+      { title: 'Kit de limpieza', text: 'Para el mantenimiento habitual.' },
+      { title: 'Lámpara de mesa', text: 'El complemento para tu rincón.' },
+    ],
+    story: 'Una habitación agradable se nota al entrar. Buscamos aparatos sencillos para conseguirlo y te contamos cómo funcionan, sin prometer lo que no hemos comprobado.',
+    audience: 'Personas que trabajan o descansan muchas horas en casa y cuidan su espacio',
+    needs: ['Un ambiente agradable en casa', 'Un aparato fácil de usar y de limpiar', 'Saber si encaja en su habitación'],
+    pains: ['Habitaciones en las que cuesta estar a gusto', 'Aparatos complicados de limpiar', 'No saber qué tamaño elegir'],
+    hooks: ['¿Cuántas horas pasas al día en esta mesa?', 'Lo saco de la caja y lo enciendo', 'El regalo para quien trabaja en casa', 'Así estaba mi mesa y así está ahora'],
+    packs: true,
   },
   {
     id: 'mascotas',
@@ -551,7 +597,7 @@ export const NICHES: Niche[] = [
   },
   {
     id: 'hogar',
-    match: /\b(hogar|lampar\w*|cojin\w*|mantas?|decoraci\w*|vela|velas|almohad\w*|sabanas?|organizador\w*|alfombr\w*|cortin\w*|jardin|plantas?|maceta\w*|home|lamps?|lights?|candles?|pillows?|blankets?|decor|rug|curtain|garden|storage|humidifiers?|humidificador\w*|difusor\w*|diffuser|ambientador)\b/g,
+    match: /\b(hogar|lampar\w*|cojin\w*|mantas?|decoraci\w*|vela|velas|almohad\w*|sabanas?|organizador\w*|alfombr\w*|cortin\w*|jardin|plantas?|maceta\w*|home|lamps?|lights?|candles?|pillows?|blankets?|decor|rug|curtain|garden|storage)\b/g,
     noun: 'Detalle para tu casa',
     category: 'Hogar',
     fontPair: 'natural',

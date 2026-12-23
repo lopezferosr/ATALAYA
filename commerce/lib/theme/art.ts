@@ -109,6 +109,13 @@ const OBJECTS: Record<NicheId, (t: Tones) => string> = {
     <path d="M-110-60v-34c0-20 10-30 30-30H10c20 0 30 10 30 30v34" stroke="${t.dark}" stroke-width="22" fill="none"/>
     <rect x="-130" y="140" width="50" height="30" rx="8" fill="${t.dark}"/><rect x="10" y="140" width="50" height="30" rx="8" fill="${t.dark}"/>
     <path d="M80 30c70-10 90 30 84 84" stroke="${t.dark}" stroke-width="18" fill="none"/><rect x="146" y="110" width="36" height="58" rx="10" fill="${t.accent}"/>`,
+  ambiente: (t) => `
+    <g fill="${t.white}"><circle cx="-6" cy="-128" r="30"/><circle cx="34" cy="-150" r="22"/><circle cx="-44" cy="-154" r="18"/><circle cx="66" cy="-122" r="15"/><circle cx="10" cy="-92" r="18"/></g>
+    <path d="M0-74c66 0 118 60 118 138 0 66-34 106-72 106H-46c-38 0-72-40-72-106C-118-14-66-74 0-74z" fill="${t.main}"/>
+    <path d="M-118 74h236c-4 60-36 96-72 96H-46c-36 0-68-36-72-96z" fill="${t.dark}"/>
+    <rect x="-26" y="-88" width="52" height="22" rx="10" fill="${t.dark}"/>
+    <path d="M0-20c24 30 34 44 34 60a34 34 0 0 1-68 0c0-16 10-30 34-60z" fill="${t.soft}"/>
+    <circle cx="0" cy="120" r="16" fill="${t.accent}"/><path d="M-84 22c4-24 16-42 32-52" stroke="${t.white}" stroke-width="9" fill="none" stroke-linecap="round" opacity=".6"/>`,
   hogar: (t) => `
     <path d="M-150-160h120l40 130h-200z" fill="${t.accent}"/>
     <rect x="-98" y="-30" width="16" height="176" fill="${t.dark}"/><rect x="-146" y="146" width="112" height="24" rx="12" fill="${t.dark}"/>

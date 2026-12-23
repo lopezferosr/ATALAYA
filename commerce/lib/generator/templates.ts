@@ -61,7 +61,7 @@ export function templateResearch(p: ProductData): Research {
 
 const NICHE_HUES: Record<Niche['id'], number[]> = {
   calzado: [16, 150, 215], ropa: [30, 200, 340], cocina: [170, 205, 12], hogar: [14, 165, 205], belleza: [345, 18, 285], tecnologia: [225, 250, 200],
-  mascotas: [12, 165, 205], deporte: [10, 220, 140], infantil: [200, 345, 280], joyeria: [8, 330, 170], viaje: [190, 165, 15], motor: [215, 205, 225], general: [220, 160, 25],
+  mascotas: [12, 165, 205], ambiente: [195, 170, 215], deporte: [10, 220, 140], infantil: [200, 345, 280], joyeria: [8, 330, 170], viaje: [190, 165, 15], motor: [215, 205, 225], general: [220, 160, 25],
 };
 
 export function templateBrand(p: ProductData): Brand {
@@ -330,16 +330,29 @@ export function fillPlaceholders<T>(old: T, fresh: T, opts: { sourceText?: strin
     if (Array.isArray(v)) return v.some(stale);
     return !!v && typeof v === 'object' && Object.values(v).some(stale);
   };
-  const label = (v: unknown) => (v && typeof v === 'object' ? LABEL_KEYS.map((k) => (v as Record<string, unknown>)[k]).find((x) => typeof x === 'string') : v);
+  /** Qué elemento es dentro de su lista. Los emails se repiten por flujo, así que cuentan flujo y orden. */
+  const label = (v: unknown): unknown => {
+    if (!v || typeof v !== 'object') return v;
+    const o = v as Record<string, unknown>;
+    if (typeof o.flow === 'string') return `${o.flow}:${o.order}`;
+    return LABEL_KEYS.map((k) => o[k]).find((x) => typeof x === 'string');
+  };
+  /** Sin sustituto posible se conserva el elemento, salvo las frases retiradas. */
+  const withoutRetired = (v: unknown) =>
+    v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, RETIRED.includes(x as string) ? '' : x])) : v;
   const mergeList = (a: unknown[], b: unknown[]): unknown[] => {
     if (!a.some(stale)) return a;
-    const kept = new Set(a.filter((x) => !stale(x)).map(label));
+    // Solo se completa con elementos nuevos una lista que estaba casi vacía; las ya trabajadas no crecen.
+    const mostlyStale = a.filter(stale).length * 2 >= a.length;
+    const known = (x: unknown) => label(x) !== undefined;
+    const kept = new Set(a.filter((x) => !stale(x) && known(x)).map(label));
     const pool = b.filter((x) => !kept.has(label(x)));
-    const take = (x: unknown) => {
-      const i = Math.max(0, pool.findIndex((y) => label(y) === label(x)));
-      return pool.splice(i, 1)[0];
-    };
-    return [...a.map((x) => (stale(x) ? take(x) : x)), ...pool].filter((x) => x !== undefined);
+    // Primero cada elemento recupera el suyo; los demás huecos se rellenan después con lo que sobra.
+    const own = a.map((x) => {
+      const i = stale(x) && known(x) ? pool.findIndex((y) => label(y) === label(x)) : -1;
+      return i < 0 ? undefined : pool.splice(i, 1)[0];
+    });
+    return [...a.map((x, i) => (stale(x) ? own[i] ?? pool.shift() ?? withoutRetired(x) : x)), ...(mostlyStale ? pool : [])];
   };
   const merge = (a: unknown, b: unknown): unknown => {
     if (a === undefined || a === null) return b;
